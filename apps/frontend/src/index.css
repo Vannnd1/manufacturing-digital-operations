@@ -247,14 +247,14 @@ html[data-accent="sage"] {
   --color-brand-accent-ring: rgba(5, 150, 105, 0.22);
 }
 
-html[data-accent="coral"] {
-  --color-brand-accent: #E11D48;
-  --color-brand-accent-hover: #BE123C;
+html[data-accent="cyan"] {
+  --color-brand-accent: #0284C7;
+  --color-brand-accent-hover: #0369A1;
   --color-brand-accent-contrast: #FFFFFF;
-  --color-brand-accent-light: #FFF1F2;
-  --color-brand-accent-border: #FECDD3;
-  --color-brand-accent-text: #BE123C;
-  --color-brand-accent-ring: rgba(225, 29, 72, 0.22);
+  --color-brand-accent-light: #F0F9FF;
+  --color-brand-accent-border: #BAE6FD;
+  --color-brand-accent-text: #0369A1;
+  --color-brand-accent-ring: rgba(2, 132, 199, 0.22);
 }
 
 /* Dark mode variations */
@@ -298,14 +298,14 @@ html[data-accent="sage"].dark {
   --color-brand-accent-ring: rgba(16, 185, 129, 0.28);
 }
 
-html[data-accent="coral"].dark {
-  --color-brand-accent: #F43F5E;
-  --color-brand-accent-hover: #E11D48;
+html[data-accent="cyan"].dark {
+  --color-brand-accent: #0284C7;
+  --color-brand-accent-hover: #0EA5E9;
   --color-brand-accent-contrast: #FFFFFF;
-  --color-brand-accent-light: rgba(225, 29, 72, 0.18);
-  --color-brand-accent-border: rgba(244, 63, 94, 0.42);
-  --color-brand-accent-text: #FB7185;
-  --color-brand-accent-ring: rgba(244, 63, 94, 0.28);
+  --color-brand-accent-light: rgba(2, 132, 199, 0.18);
+  --color-brand-accent-border: rgba(56, 189, 248, 0.42);
+  --color-brand-accent-text: #38BDF8;
+  --color-brand-accent-ring: rgba(56, 189, 248, 0.28);
 }
 
 /* ── Semantic Brand Accent Primitives (Independent from Status Warnings) ── */

@@ -43,6 +43,7 @@ import {
   ShieldAlert
 } from "lucide-react";
 import { useAuthStore } from "../store/useAuthStore";
+import { ACCENT_OPTIONS, normalizeAccentColor, type AccentId } from "../constants/accent";
 
 type SettingsTab = "company" | "roles" | "notifications" | "appearance" | "integrations" | "data";
 
@@ -610,8 +611,8 @@ export function Settings() {
     return "light";
   });
 
-  const [accentColor, setAccentColor] = useState<"amber" | "ocean" | "mono" | "sage" | "coral">(() => {
-    return (localStorage.getItem("mfg-accent-color") as any) || "amber";
+  const [accentColor, setAccentColor] = useState<AccentId>(() => {
+    return normalizeAccentColor(localStorage.getItem("mfg-accent-color"));
   });
 
   const [density, setDensity] = useState<"comfortable" | "compact">(() => {
@@ -643,12 +644,13 @@ export function Settings() {
     document.documentElement.setAttribute("data-accent", accentColor);
   }, [accentColor]);
 
-  const handleAccentChange = (color: "amber" | "ocean" | "mono" | "sage" | "coral") => {
-    setAccentColor(color);
-    localStorage.setItem("mfg-accent-color", color);
-    document.documentElement.setAttribute("data-accent", color);
-    window.dispatchEvent(new CustomEvent("mfg-accent-change", { detail: color }));
-    showToast(`Accent color set to ${color.toUpperCase()} · Brand highlights updated.`);
+  const handleAccentChange = (color: AccentId) => {
+    const normalized = normalizeAccentColor(color);
+    setAccentColor(normalized);
+    localStorage.setItem("mfg-accent-color", normalized);
+    document.documentElement.setAttribute("data-accent", normalized);
+    window.dispatchEvent(new CustomEvent("mfg-accent-change", { detail: normalized }));
+    showToast(`Accent color set to ${normalized.toUpperCase()} · Brand highlights updated.`);
   };
 
   const handleDensityChange = (d: "comfortable" | "compact") => {
@@ -1650,17 +1652,11 @@ export function Settings() {
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  {[
-                    { id: "amber", name: "Amber", sub: "Warm industrial (default)", hex: "#EA580C" },
-                    { id: "ocean", name: "Ocean", sub: "Calm precision blue", hex: "#2563EB" },
-                    { id: "mono", name: "Mono", sub: "Black and graphite", hex: "#18181B" },
-                    { id: "sage", name: "Sage", sub: "Cleanroom soft green", hex: "#059669" },
-                    { id: "coral", name: "Coral", sub: "High-alert red", hex: "#E11D48" }
-                  ].map((c) => (
+                  {ACCENT_OPTIONS.map((c) => (
                     <button
                       key={c.id}
                       type="button"
-                      onClick={() => handleAccentChange(c.id as any)}
+                      onClick={() => handleAccentChange(c.id)}
                       className={`flex items-center gap-2.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
                         accentColor === c.id
                           ? "brand-border brand-soft brand-ring shadow-xs"

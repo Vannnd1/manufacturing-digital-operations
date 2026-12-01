@@ -14,7 +14,9 @@ test.describe("Brand Accent Colour System", () => {
         })
       );
       localStorage.setItem("mfg-theme-mode", "light");
-      localStorage.setItem("mfg-accent-color", "amber");
+      if (!localStorage.getItem("mfg-accent-color")) {
+        localStorage.setItem("mfg-accent-color", "amber");
+      }
     });
 
     await page.route("http://localhost:3001/api/**", async (route) => {
@@ -30,6 +32,20 @@ test.describe("Brand Accent Colour System", () => {
             quality: { recent_failed_inspections: [] },
           }),
         });
+      } else if (url.includes("/procurement/pr")) {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify([
+            {
+              id: "pr-test-1",
+              request_date: "2026-12-01T08:00:00.000Z",
+              user_name: "Purchasing Lead",
+              status: "Pending",
+              items: [{ material_name: "Copper Tube", quantity: 100 }],
+            },
+          ]),
+        });
       } else {
         await route.fulfill({
           status: 200,
@@ -40,35 +56,37 @@ test.describe("Brand Accent Colour System", () => {
     });
   });
 
-  test("switching accent updates top nav, CTAs, and live preview in light and dark mode while preserving warning amber", async ({ page }) => {
+  test("switching accent updates top nav, CTAs, and live preview while locking semantic Approve/Reject & Warning colors", async ({ page }) => {
     await page.goto("/settings");
 
     // Navigate to Appearance tab
     await page.getByRole("button", { name: /Appearance/i }).click();
 
-    // Switch to Ocean blue (#2563EB -> rgb(37, 99, 235))
-    await page.getByRole("button", { name: /Ocean/i }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-accent", "ocean");
+    // Switch to Cyan (#0284C7 -> rgb(2, 132, 199))
+    await page.getByRole("button", { name: /Cyan/i }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-accent", "cyan");
 
     const liveCta = page.getByText("Primary CTA", { exact: true });
-    await expect(liveCta).toHaveCSS("background-color", "rgb(37, 99, 235)");
+    await expect(liveCta).toHaveCSS("background-color", "rgb(2, 132, 199)");
 
-    // Warning Alert badge stays Tailwind amber-800, NOT Ocean blue
+    // Warning Alert badge stays Tailwind amber-800, NOT Cyan
     const warningBadge = page.getByText("Warning Alert", { exact: true });
     await expect(warningBadge).toHaveCSS("color", "oklch(0.473 0.137 46.201)");
 
-    // Switch to Sage green (#059669 -> rgb(5, 150, 105)) and verify on another page's nav + primary CTA
-    await page.getByRole("button", { name: /Sage/i }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-accent", "sage");
-
+    // Verify Procurement page keeps Approve green & Reject red even when Cyan accent is active
     await page.getByRole("link", { name: /Procurement/i }).click();
     await expect(page).toHaveURL("/procurement");
 
     const activeNav = page.getByRole("link", { name: /Procurement/i });
-    await expect(activeNav).toHaveCSS("background-color", "rgb(5, 150, 105)");
+    await expect(activeNav).toHaveCSS("background-color", "rgb(2, 132, 199)");
 
     const newPrButton = page.getByRole("button", { name: /New PR/i });
-    await expect(newPrButton).toHaveCSS("background-color", "rgb(5, 150, 105)");
+    await expect(newPrButton).toHaveCSS("background-color", "rgb(2, 132, 199)");
+
+    const approveBtn = page.getByRole("button", { name: "Approve", exact: true });
+    const rejectBtn = page.getByRole("button", { name: "Reject", exact: true });
+    await expect(approveBtn).toHaveCSS("background-color", "oklch(0.596 0.145 163.225)");
+    await expect(rejectBtn).toHaveCSS("background-color", "oklch(0.577 0.245 27.325)");
 
     // Switch to Dark Mode + Mono accent: solid surfaces invert cleanly with dark text contrast
     await page.getByLabel("Settings").click();
@@ -80,5 +98,14 @@ test.describe("Brand Accent Colour System", () => {
     await expect(page.locator("html")).toHaveAttribute("data-accent", "mono");
     await expect(page.getByText("Primary CTA", { exact: true })).toHaveCSS("background-color", "rgb(244, 244, 245)");
     await expect(page.getByText("Primary CTA", { exact: true })).toHaveCSS("color", "rgb(24, 24, 27)");
+  });
+
+  test("migrates retired coral accent in localStorage cleanly to cyan", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("mfg-accent-color", "coral");
+    });
+
+    await page.goto("/settings");
+    await expect(page.locator("html")).toHaveAttribute("data-accent", "cyan");
   });
 });

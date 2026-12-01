@@ -414,7 +414,7 @@ export function Procurement() {
                   <Td className="text-right space-x-2">
                     {pr.status === "Pending" && (user?.role === "Admin" || user?.role === "Manager") && (
                       <div className="flex justify-end gap-2">
-                        <Button onClick={() => handleApprovePR(pr.id, "Approved")} variant="primary" className="py-1 px-3 text-xs">Approve</Button>
+                        <Button onClick={() => handleApprovePR(pr.id, "Approved")} variant="success" className="py-1 px-3 text-xs">Approve</Button>
                         <Button onClick={() => handleApprovePR(pr.id, "Rejected")} variant="danger" className="py-1 px-3 text-xs">Reject</Button>
                       </div>
                     )}

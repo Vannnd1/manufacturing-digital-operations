@@ -33,6 +33,7 @@ import { LiveTelemetryPill } from "./components/LiveTelemetryPill";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ModuleGuard } from "./components/ModuleGuard";
 import { usePermissionsStore } from "./store/usePermissionsStore";
+import { normalizeAccentColor } from "./constants/accent";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const token = useAuthStore((state) => state.token);
@@ -79,7 +80,7 @@ function MainLayout() {
 
   // Sync and listen to brand accent color changes
   const [accentColor, setAccentColor] = useState<string>(() => {
-    return localStorage.getItem("mfg-accent-color") || "amber";
+    return normalizeAccentColor(localStorage.getItem("mfg-accent-color"));
   });
 
   useEffect(() => {
@@ -90,7 +91,7 @@ function MainLayout() {
   useEffect(() => {
     const handleAccentChange = (e: Event) => {
       const customEvent = e as CustomEvent<string>;
-      const newColor = customEvent.detail || localStorage.getItem("mfg-accent-color") || "amber";
+      const newColor = normalizeAccentColor(customEvent.detail || localStorage.getItem("mfg-accent-color"));
       setAccentColor(newColor);
       document.documentElement.setAttribute("data-accent", newColor);
     };

@@ -41,13 +41,14 @@ export const CardHeader = ({ title, action }: { title: string; action?: React.Re
 );
 
 // Button (Pill and rounded modern styling)
-type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'accent' | 'danger' | 'ghost' };
+type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'accent' | 'success' | 'danger' | 'ghost' };
 export const Button = ({ children, variant = 'primary', className = '', ...props }: ButtonProps) => {
   const base = "inline-flex items-center justify-center px-4 py-2 text-xs font-semibold rounded-full transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
   const variants = {
     primary: "brand-btn shadow-xs",
     secondary: "bg-white dark:bg-stone-800 text-slate-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700 border border-slate-200 dark:border-stone-700 shadow-xs",
     accent: "brand-btn shadow-xs",
+    success: "bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs",
     danger: "bg-red-600 text-white hover:bg-red-700 shadow-xs",
     ghost: "bg-transparent text-slate-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-slate-900 dark:hover:text-stone-100",
   };
