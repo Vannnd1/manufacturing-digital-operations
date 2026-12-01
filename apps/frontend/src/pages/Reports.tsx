@@ -171,9 +171,9 @@ export function Reports() {
               <button
                 key={r}
                 onClick={() => setRange(r)}
-                className={`px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
                   range === r
-                    ? "bg-slate-900 text-white shadow-sm"
+                    ? "brand-bg shadow-sm font-semibold"
                     : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
                 }`}
               >
@@ -232,13 +232,13 @@ export function Reports() {
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key as ReportTab)}
-              className={`pb-3 text-sm font-medium transition-colors border-b-2 flex items-center gap-2 ${
+              className={`pb-3 text-sm font-medium transition-colors border-b-2 flex items-center gap-2 cursor-pointer ${
                 isActive
-                  ? "border-amber-600 text-slate-900 font-semibold"
+                  ? "brand-border brand-text font-semibold"
                   : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
               }`}
             >
-              <Icon className={`w-4 h-4 ${isActive ? "text-amber-600" : "text-slate-400"}`} />
+              <Icon className={`w-4 h-4 ${isActive ? "brand-icon" : "text-slate-400"}`} />
               {tab.label}
             </button>
           );

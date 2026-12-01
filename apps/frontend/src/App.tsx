@@ -181,6 +181,11 @@ function MainLayout() {
     return null;
   })();
 
+  const navPillClass = (isActive: boolean) =>
+    isActive
+      ? "brand-bg shadow-xs font-bold"
+      : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white hover:bg-stone-200/60 dark:hover:bg-stone-800/80";
+
   return (
     <div className="min-h-screen flex bg-[#FAF9F6] dark:bg-[#0F1013] text-slate-800 dark:text-stone-100 transition-colors duration-150">
 
@@ -192,7 +197,7 @@ function MainLayout() {
         {/* 1. Quick Search */}
         <button
           onClick={() => setSearchModalOpen(true)}
-          className="p-2 hover:text-white hover:bg-stone-800 rounded-full transition-colors cursor-pointer text-stone-300"
+          className="p-2 brand-hover-bg rounded-full transition-colors cursor-pointer text-stone-300"
           title="Search (Ctrl+K)"
           aria-label="Search operations"
         >
@@ -202,7 +207,7 @@ function MainLayout() {
         {/* 2. Quick Create (+) */}
         <button
           onClick={() => setQuickCreateOpen(true)}
-          className="p-2 hover:text-white hover:bg-stone-800 rounded-full transition-colors cursor-pointer text-stone-300"
+          className="p-2 brand-icon brand-hover-bg rounded-full transition-colors cursor-pointer"
           title="Quick Action"
           aria-label="Quick Action"
         >
@@ -218,7 +223,7 @@ function MainLayout() {
             aria-label="Toggle theme mode"
           >
             {themeMode === "dark" ? (
-              <Sun className="w-4 h-4 text-amber-400 transition-transform duration-200 hover:rotate-45" />
+              <Sun className="w-4 h-4 brand-icon transition-transform duration-200 hover:rotate-45" />
             ) : (
               <Moon className="w-4 h-4 text-stone-300 transition-transform duration-200 hover:-rotate-12" />
             )}
@@ -238,7 +243,7 @@ function MainLayout() {
             to="/support"
             className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shadow-xs cursor-pointer ${
               location.pathname === "/support"
-                ? "bg-amber-600 text-white"
+                ? "brand-bg"
                 : "bg-[#27272A] text-white hover:bg-stone-700"
             }`}
             title="Support & SOP Help Center"
@@ -259,7 +264,7 @@ function MainLayout() {
               to="/settings"
               className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shadow-xs cursor-pointer ${
                 location.pathname === "/settings"
-                  ? "bg-amber-600 text-white"
+                  ? "brand-bg"
                   : "text-stone-300 hover:text-white hover:bg-stone-800"
               }`}
               title="Settings & System Preferences"
@@ -280,13 +285,17 @@ function MainLayout() {
 
         {/* ── Top Header with Navigation Options ── */}
         <header className="h-16 shrink-0 border-b border-stone-200/80 dark:border-stone-800 bg-[#FAF9F6] dark:bg-[#141519] flex justify-between items-center px-4 sm:px-6 z-20 relative gap-3 sm:gap-6 transition-colors duration-150">
+          <div
+            className="absolute inset-x-0 top-0 h-[2.5px] brand-bg transition-colors duration-200 pointer-events-none"
+            aria-hidden="true"
+          />
           
           {/* Left: Brand Platform Logo & Navigation Buttons (Full to the left for spacious room) */}
           <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
             {/* Brand Platform Logo */}
             <div className="flex items-center gap-2.5 shrink-0">
-              <div className="w-8 h-8 rounded-xl bg-amber-600 flex items-center justify-center shadow-xs">
-                <Factory className="w-4 h-4 text-white" />
+              <div className="w-8 h-8 rounded-xl brand-bg flex items-center justify-center shadow-xs transition-colors">
+                <Factory className="w-4 h-4" />
               </div>
               <div className="leading-tight hidden sm:block">
                 <span className="font-bold text-xs tracking-tight text-slate-900 dark:text-white uppercase block">
@@ -305,11 +314,7 @@ function MainLayout() {
               {canAccess(user?.role, "Dashboard") && (
                 <Link
                   to="/"
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                    location.pathname === "/"
-                      ? "bg-slate-900 dark:bg-amber-600 text-white shadow-xs font-bold"
-                      : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white hover:bg-stone-200/60 dark:hover:bg-stone-800/80"
-                  }`}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${navPillClass(location.pathname === "/")}`}
                 >
                   Dashboard
                 </Link>
@@ -317,14 +322,10 @@ function MainLayout() {
               {canAccess(user?.role, "Procurement & POs") && (
                 <Link
                   to="/procurement"
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                    location.pathname === "/procurement"
-                      ? "bg-slate-900 dark:bg-amber-600 text-white shadow-xs font-bold"
-                      : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white hover:bg-stone-200/60 dark:hover:bg-stone-800/80"
-                  }`}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${navPillClass(location.pathname === "/procurement")}`}
                 >
                   <span>Procurement</span>
-                  <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/procurement" ? "bg-white/20 text-white" : "bg-amber-600 text-white"}`}>
+                  <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/procurement" ? "brand-chip" : "brand-bg"}`}>
                     4
                   </span>
                 </Link>
@@ -332,14 +333,10 @@ function MainLayout() {
               {(canAccess(user?.role, "Inventory & Stock") || canAccess(user?.role, "Materials Master")) && (
                 <Link
                   to={canAccess(user?.role, "Inventory & Stock") ? "/inventory" : "/materials"}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                    location.pathname === "/inventory" || location.pathname === "/materials"
-                      ? "bg-slate-900 dark:bg-amber-600 text-white shadow-xs font-bold"
-                      : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white hover:bg-stone-200/60 dark:hover:bg-stone-800/80"
-                  }`}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${navPillClass(location.pathname === "/inventory" || location.pathname === "/materials")}`}
                 >
                   <span>Stock</span>
-                  <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/inventory" || location.pathname === "/materials" ? "bg-white/20 text-white" : "bg-amber-600 text-white"}`}>
+                  <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/inventory" || location.pathname === "/materials" ? "brand-chip" : "brand-bg"}`}>
                     6
                   </span>
                 </Link>
@@ -347,14 +344,10 @@ function MainLayout() {
               {(canAccess(user?.role, "Production Orders") || canAccess(user?.role, "Quality Control")) && (
                 <Link
                   to={canAccess(user?.role, "Production Orders") ? "/production" : "/quality"}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                    location.pathname === "/production" || location.pathname === "/quality"
-                      ? "bg-slate-900 dark:bg-amber-600 text-white shadow-xs font-bold"
-                      : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white hover:bg-stone-200/60 dark:hover:bg-stone-800/80"
-                  }`}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${navPillClass(location.pathname === "/production" || location.pathname === "/quality")}`}
                 >
                   <span>Manufacturing</span>
-                  <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/production" || location.pathname === "/quality" ? "bg-white/20 text-white" : "bg-amber-600 text-white"}`}>
+                  <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/production" || location.pathname === "/quality" ? "brand-chip" : "brand-bg"}`}>
                     1
                   </span>
                 </Link>
@@ -362,14 +355,10 @@ function MainLayout() {
               {canAccess(user?.role, "Staff & Shifts") && (
                 <Link
                   to="/staff"
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-                    location.pathname === "/staff"
-                      ? "bg-slate-900 dark:bg-amber-600 text-white shadow-xs font-bold"
-                      : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white hover:bg-stone-200/60 dark:hover:bg-stone-800/80"
-                  }`}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${navPillClass(location.pathname === "/staff")}`}
                 >
                   <span>People</span>
-                  <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/staff" ? "bg-white/20 text-white" : "bg-stone-500 text-white"}`}>
+                  <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/staff" ? "brand-chip" : "bg-stone-500 text-white"}`}>
                     22
                   </span>
                 </Link>
@@ -377,11 +366,7 @@ function MainLayout() {
               {canAccess(user?.role, "Reporting & OEE") && (
                 <Link
                   to="/reports"
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                    location.pathname === "/reports"
-                      ? "bg-slate-900 dark:bg-amber-600 text-white shadow-xs font-bold"
-                      : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white hover:bg-stone-200/60 dark:hover:bg-stone-800/80"
-                  }`}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${navPillClass(location.pathname === "/reports")}`}
                 >
                   Reporting
                 </Link>
@@ -389,11 +374,7 @@ function MainLayout() {
               {canAccess(user?.role, "Audit & Traceability") && (
                 <Link
                   to="/audit"
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                    location.pathname === "/audit"
-                      ? "bg-slate-900 dark:bg-amber-600 text-white shadow-xs font-bold"
-                      : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white hover:bg-stone-200/60 dark:hover:bg-stone-800/80"
-                  }`}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${navPillClass(location.pathname === "/audit")}`}
                 >
                   Audit
                 </Link>
@@ -426,7 +407,7 @@ function MainLayout() {
               >
                 <Bell className="w-4.5 h-4.5" />
                 {unreadCount > 0 && (
-                  <span className="absolute top-1 right-1 w-2 h-2 bg-amber-500 rounded-full ring-2 ring-white" />
+                  <span className="absolute top-1 right-1 w-2 h-2 brand-bg rounded-full ring-2 ring-white dark:ring-[#141519]" />
                 )}
               </button>
 
@@ -438,7 +419,7 @@ function MainLayout() {
                         Operational Alerts
                       </span>
                       {unreadCount > 0 && (
-                        <span className="px-2 py-0.5 bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 font-bold text-[10px] rounded-full border border-amber-200 dark:border-amber-800/80">
+                        <span className="px-2 py-0.5 brand-soft font-bold text-[10px] rounded-full border">
                           {unreadCount} new
                         </span>
                       )}
@@ -446,7 +427,7 @@ function MainLayout() {
                     {unreadCount > 0 && (
                       <button
                         onClick={() => setUnreadCount(0)}
-                        className="text-xs text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300 font-medium transition-colors cursor-pointer"
+                        className="text-xs brand-text hover:underline font-medium transition-colors cursor-pointer"
                       >
                         Mark all read
                       </button>
@@ -527,7 +508,7 @@ function MainLayout() {
                 {user?.name}
               </span>
               <div
-                className="w-8 h-8 rounded-full bg-slate-900 dark:bg-amber-600 text-white font-semibold text-xs flex items-center justify-center shrink-0 border border-slate-700 dark:border-amber-500 shadow-2xs"
+                className="w-8 h-8 rounded-full brand-bg font-semibold text-xs flex items-center justify-center shrink-0 border brand-border-soft shadow-2xs transition-colors"
                 title={`${user?.name} (${user?.role})`}
               >
                 {(user?.name || "OP").split(" ").map((w: string) => w[0]).join("").slice(0, 2).toUpperCase()}
@@ -553,7 +534,7 @@ function MainLayout() {
               <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs font-medium">
                 <Link
                   to="/"
-                  className="text-stone-400 dark:text-stone-500 hover:text-slate-900 dark:hover:text-white hover:underline transition-colors cursor-pointer"
+                  className="text-stone-400 dark:text-stone-500 brand-hover-text hover:underline transition-colors cursor-pointer"
                   title="Rollback ke Operations (Dashboard)"
                 >
                   Operations
@@ -564,7 +545,7 @@ function MainLayout() {
                   <>
                     <Link
                       to={domainInfo.path}
-                      className="text-stone-500 dark:text-stone-400 hover:text-slate-900 dark:hover:text-white hover:underline font-semibold transition-colors cursor-pointer"
+                      className="text-stone-500 dark:text-stone-400 brand-hover-text hover:underline font-semibold transition-colors cursor-pointer"
                       title={`Rollback ke ${domainInfo.name}`}
                     >
                       {domainInfo.name}
@@ -613,9 +594,9 @@ function MainLayout() {
       {themeToast && (
         <div className="fixed top-20 right-8 z-50 bg-[#18181B] text-white text-xs px-4 py-2.5 rounded-full shadow-2xl border border-stone-700/80 flex items-center gap-2.5 animate-in slide-in-from-top-2 duration-200">
           {themeMode === "dark" ? (
-            <Sun className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <Sun className="w-3.5 h-3.5 brand-icon shrink-0" />
           ) : (
-            <Moon className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <Moon className="w-3.5 h-3.5 brand-icon shrink-0" />
           )}
           <span className="font-medium">{themeToast}</span>
         </div>

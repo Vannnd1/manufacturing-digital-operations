@@ -147,11 +147,11 @@ export function Materials() {
         </Link>
         <Link
           to="/materials"
-          className="px-4 py-1.5 rounded-full text-xs font-semibold bg-slate-900 dark:bg-amber-600 text-white shadow-xs flex items-center gap-1.5"
+          className="px-4 py-1.5 rounded-full text-xs font-semibold brand-bg shadow-xs flex items-center gap-1.5"
         >
-          <PackagePlus className="w-3.5 h-3.5 text-amber-400 dark:text-white" />
+          <PackagePlus className="w-3.5 h-3.5" />
           <span>Material Master</span>
-          <span className="px-1.5 py-0.2 text-[10px] bg-white/20 rounded-full font-mono">{materials.length}</span>
+          <span className="px-1.5 py-0.2 text-[10px] brand-chip rounded-full font-mono">{materials.length}</span>
         </Link>
       </div>
 
@@ -162,7 +162,7 @@ export function Materials() {
             <input 
               type="text" 
               placeholder="Search by SKU, material name, or HS code..." 
-              className="w-full pl-9 pr-4 py-2 rounded-full border border-stone-200/80 dark:border-stone-700 bg-white dark:bg-stone-900/90 text-xs text-slate-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-slate-900/10 dark:focus:ring-amber-500/20"
+              className="w-full pl-9 pr-4 py-2 rounded-full border border-stone-200/80 dark:border-stone-700 bg-white dark:bg-stone-900/90 text-xs text-slate-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 brand-focus transition-all"
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
@@ -171,7 +171,7 @@ export function Materials() {
             <input 
               type="checkbox" 
               id="toggle-inactive" 
-              className="w-4 h-4 rounded-sm border-slate-300 dark:border-stone-700 text-slate-900 dark:text-amber-500 focus:ring-slate-900 dark:focus:ring-amber-500"
+              className="w-4 h-4 rounded-sm border-slate-300 dark:border-stone-700 brand-control cursor-pointer"
               checked={showInactive}
               onChange={e => setShowInactive(e.target.checked)}
             />

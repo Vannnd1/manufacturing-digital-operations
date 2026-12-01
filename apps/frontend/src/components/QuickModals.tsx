@@ -163,15 +163,15 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
                   onMouseEnter={() => setSelectedIndex(idx)}
                   className={`w-full p-3 rounded-xl flex items-center justify-between text-left transition-colors group cursor-pointer ${
                     isSelected 
-                      ? "bg-stone-100 dark:bg-stone-800 ring-1 ring-amber-500/30" 
-                      : "hover:bg-stone-100/70 dark:hover:bg-stone-800/60"
+                      ? "bg-stone-100 dark:bg-stone-800 border brand-border-soft brand-ring" 
+                      : "hover:bg-stone-100/70 dark:hover:bg-stone-800/60 border border-transparent"
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
                       isSelected 
-                        ? "bg-slate-900 dark:bg-amber-600 text-white border-transparent"
-                        : "bg-stone-100 dark:bg-stone-800 text-slate-700 dark:text-stone-300 border-stone-200/80 dark:border-stone-700 group-hover:bg-slate-900 dark:group-hover:bg-amber-600 group-hover:text-white"
+                        ? "brand-bg border-transparent"
+                        : "bg-stone-100 dark:bg-stone-800 text-slate-700 dark:text-stone-300 border-stone-200/80 dark:border-stone-700 group-hover:opacity-95"
                     }`}>
                       <Icon className="w-4 h-4" />
                     </div>

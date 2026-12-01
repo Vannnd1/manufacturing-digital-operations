@@ -45,8 +45,8 @@ export function Login() {
     <div className="min-h-screen bg-[var(--color-sidebar)] flex flex-col items-center justify-center p-4 relative overflow-hidden">
       <div className="w-full max-w-md bg-white border border-slate-200 shadow-2xl p-10 z-10 rounded-sm">
         <div className="flex items-center justify-center mb-8">
-          <div className="bg-amber-600 p-3 rounded-sm shadow-sm">
-            <Factory className="text-white w-8 h-8" />
+          <div className="brand-bg p-3 rounded-sm shadow-sm transition-colors">
+            <Factory className="w-8 h-8" />
           </div>
         </div>
         <h1 className="text-2xl font-bold text-slate-900 text-center tracking-tight mb-2">MfgOps System</h1>
@@ -129,9 +129,9 @@ export function Login() {
                   setPassword(d.pass);
                   setError("");
                 }}
-                className={`py-1.5 px-2 text-xs font-medium border text-center transition-colors rounded-none ${
+                className={`py-1.5 px-2 text-xs font-medium border text-center transition-colors rounded-none cursor-pointer ${
                   email === d.email
-                    ? "bg-amber-50 border-amber-500 text-amber-900 font-bold"
+                    ? "brand-soft brand-border font-bold"
                     : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700"
                 }`}
               >

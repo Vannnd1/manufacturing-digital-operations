@@ -1229,7 +1229,7 @@ export function InteractiveGanttSchedule({ orders, onNavigateToOrders }: Interac
                                 : "text-xs font-bold"
                             } ${
                               d.isToday
-                                ? "text-amber-600 dark:text-amber-400 font-extrabold"
+                                ? "brand-text font-extrabold"
                                 : "text-slate-800 dark:text-stone-200"
                             }`}
                           >
@@ -1237,7 +1237,7 @@ export function InteractiveGanttSchedule({ orders, onNavigateToOrders }: Interac
                           </span>
 
                           {d.isToday && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-600 dark:bg-amber-400 mt-0.5" />
+                            <span className="w-1.5 h-1.5 rounded-full brand-bg mt-0.5" />
                           )}
                         </div>
                       );
@@ -1294,7 +1294,7 @@ export function InteractiveGanttSchedule({ orders, onNavigateToOrders }: Interac
                           left: `${((timelineConfig.activeColIndex + 0.5) / timelineConfig.totalCols) * 100}%`,
                         }}
                       >
-                        <div className="w-0.5 h-full bg-amber-600/90 dark:bg-amber-500/90 shadow-xs" />
+                        <div className="w-0.5 h-full brand-bg opacity-90 shadow-xs" />
                       </div>
                     )}
 
@@ -2050,7 +2050,7 @@ export function InteractiveGanttSchedule({ orders, onNavigateToOrders }: Interac
                   <button
                     type="button"
                     onClick={() => setSelectedOpModal({ wo: inspectedData.wo, op: inspectedData.op })}
-                    className="flex-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-black dark:bg-stone-100 dark:hover:bg-white text-white dark:text-slate-900 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    className="flex-1 py-2 px-3 rounded-xl brand-btn font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     <span>Details</span>
@@ -2750,7 +2750,7 @@ export function InteractiveGanttSchedule({ orders, onNavigateToOrders }: Interac
                   showToast(`${selectedWorkOrderModal.id}: Schedule verified on timeline`);
                   setSelectedWorkOrderModal(null);
                 }}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-black dark:bg-stone-100 dark:hover:bg-white text-white dark:text-slate-900 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="flex-1 py-2.5 px-3 rounded-xl brand-btn font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Calendar className="w-3.5 h-3.5" />
                 <span>In schedule</span>

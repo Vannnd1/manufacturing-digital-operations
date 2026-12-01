@@ -809,119 +809,38 @@ export function Settings() {
         
         {/* ── Left Navigation Sub-Sidebar ───────────────────────────────────── */}
         <aside className="lg:col-span-3 bg-white dark:bg-[#18181B] border border-stone-200/90 dark:border-stone-800 rounded-2xl p-2.5 shadow-xs space-y-1">
-          <button
-            onClick={() => setActiveTab("company")}
-            className={`w-full flex items-start gap-3 p-3 rounded-xl text-left transition-all cursor-pointer ${
-              activeTab === "company"
-                ? "bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/80 text-amber-900 dark:text-amber-300 shadow-2xs font-bold"
-                : "text-slate-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-900/60"
-            }`}
-          >
-            <div className={`p-2 rounded-lg shrink-0 ${activeTab === "company" ? "bg-amber-600 text-white" : "bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400"}`}>
-              <Building2 className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-bold leading-tight">Company</div>
-              <div className="text-[11px] text-stone-400 dark:text-stone-500 mt-0.5 font-normal truncate">
-                Name, address, tax ID
-              </div>
-            </div>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("roles")}
-            className={`w-full flex items-start gap-3 p-3 rounded-xl text-left transition-all cursor-pointer ${
-              activeTab === "roles"
-                ? "bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/80 text-amber-900 dark:text-amber-300 shadow-2xs font-bold"
-                : "text-slate-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-900/60"
-            }`}
-          >
-            <div className={`p-2 rounded-lg shrink-0 ${activeTab === "roles" ? "bg-amber-600 text-white" : "bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400"}`}>
-              <ShieldCheck className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-bold leading-tight">Users & roles</div>
-              <div className="text-[11px] text-stone-400 dark:text-stone-500 mt-0.5 font-normal truncate">
-                Who can see and change what
-              </div>
-            </div>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("notifications")}
-            className={`w-full flex items-start gap-3 p-3 rounded-xl text-left transition-all cursor-pointer ${
-              activeTab === "notifications"
-                ? "bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/80 text-amber-900 dark:text-amber-300 shadow-2xs font-bold"
-                : "text-slate-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-900/60"
-            }`}
-          >
-            <div className={`p-2 rounded-lg shrink-0 ${activeTab === "notifications" ? "bg-amber-600 text-white" : "bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400"}`}>
-              <Bell className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-bold leading-tight">Notifications</div>
-              <div className="text-[11px] text-stone-400 dark:text-stone-500 mt-0.5 font-normal truncate">
-                What reaches your bell
-              </div>
-            </div>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("appearance")}
-            className={`w-full flex items-start gap-3 p-3 rounded-xl text-left transition-all cursor-pointer ${
-              activeTab === "appearance"
-                ? "bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/80 text-amber-900 dark:text-amber-300 shadow-2xs font-bold"
-                : "text-slate-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-900/60"
-            }`}
-          >
-            <div className={`p-2 rounded-lg shrink-0 ${activeTab === "appearance" ? "bg-amber-600 text-white" : "bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400"}`}>
-              <Palette className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-bold leading-tight">Appearance</div>
-              <div className="text-[11px] text-stone-400 dark:text-stone-500 mt-0.5 font-normal truncate">
-                Theme, accent, density
-              </div>
-            </div>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("integrations")}
-            className={`w-full flex items-start gap-3 p-3 rounded-xl text-left transition-all cursor-pointer ${
-              activeTab === "integrations"
-                ? "bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/80 text-amber-900 dark:text-amber-300 shadow-2xs font-bold"
-                : "text-slate-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-900/60"
-            }`}
-          >
-            <div className={`p-2 rounded-lg shrink-0 ${activeTab === "integrations" ? "bg-amber-600 text-white" : "bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400"}`}>
-              <Layers className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-bold leading-tight">Integrations</div>
-              <div className="text-[11px] text-stone-400 dark:text-stone-500 mt-0.5 font-normal truncate">
-                SCADA, ERP, terminals
-              </div>
-            </div>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("data")}
-            className={`w-full flex items-start gap-3 p-3 rounded-xl text-left transition-all cursor-pointer ${
-              activeTab === "data"
-                ? "bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/80 text-amber-900 dark:text-amber-300 shadow-2xs font-bold"
-                : "text-slate-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-900/60"
-            }`}
-          >
-            <div className={`p-2 rounded-lg shrink-0 ${activeTab === "data" ? "bg-amber-600 text-white" : "bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400"}`}>
-              <Download className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-bold leading-tight">Data</div>
-              <div className="text-[11px] text-stone-400 dark:text-stone-500 mt-0.5 font-normal truncate">
-                Export or start over
-              </div>
-            </div>
-          </button>
+          {[
+            { id: "company" as const, title: "Company", sub: "Name, address, tax ID", icon: Building2 },
+            { id: "roles" as const, title: "Users & roles", sub: "Who can see and change what", icon: ShieldCheck },
+            { id: "notifications" as const, title: "Notifications", sub: "What reaches your bell", icon: Bell },
+            { id: "appearance" as const, title: "Appearance", sub: "Theme, accent, density", icon: Palette },
+            { id: "integrations" as const, title: "Integrations", sub: "SCADA, ERP, terminals", icon: Layers },
+            { id: "data" as const, title: "Data", sub: "Export or start over", icon: Download },
+          ].map((tab) => {
+            const TabIcon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`w-full flex items-start gap-3 p-3 rounded-xl text-left transition-all cursor-pointer border ${
+                  isActive
+                    ? "brand-soft shadow-2xs font-bold"
+                    : "border-transparent text-slate-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-900/60"
+                }`}
+              >
+                <div className={`p-2 rounded-lg shrink-0 transition-colors ${isActive ? "brand-bg" : "bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400"}`}>
+                  <TabIcon className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold leading-tight">{tab.title}</div>
+                  <div className="text-[11px] text-stone-400 dark:text-stone-500 mt-0.5 font-normal truncate">
+                    {tab.sub}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
         </aside>
 
         {/* ── Right Content Panel ───────────────────────────────────────────── */}
@@ -936,7 +855,7 @@ export function Settings() {
               <div className="xl:col-span-7 bg-white dark:bg-[#18181B] border border-stone-200/90 dark:border-stone-800 rounded-2xl p-6 shadow-xs">
                 <div className="mb-6">
                   <div className="flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                    <Building2 className="w-4 h-4 brand-icon" />
                     <h2 className="text-base font-bold text-slate-900 dark:text-stone-100">
                       Company profile
                     </h2>
@@ -955,7 +874,7 @@ export function Settings() {
                       type="text"
                       value={profile.tradingName}
                       onChange={(e) => setProfile({ ...profile, tradingName: e.target.value })}
-                      className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                      className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white focus:outline-none brand-focus"
                       placeholder="e.g. MfgOps Precision Assembly"
                     />
                   </div>
@@ -968,7 +887,7 @@ export function Settings() {
                       type="text"
                       value={profile.legalEntity}
                       onChange={(e) => setProfile({ ...profile, legalEntity: e.target.value })}
-                      className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                      className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white focus:outline-none brand-focus"
                       placeholder="e.g. MfgOps Industrial Solutions Corp LLC"
                     />
                   </div>
@@ -981,7 +900,7 @@ export function Settings() {
                       type="text"
                       value={profile.registeredAddress}
                       onChange={(e) => setProfile({ ...profile, registeredAddress: e.target.value })}
-                      className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                      className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white focus:outline-none brand-focus"
                       placeholder="Street, City, State / Province, Postal Code"
                     />
                   </div>
@@ -995,7 +914,7 @@ export function Settings() {
                         type="text"
                         value={profile.taxId}
                         onChange={(e) => setProfile({ ...profile, taxId: e.target.value })}
-                        className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                        className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white font-mono focus:outline-none brand-focus"
                         placeholder="e.g. 93-4418207"
                       />
                     </div>
@@ -1007,7 +926,7 @@ export function Settings() {
                         type="email"
                         value={profile.billingEmail}
                         onChange={(e) => setProfile({ ...profile, billingEmail: e.target.value })}
-                        className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                        className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white font-mono focus:outline-none brand-focus"
                         placeholder="billing@domain.com"
                       />
                     </div>
@@ -1022,7 +941,7 @@ export function Settings() {
                         type="text"
                         value={profile.phone}
                         onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
-                        className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                        className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white font-mono focus:outline-none brand-focus"
                         placeholder="+1 (555) 000-0000"
                       />
                     </div>
@@ -1033,7 +952,7 @@ export function Settings() {
                       <select
                         value={profile.currency}
                         onChange={(e) => setProfile({ ...profile, currency: e.target.value })}
-                        className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                        className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white focus:outline-none brand-focus"
                       >
                         <option value="USD">USD ($)</option>
                         <option value="IDR">IDR (Rp)</option>
@@ -1052,7 +971,7 @@ export function Settings() {
                       <select
                         value={profile.fiscalYearStart}
                         onChange={(e) => setProfile({ ...profile, fiscalYearStart: e.target.value })}
-                        className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                        className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white focus:outline-none brand-focus"
                       >
                         <option value="January">January</option>
                         <option value="April">April</option>
@@ -1067,7 +986,7 @@ export function Settings() {
                       <select
                         value={profile.timezone}
                         onChange={(e) => setProfile({ ...profile, timezone: e.target.value })}
-                        className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                        className="w-full px-3.5 py-2 text-xs border border-stone-200 dark:border-stone-700 rounded-xl bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white focus:outline-none brand-focus"
                       >
                         <option value="America/Los_Angeles (PT)">America/Los_Angeles (PT)</option>
                         <option value="Asia/Jakarta (WIB)">Asia/Jakarta (WIB)</option>
@@ -1096,7 +1015,7 @@ export function Settings() {
                       disabled={!isAdmin}
                       className={`px-4 py-2 rounded-full font-semibold text-xs flex items-center gap-1.5 shadow-xs transition-colors ${
                         isAdmin
-                          ? "bg-slate-900 dark:bg-amber-600 text-white hover:bg-slate-800 dark:hover:bg-amber-500 cursor-pointer"
+                          ? "brand-btn cursor-pointer"
                           : "bg-stone-200 dark:bg-stone-800 text-stone-400 dark:text-stone-500 cursor-not-allowed opacity-80"
                       }`}
                       title={isAdmin ? "Save profile" : "Hanya Administrator yang berwenang"}
@@ -1117,7 +1036,7 @@ export function Settings() {
                       On your documents
                     </span>
                   </div>
-                  <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80 text-[10px] font-bold tracking-wider uppercase">
+                  <span className="px-2 py-0.5 rounded-full brand-soft border text-[10px] font-bold tracking-wider uppercase">
                     Live preview
                   </span>
                 </div>
@@ -1126,7 +1045,7 @@ export function Settings() {
                 <div className="p-4 bg-stone-50/70 dark:bg-stone-900/60 border border-stone-200/80 dark:border-stone-800 rounded-xl space-y-4">
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0">
+                      <div className="w-8 h-8 rounded-lg brand-bg flex items-center justify-center font-bold text-xs shrink-0 transition-colors">
                         {profile.tradingName.slice(0, 2).toUpperCase()}
                       </div>
                       <div>
@@ -1214,8 +1133,8 @@ export function Settings() {
                       }}
                       className={`bg-white dark:bg-[#18181B] border rounded-xl p-3 shadow-2xs flex flex-col justify-between cursor-pointer transition-all duration-150 group select-none ${
                         isSelected
-                          ? "border-amber-500 ring-2 ring-amber-500/30 bg-amber-50/20 dark:bg-amber-950/20 shadow-xs"
-                          : "border-stone-200/90 dark:border-stone-800 hover:border-amber-500/70 dark:hover:border-amber-500/70 hover:shadow-md hover:-translate-y-0.5"
+                          ? "brand-border brand-ring brand-soft shadow-xs"
+                          : "border-stone-200/90 dark:border-stone-800 hover:shadow-md hover:-translate-y-0.5"
                       }`}
                       title={`Click to view all ${r.count} ${r.title} members`}
                     >
@@ -1388,7 +1307,7 @@ export function Settings() {
               <div className="xl:col-span-7 bg-white dark:bg-[#18181B] border border-stone-200/90 dark:border-stone-800 rounded-2xl p-6 shadow-xs space-y-5">
                 <div>
                   <div className="flex items-center gap-2">
-                    <Bell className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                    <Bell className="w-4 h-4 brand-icon" />
                     <h2 className="text-base font-bold text-slate-900 dark:text-stone-100">
                       What reaches you
                     </h2>
@@ -1399,150 +1318,86 @@ export function Settings() {
                 </div>
 
                 <div className="space-y-3.5 divide-y divide-stone-100 dark:divide-stone-800">
-                  {/* 1. Production */}
-                  <div className="pt-3.5 flex items-center justify-between gap-4">
-                    <div>
-                      <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                        <Sliders className="w-3.5 h-3.5 text-amber-600" /> Production & Work Orders
-                      </span>
-                      <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
-                        A work order falls behind schedule, a rush batch starts, or a machine run completes.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setNotifSettings({ ...notifSettings, production: !notifSettings.production })}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                        notifSettings.production ? "bg-slate-900 dark:bg-amber-600" : "bg-stone-200 dark:bg-stone-700"
-                      }`}
-                    >
-                      <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                        notifSettings.production ? "translate-x-4" : "translate-x-0"
-                      }`} />
-                    </button>
-                  </div>
-
-                  {/* 2. Stock */}
-                  <div className="pt-3.5 flex items-center justify-between gap-4">
-                    <div>
-                      <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                        <Database className="w-3.5 h-3.5 text-blue-600" /> Inventory & Raw Materials
-                      </span>
-                      <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
-                        Anything drops below reorder point or safety stock; a goods receipt (GRN) is received.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setNotifSettings({ ...notifSettings, stock: !notifSettings.stock })}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                        notifSettings.stock ? "bg-slate-900 dark:bg-amber-600" : "bg-stone-200 dark:bg-stone-700"
-                      }`}
-                    >
-                      <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                        notifSettings.stock ? "translate-x-4" : "translate-x-0"
-                      }`} />
-                    </button>
-                  </div>
-
-                  {/* 3. Procurement */}
-                  <div className="pt-3.5 flex items-center justify-between gap-4">
-                    <div>
-                      <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                        <FileText className="w-3.5 h-3.5 text-emerald-600" /> Procurement & Supplier POs
-                      </span>
-                      <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
-                        A purchase requisition requires manager authorization; supplier delays notice.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setNotifSettings({ ...notifSettings, procurement: !notifSettings.procurement })}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                        notifSettings.procurement ? "bg-slate-900 dark:bg-amber-600" : "bg-stone-200 dark:bg-stone-700"
-                      }`}
-                    >
-                      <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                        notifSettings.procurement ? "translate-x-4" : "translate-x-0"
-                      }`} />
-                    </button>
-                  </div>
-
-                  {/* 4. Quality */}
-                  <div className="pt-3.5 flex items-center justify-between gap-4">
-                    <div>
-                      <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                        <ShieldCheck className="w-3.5 h-3.5 text-teal-600" /> Quality Control & Inspections
-                      </span>
-                      <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
-                        A batch fails dimension check, defect threshold is breached, or quarantine is locked.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setNotifSettings({ ...notifSettings, quality: !notifSettings.quality })}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                        notifSettings.quality ? "bg-slate-900 dark:bg-amber-600" : "bg-stone-200 dark:bg-stone-700"
-                      }`}
-                    >
-                      <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                        notifSettings.quality ? "translate-x-4" : "translate-x-0"
-                      }`} />
-                    </button>
-                  </div>
-
-                  {/* 5. Shipping & Pallet Freight */}
-                  <div className="pt-3.5 flex items-center justify-between gap-4">
-                    <div>
-                      <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                        <Radio className="w-3.5 h-3.5 text-indigo-600" /> Freight & Loading Dock
-                      </span>
-                      <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
-                        An inbound freight container is delayed or a pallet shipment departs the facility.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setNotifSettings({ ...notifSettings, shipping: !notifSettings.shipping })}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                        notifSettings.shipping ? "bg-slate-900 dark:bg-amber-600" : "bg-stone-200 dark:bg-stone-700"
-                      }`}
-                    >
-                      <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                        notifSettings.shipping ? "translate-x-4" : "translate-x-0"
-                      }`} />
-                    </button>
-                  </div>
-
-                  {/* 6. People & Shift Handover */}
-                  <div className="pt-3.5 flex items-center justify-between gap-4">
-                    <div>
-                      <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-purple-600" /> Shift Handovers & Attendance
-                      </span>
-                      <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
-                        Operator shift handover logs, station reassignment, and overtime approvals.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setNotifSettings({ ...notifSettings, people: !notifSettings.people })}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                        notifSettings.people ? "bg-slate-900 dark:bg-amber-600" : "bg-stone-200 dark:bg-stone-700"
-                      }`}
-                    >
-                      <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                        notifSettings.people ? "translate-x-4" : "translate-x-0"
-                      }`} />
-                    </button>
-                  </div>
+                  {[
+                    {
+                      key: "production" as const,
+                      title: "Production & Work Orders",
+                      desc: "A work order falls behind schedule, a rush batch starts, or a machine run completes.",
+                      icon: Sliders,
+                      iconClass: "brand-icon",
+                    },
+                    {
+                      key: "stock" as const,
+                      title: "Inventory & Raw Materials",
+                      desc: "Anything drops below reorder point or safety stock; a goods receipt (GRN) is received.",
+                      icon: Database,
+                      iconClass: "text-blue-600",
+                    },
+                    {
+                      key: "procurement" as const,
+                      title: "Procurement & Supplier POs",
+                      desc: "A purchase requisition requires manager authorization; supplier delays notice.",
+                      icon: FileText,
+                      iconClass: "text-emerald-600",
+                    },
+                    {
+                      key: "quality" as const,
+                      title: "Quality Control & Inspections",
+                      desc: "A batch fails dimension check, defect threshold is breached, or quarantine is locked.",
+                      icon: ShieldCheck,
+                      iconClass: "text-teal-600",
+                    },
+                    {
+                      key: "shipping" as const,
+                      title: "Freight & Loading Dock",
+                      desc: "An inbound freight container is delayed or a pallet shipment departs the facility.",
+                      icon: Radio,
+                      iconClass: "text-indigo-600",
+                    },
+                    {
+                      key: "people" as const,
+                      title: "Shift Handovers & Attendance",
+                      desc: "Operator shift handover logs, station reassignment, and overtime approvals.",
+                      icon: Clock,
+                      iconClass: "text-purple-600",
+                    },
+                  ].map((item) => {
+                    const ItemIcon = item.icon;
+                    const enabled = notifSettings[item.key];
+                    return (
+                      <div key={item.key} className="pt-3.5 flex items-center justify-between gap-4">
+                        <div>
+                          <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                            <ItemIcon className={`w-3.5 h-3.5 ${item.iconClass}`} /> {item.title}
+                          </span>
+                          <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                            {item.desc}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={enabled}
+                          aria-label={item.title}
+                          onClick={() => setNotifSettings({ ...notifSettings, [item.key]: !enabled })}
+                          className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                            enabled ? "brand-bg" : "bg-stone-200 dark:bg-stone-700"
+                          }`}
+                        >
+                          <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full brand-toggle-thumb shadow-sm ring-0 transition duration-200 ease-in-out ${
+                            enabled ? "translate-x-4 brand-toggle-thumb-active" : "translate-x-0"
+                          }`} />
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {/* Morning Digest Banner */}
                 <div className="p-3.5 bg-stone-50 dark:bg-stone-900/60 rounded-xl border border-stone-200/80 dark:border-stone-800 flex items-center justify-between gap-4">
                   <div>
                     <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                      <Mail className="w-3.5 h-3.5 text-amber-600" /> Morning Shift Digest
+                      <Mail className="w-3.5 h-3.5 brand-icon" /> Morning Shift Digest
                     </span>
                     <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
                       Yesterday&apos;s OEE numbers and today&apos;s master schedule, delivered at 07:00 AM.
@@ -1550,13 +1405,16 @@ export function Settings() {
                   </div>
                   <button
                     type="button"
+                    role="switch"
+                    aria-checked={notifSettings.morningDigest}
+                    aria-label="Morning Shift Digest"
                     onClick={() => setNotifSettings({ ...notifSettings, morningDigest: !notifSettings.morningDigest })}
                     className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                      notifSettings.morningDigest ? "bg-slate-900 dark:bg-amber-600" : "bg-stone-200 dark:bg-stone-700"
+                      notifSettings.morningDigest ? "brand-bg" : "bg-stone-200 dark:bg-stone-700"
                     }`}
                   >
-                    <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm ring-0 transition duration-200 ease-in-out ${
-                      notifSettings.morningDigest ? "translate-x-4" : "translate-x-0"
+                    <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full brand-toggle-thumb shadow-sm ring-0 transition duration-200 ease-in-out ${
+                      notifSettings.morningDigest ? "translate-x-4 brand-toggle-thumb-active" : "translate-x-0"
                     }`} />
                   </button>
                 </div>
@@ -1567,39 +1425,24 @@ export function Settings() {
                     Send them to
                   </label>
                   <div className="inline-flex rounded-full p-1 bg-stone-100 dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setNotifSettings({ ...notifSettings, channel: "bell" })}
-                      className={`px-3 py-1 rounded-full font-semibold transition-all cursor-pointer ${
-                        notifSettings.channel === "bell"
-                          ? "bg-white dark:bg-stone-800 text-slate-900 dark:text-white shadow-xs"
-                          : "text-stone-500 hover:text-slate-900 dark:hover:text-white"
-                      }`}
-                    >
-                      Bell only
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setNotifSettings({ ...notifSettings, channel: "bell-email" })}
-                      className={`px-3 py-1 rounded-full font-semibold transition-all cursor-pointer ${
-                        notifSettings.channel === "bell-email"
-                          ? "bg-white dark:bg-stone-800 text-slate-900 dark:text-white shadow-xs"
-                          : "text-stone-500 hover:text-slate-900 dark:hover:text-white"
-                      }`}
-                    >
-                      Bell + Email
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setNotifSettings({ ...notifSettings, channel: "bell-phone" })}
-                      className={`px-3 py-1 rounded-full font-semibold transition-all cursor-pointer ${
-                        notifSettings.channel === "bell-phone"
-                          ? "bg-white dark:bg-stone-800 text-slate-900 dark:text-white shadow-xs"
-                          : "text-stone-500 hover:text-slate-900 dark:hover:text-white"
-                      }`}
-                    >
-                      Bell + Phone SMS
-                    </button>
+                    {[
+                      { id: "bell" as const, label: "Bell only" },
+                      { id: "bell-email" as const, label: "Bell + Email" },
+                      { id: "bell-phone" as const, label: "Bell + Phone SMS" },
+                    ].map((ch) => (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        onClick={() => setNotifSettings({ ...notifSettings, channel: ch.id })}
+                        className={`px-3 py-1 rounded-full font-semibold transition-all cursor-pointer ${
+                          notifSettings.channel === ch.id
+                            ? "brand-bg shadow-xs"
+                            : "text-stone-500 hover:text-slate-900 dark:hover:text-white"
+                        }`}
+                      >
+                        {ch.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -1702,7 +1545,7 @@ export function Settings() {
               {/* Section 1: Theme */}
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <Palette className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  <Palette className="w-4 h-4 brand-icon" />
                   <h2 className="text-base font-bold text-slate-900 dark:text-stone-100">
                     Theme
                   </h2>
@@ -1717,14 +1560,14 @@ export function Settings() {
                     onClick={() => setThemeMode("light")}
                     className={`cursor-pointer rounded-2xl p-4 border-2 transition-all flex flex-col justify-between h-36 ${
                       themeMode === "light"
-                        ? "border-amber-600 bg-amber-50/20 dark:bg-amber-950/20 shadow-xs"
+                        ? "brand-border brand-soft shadow-xs"
                         : "border-stone-200 dark:border-stone-800 hover:border-stone-300 dark:hover:border-stone-700 bg-stone-50/50 dark:bg-stone-900/30"
                     }`}
                   >
                     <div className="w-full h-16 rounded-lg bg-[#FAF9F6] border border-stone-200 p-2 flex gap-2">
                       <div className="w-1/4 h-full bg-[#18181B] rounded-sm" />
                       <div className="w-3/4 space-y-1.5">
-                        <div className="h-3 bg-amber-600 rounded-sm w-1/2" />
+                        <div className="h-3 brand-bg rounded-sm w-1/2" />
                         <div className="h-2 bg-stone-200 rounded-sm w-full" />
                         <div className="h-2 bg-stone-200 rounded-sm w-3/4" />
                       </div>
@@ -1732,7 +1575,7 @@ export function Settings() {
                     <div className="flex items-center justify-between mt-2">
                       <span className="text-xs font-bold text-slate-900 dark:text-white">Light</span>
                       {themeMode === "light" && (
-                        <div className="w-4 h-4 rounded-full bg-amber-600 text-white flex items-center justify-center">
+                        <div className="w-4 h-4 rounded-full brand-bg flex items-center justify-center">
                           <Check className="w-2.5 h-2.5" />
                         </div>
                       )}
@@ -1744,14 +1587,14 @@ export function Settings() {
                     onClick={() => setThemeMode("dark")}
                     className={`cursor-pointer rounded-2xl p-4 border-2 transition-all flex flex-col justify-between h-36 ${
                       themeMode === "dark"
-                        ? "border-amber-600 bg-amber-50/20 dark:bg-amber-950/20 shadow-xs"
+                        ? "brand-border brand-soft shadow-xs"
                         : "border-stone-200 dark:border-stone-800 hover:border-stone-300 dark:hover:border-stone-700 bg-stone-50/50 dark:bg-stone-900/30"
                     }`}
                   >
                     <div className="w-full h-16 rounded-lg bg-[#0F1013] border border-stone-800 p-2 flex gap-2">
                       <div className="w-1/4 h-full bg-[#18181B] rounded-sm border border-stone-800" />
                       <div className="w-3/4 space-y-1.5">
-                        <div className="h-3 bg-amber-600 rounded-sm w-1/2" />
+                        <div className="h-3 brand-bg rounded-sm w-1/2" />
                         <div className="h-2 bg-stone-800 rounded-sm w-full" />
                         <div className="h-2 bg-stone-800 rounded-sm w-3/4" />
                       </div>
@@ -1759,7 +1602,7 @@ export function Settings() {
                     <div className="flex items-center justify-between mt-2">
                       <span className="text-xs font-bold text-slate-900 dark:text-white">Dark</span>
                       {themeMode === "dark" && (
-                        <div className="w-4 h-4 rounded-full bg-amber-600 text-white flex items-center justify-center">
+                        <div className="w-4 h-4 rounded-full brand-bg flex items-center justify-center">
                           <Check className="w-2.5 h-2.5" />
                         </div>
                       )}
@@ -1771,24 +1614,24 @@ export function Settings() {
                     onClick={() => setThemeMode("system")}
                     className={`cursor-pointer rounded-2xl p-4 border-2 transition-all flex flex-col justify-between h-36 ${
                       themeMode === "system"
-                        ? "border-amber-600 bg-amber-50/20 dark:bg-amber-950/20 shadow-xs"
+                        ? "brand-border brand-soft shadow-xs"
                         : "border-stone-200 dark:border-stone-800 hover:border-stone-300 dark:hover:border-stone-700 bg-stone-50/50 dark:bg-stone-900/30"
                     }`}
                   >
                     <div className="w-full h-16 rounded-lg overflow-hidden border border-stone-300 dark:border-stone-700 flex">
                       <div className="w-1/2 h-full bg-[#FAF9F6] p-1.5 space-y-1">
-                        <div className="h-2.5 bg-amber-600 rounded-xs w-3/4" />
+                        <div className="h-2.5 brand-bg rounded-xs w-3/4" />
                         <div className="h-1.5 bg-stone-200 rounded-xs w-full" />
                       </div>
                       <div className="w-1/2 h-full bg-[#0F1013] p-1.5 space-y-1">
-                        <div className="h-2.5 bg-amber-600 rounded-xs w-3/4" />
+                        <div className="h-2.5 brand-bg rounded-xs w-3/4" />
                         <div className="h-1.5 bg-stone-800 rounded-xs w-full" />
                       </div>
                     </div>
                     <div className="flex items-center justify-between mt-2">
                       <span className="text-xs font-bold text-slate-900 dark:text-white">System</span>
                       {themeMode === "system" && (
-                        <div className="w-4 h-4 rounded-full bg-amber-600 text-white flex items-center justify-center">
+                        <div className="w-4 h-4 rounded-full brand-bg flex items-center justify-center">
                           <Check className="w-2.5 h-2.5" />
                         </div>
                       )}
@@ -1803,7 +1646,7 @@ export function Settings() {
                   Accent colour
                 </h3>
                 <p className="text-xs text-stone-500 dark:text-stone-400 mb-3">
-                  The background always stays neutral. The accent tints the active brand highlights and CTAs.
+                  The background always stays neutral. The accent tints active navigation, primary CTAs, focus rings, and brand highlights.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3">
@@ -1820,13 +1663,13 @@ export function Settings() {
                       onClick={() => handleAccentChange(c.id as any)}
                       className={`flex items-center gap-2.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
                         accentColor === c.id
-                          ? "border-slate-900 dark:border-white bg-stone-50 dark:bg-stone-800/80 shadow-xs ring-2 ring-stone-900/10 dark:ring-white/20"
-                          : "border-stone-200 dark:border-stone-800 hover:border-stone-300"
+                          ? "brand-border brand-soft brand-ring shadow-xs"
+                          : "border-stone-200 dark:border-stone-800 hover:border-stone-300 dark:hover:border-stone-700"
                       }`}
                     >
                       <div 
                         style={{ backgroundColor: c.hex }} 
-                        className="w-3.5 h-3.5 rounded-full shrink-0 flex items-center justify-center shadow-xs"
+                        className="w-3.5 h-3.5 rounded-full shrink-0 flex items-center justify-center shadow-xs border border-black/10 dark:border-white/20"
                       >
                         {accentColor === c.id && <Check className="w-2.5 h-2.5 text-white" />}
                       </div>
@@ -1836,6 +1679,43 @@ export function Settings() {
                       </div>
                     </button>
                   ))}
+                </div>
+
+                {/* Live Brand Accent Preview */}
+                <div className="mt-4 rounded-xl border border-stone-200/80 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/40 overflow-hidden">
+                  <div className="h-[2.5px] brand-bg w-full transition-colors duration-200" />
+                  <div className="p-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500 mr-1">
+                        Live preview:
+                      </span>
+                      <span className="px-3 py-1 rounded-full text-[11px] font-bold brand-bg shadow-2xs">
+                        Active Nav
+                      </span>
+                      <span className="px-3 py-1 rounded-full text-[11px] font-semibold brand-btn shadow-2xs inline-flex items-center gap-1">
+                        <Plus className="w-3 h-3" />
+                        Primary CTA
+                      </span>
+                      <span className="px-2.5 py-1 rounded-lg text-[11px] font-semibold brand-soft border">
+                        Active Tab
+                      </span>
+                      <span className="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-white dark:bg-[#141519] text-slate-700 dark:text-stone-200 border brand-border brand-ring">
+                        Focused Input
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <div className="inline-flex h-5 w-9 rounded-full brand-bg p-0.5 items-center justify-end" aria-hidden="true">
+                        <span className="h-4 w-4 rounded-full brand-toggle-thumb brand-toggle-thumb-active shadow-xs" />
+                      </div>
+                      <div className="w-16 h-1.5 bg-stone-200 dark:bg-stone-800 rounded-full overflow-hidden" aria-hidden="true">
+                        <div className="h-full w-3/4 brand-bg rounded-full" />
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80">
+                        Warning Alert
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -1855,7 +1735,7 @@ export function Settings() {
                       onClick={() => handleDensityChange("comfortable")}
                       className={`px-4 py-1.5 rounded-full font-semibold transition-all cursor-pointer ${
                         density === "comfortable"
-                          ? "bg-white dark:bg-stone-800 text-slate-900 dark:text-white shadow-xs"
+                          ? "brand-bg shadow-xs"
                           : "text-stone-500 hover:text-slate-900 dark:hover:text-white"
                       }`}
                     >
@@ -1866,7 +1746,7 @@ export function Settings() {
                       onClick={() => handleDensityChange("compact")}
                       className={`px-4 py-1.5 rounded-full font-semibold transition-all cursor-pointer ${
                         density === "compact"
-                          ? "bg-white dark:bg-stone-800 text-slate-900 dark:text-white shadow-xs"
+                          ? "brand-bg shadow-xs"
                           : "text-stone-500 hover:text-slate-900 dark:hover:text-white"
                       }`}
                     >
@@ -1891,7 +1771,7 @@ export function Settings() {
                           }`}
                         >
                           <div className="flex items-center gap-2">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                            <span className="w-1.5 h-1.5 rounded-full brand-bg shrink-0" />
                             <span className="font-mono font-bold text-slate-800 dark:text-stone-200">{item.code}</span>
                             <span className="text-stone-500 dark:text-stone-400 truncate">{item.name}</span>
                           </div>
@@ -1921,7 +1801,7 @@ export function Settings() {
                       }}
                       className={`px-4 py-1.5 rounded-full font-semibold transition-all cursor-pointer ${
                         weekStart === "monday"
-                          ? "bg-white dark:bg-stone-800 text-slate-900 dark:text-white shadow-xs"
+                          ? "brand-bg shadow-xs"
                           : "text-stone-500 hover:text-slate-900 dark:hover:text-white"
                       }`}
                     >
@@ -1936,7 +1816,7 @@ export function Settings() {
                       }}
                       className={`px-4 py-1.5 rounded-full font-semibold transition-all cursor-pointer ${
                         weekStart === "sunday"
-                          ? "bg-white dark:bg-stone-800 text-slate-900 dark:text-white shadow-xs"
+                          ? "brand-bg shadow-xs"
                           : "text-stone-500 hover:text-slate-900 dark:hover:text-white"
                       }`}
                     >
@@ -1956,7 +1836,7 @@ export function Settings() {
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-stone-100 dark:border-stone-800">
                 <div>
                   <div className="flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                    <Layers className="w-4 h-4 brand-icon" />
                     <h2 className="text-base font-bold text-slate-900 dark:text-stone-100">
                       Integrations
                     </h2>
@@ -1970,39 +1850,24 @@ export function Settings() {
               {/* Filter Pills + Search */}
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="inline-flex rounded-full p-1 bg-stone-100 dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setIntegrationsFilter("all")}
-                    className={`px-3 py-1 rounded-full font-semibold transition-all cursor-pointer ${
-                      integrationsFilter === "all"
-                        ? "bg-slate-900 dark:bg-amber-600 text-white shadow-xs"
-                        : "text-stone-600 dark:text-stone-400 hover:text-slate-900 dark:hover:text-white"
-                    }`}
-                  >
-                    All {integrations.length}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIntegrationsFilter("connected")}
-                    className={`px-3 py-1 rounded-full font-semibold transition-all cursor-pointer ${
-                      integrationsFilter === "connected"
-                        ? "bg-slate-900 dark:bg-amber-600 text-white shadow-xs"
-                        : "text-stone-600 dark:text-stone-400 hover:text-slate-900 dark:hover:text-white"
-                    }`}
-                  >
-                    Connected {integrations.filter((i) => i.status !== "available").length}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIntegrationsFilter("available")}
-                    className={`px-3 py-1 rounded-full font-semibold transition-all cursor-pointer ${
-                      integrationsFilter === "available"
-                        ? "bg-slate-900 dark:bg-amber-600 text-white shadow-xs"
-                        : "text-stone-600 dark:text-stone-400 hover:text-slate-900 dark:hover:text-white"
-                    }`}
-                  >
-                    Available {integrations.filter((i) => i.status === "available").length}
-                  </button>
+                  {[
+                    { id: "all" as const, label: `All ${integrations.length}` },
+                    { id: "connected" as const, label: `Connected ${integrations.filter((i) => i.status !== "available").length}` },
+                    { id: "available" as const, label: `Available ${integrations.filter((i) => i.status === "available").length}` },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setIntegrationsFilter(f.id)}
+                      className={`px-3 py-1 rounded-full font-semibold transition-all cursor-pointer ${
+                        integrationsFilter === f.id
+                          ? "brand-bg shadow-xs"
+                          : "text-stone-600 dark:text-stone-400 hover:text-slate-900 dark:hover:text-white"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
                 </div>
 
                 <div className="relative w-full sm:w-64">
@@ -2012,7 +1877,7 @@ export function Settings() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search integrations..."
-                    className="w-full pl-8 pr-3.5 py-1.5 text-xs rounded-full border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                    className="w-full pl-8 pr-3.5 py-1.5 text-xs rounded-full border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white focus:outline-none brand-focus"
                   />
                 </div>
               </div>
@@ -2156,7 +2021,7 @@ export function Settings() {
                       key={item.label}
                       className="bg-stone-50/60 dark:bg-stone-900/40 border border-stone-200/70 dark:border-stone-800 rounded-xl p-3.5 flex flex-col justify-between h-20 transition-all hover:border-stone-300 dark:hover:border-stone-700"
                     >
-                      <div className="text-amber-700 dark:text-amber-400">
+                      <div className="brand-icon">
                         <item.icon className="w-3.5 h-3.5" />
                       </div>
                       <div>
@@ -2214,7 +2079,7 @@ export function Settings() {
                       URL.revokeObjectURL(url);
                       showToast("Export complete: 234 records downloaded as JSON.");
                     }}
-                    className="px-4 py-2 rounded-full bg-slate-900 dark:bg-amber-600 hover:bg-slate-800 dark:hover:bg-amber-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                    className="px-4 py-2 rounded-full brand-btn font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     Download JSON
@@ -2333,7 +2198,7 @@ export function Settings() {
                   value={roleMemberSearch}
                   onChange={(e) => setRoleMemberSearch(e.target.value)}
                   placeholder={`Search ${selectedRoleModal.title} by name, employee ID, or position...`}
-                  className="w-full pl-8 pr-3.5 py-1.5 text-xs rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600"
+                  className="w-full pl-8 pr-3.5 py-1.5 text-xs rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white focus:outline-none brand-focus"
                 />
               </div>
             </div>
@@ -2510,7 +2375,7 @@ export function Settings() {
                   <select
                     value={assignedPerson}
                     onChange={(e) => setAssignedPerson(e.target.value)}
-                    className="w-full px-4 py-2.5 text-xs rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 appearance-none pr-9 cursor-pointer"
+                    className="w-full px-4 py-2.5 text-xs rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white font-medium focus:outline-none brand-focus appearance-none pr-9 cursor-pointer"
                   >
                     <option value="Sam Whitfield · Showroom associate">Sam Whitfield · Showroom associate</option>
                     <option value="Sam Whitfield · Automation & Maintenance Tech">Sam Whitfield · Automation & Maintenance Tech</option>
@@ -2556,7 +2421,7 @@ export function Settings() {
                   <select
                     value={assignedRole}
                     onChange={(e) => setAssignedRole(e.target.value)}
-                    className="w-full px-4 py-2.5 text-xs rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white font-medium focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 appearance-none pr-9 cursor-pointer"
+                    className="w-full px-4 py-2.5 text-xs rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white font-medium focus:outline-none brand-focus appearance-none pr-9 cursor-pointer"
                   >
                     <option value="Sales & showroom">Sales & showroom</option>
                     <option value="Shop Floor">Shop Floor</option>

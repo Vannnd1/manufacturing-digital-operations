@@ -184,7 +184,7 @@ export const UnitSelect: React.FC<UnitSelectProps> = ({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-controls={listboxId}
-        className={`w-full px-3 py-2 border bg-white text-sm text-left flex items-center justify-between transition-all rounded-sm focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 ${
+        className={`w-full px-3 py-2 border bg-white text-sm text-left flex items-center justify-between transition-all rounded-sm brand-focus ${
           error ? 'border-red-500' : 'border-slate-300'
         } ${disabled ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'hover:border-slate-400 text-slate-900 cursor-pointer'}`}
       >
@@ -206,7 +206,7 @@ export const UnitSelect: React.FC<UnitSelectProps> = ({
           )}
         </span>
         <ChevronDown 
-          className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180 text-amber-600' : ''}`} 
+          className={`w-4 h-4 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180 brand-icon' : 'text-slate-400'}`} 
           aria-hidden="true"
         />
       </button>
@@ -293,7 +293,7 @@ export const UnitSelect: React.FC<UnitSelectProps> = ({
                             onClick={() => handleSelectUnit(unit)}
                             onMouseEnter={() => setHighlightedIndex(optionIndex)}
                             className={`w-full px-3 py-1.5 text-left text-xs flex items-center justify-between transition-colors cursor-pointer ${
-                              isSelected ? 'bg-amber-50/90 text-amber-950 font-medium' : ''
+                              isSelected ? 'brand-soft font-medium' : ''
                             } ${
                               isHighlighted && !isSelected ? 'bg-slate-100 text-slate-900' : ''
                             } ${
@@ -310,7 +310,7 @@ export const UnitSelect: React.FC<UnitSelectProps> = ({
                             </span>
 
                             {isSelected && (
-                              <Check className="w-3.5 h-3.5 text-amber-600 shrink-0 ml-2" aria-hidden="true" />
+                              <Check className="w-3.5 h-3.5 brand-icon shrink-0 ml-2" aria-hidden="true" />
                             )}
                           </button>
                         );

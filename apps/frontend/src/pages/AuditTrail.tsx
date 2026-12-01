@@ -620,14 +620,14 @@ export function AuditTrail() {
           onClick={() => setActiveTab("LOGS")}
           className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
             activeTab === "LOGS"
-              ? "bg-slate-900 dark:bg-amber-600 text-white shadow-xs font-bold"
+              ? "brand-bg shadow-xs font-bold"
               : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-stone-800"
           }`}
         >
           <History className="w-3.5 h-3.5" />
           <span>System Audit Logs</span>
           <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
-            activeTab === "LOGS" ? "bg-white/20 text-white" : "bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-200"
+            activeTab === "LOGS" ? "brand-chip" : "bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-200"
           }`}>
             {logs.length}
           </span>
@@ -638,14 +638,14 @@ export function AuditTrail() {
           onClick={() => setActiveTab("LEDGER")}
           className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
             activeTab === "LEDGER"
-              ? "bg-slate-900 dark:bg-amber-600 text-white shadow-xs font-bold"
+              ? "brand-bg shadow-xs font-bold"
               : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-stone-800"
           }`}
         >
           <GitCommit className="w-3.5 h-3.5" />
           <span>Inventory Transaction Ledger</span>
           <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
-            activeTab === "LEDGER" ? "bg-white/20 text-white" : "bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-200"
+            activeTab === "LEDGER" ? "brand-chip" : "bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-200"
           }`}>
             {ledger.length}
           </span>
@@ -656,7 +656,7 @@ export function AuditTrail() {
           onClick={() => setActiveTab("TRACE")}
           className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
             activeTab === "TRACE"
-              ? "bg-slate-900 dark:bg-amber-600 text-white shadow-xs font-bold"
+              ? "brand-bg shadow-xs font-bold"
               : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-stone-800"
           }`}
         >
@@ -689,7 +689,7 @@ export function AuditTrail() {
                   id="entity-filter"
                   value={selectedEntityFilter}
                   onChange={(e) => setSelectedEntityFilter(e.target.value)}
-                  className="px-3 py-2 border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#18181B] text-xs text-slate-800 dark:text-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all cursor-pointer font-medium"
+                  className="px-3 py-2 border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#18181B] text-xs text-slate-800 dark:text-stone-200 rounded-xl focus:outline-none brand-focus transition-all cursor-pointer font-medium"
                 >
                   <option value="ALL">All Entities</option>
                   <option value="PRODUCTION_ORDER">Production Orders</option>
@@ -791,7 +791,7 @@ export function AuditTrail() {
                   id="tx-filter"
                   value={ledgerTypeFilter}
                   onChange={(e) => setLedgerTypeFilter(e.target.value)}
-                  className="px-3 py-2 border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#18181B] text-xs text-slate-800 dark:text-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all cursor-pointer font-medium"
+                  className="px-3 py-2 border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#18181B] text-xs text-slate-800 dark:text-stone-200 rounded-xl focus:outline-none brand-focus transition-all cursor-pointer font-medium"
                 >
                   <option value="ALL">All Movements</option>
                   <option value="Receipt">Receipt (+)</option>
@@ -896,7 +896,7 @@ export function AuditTrail() {
                   id="select-prodo"
                   value={selectedOrderId}
                   onChange={(e) => setSelectedOrderId(e.target.value)}
-                  className="px-3.5 py-2 border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#18181B] text-xs text-slate-900 dark:text-stone-100 font-bold rounded-xl min-w-[320px] focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all cursor-pointer font-mono"
+                  className="px-3.5 py-2 border border-stone-300 dark:border-stone-700 bg-white dark:bg-[#18181B] text-xs text-slate-900 dark:text-stone-100 font-bold rounded-xl min-w-[320px] focus:outline-none brand-focus transition-all cursor-pointer font-mono"
                 >
                   {orders.map((o) => (
                     <option key={o.id} value={o.id}>

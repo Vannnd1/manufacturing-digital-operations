@@ -346,36 +346,23 @@ export function Procurement() {
 
       {/* Sub-Navigation Pill Tabs */}
       <div className="flex items-center gap-1.5 p-1 bg-stone-100 dark:bg-stone-900 rounded-full border border-stone-200/80 dark:border-stone-800 w-fit shadow-2xs">
-        <button
-          onClick={() => setActiveTab("PR")}
-          className={`px-4 py-1.5 text-xs font-semibold rounded-full transition-all cursor-pointer ${
-            activeTab === "PR"
-              ? "bg-white dark:bg-stone-800 text-slate-900 dark:text-white shadow-xs font-bold border border-transparent dark:border-stone-700"
-              : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
-          }`}
-        >
-          Purchase Requests
-        </button>
-        <button
-          onClick={() => setActiveTab("PO")}
-          className={`px-4 py-1.5 text-xs font-semibold rounded-full transition-all cursor-pointer ${
-            activeTab === "PO"
-              ? "bg-white dark:bg-stone-800 text-slate-900 dark:text-white shadow-xs font-bold border border-transparent dark:border-stone-700"
-              : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
-          }`}
-        >
-          Purchase Orders
-        </button>
-        <button
-          onClick={() => setActiveTab("Supplier")}
-          className={`px-4 py-1.5 text-xs font-semibold rounded-full transition-all cursor-pointer ${
-            activeTab === "Supplier"
-              ? "bg-white dark:bg-stone-800 text-slate-900 dark:text-white shadow-xs font-bold border border-transparent dark:border-stone-700"
-              : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
-          }`}
-        >
-          Suppliers
-        </button>
+        {[
+          { id: "PR" as const, label: "Purchase Requests" },
+          { id: "PO" as const, label: "Purchase Orders" },
+          { id: "Supplier" as const, label: "Suppliers" },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`px-4 py-1.5 text-xs font-semibold rounded-full transition-all cursor-pointer ${
+              activeTab === tab.id
+                ? "brand-bg shadow-xs font-bold"
+                : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {loading && <div className="p-8 text-slate-500 animate-pulse">Loading procurement data...</div>}
@@ -569,7 +556,7 @@ export function Procurement() {
                           required
                           value={item.material_id}
                           onChange={e => updatePrItem(index, "material_id", e.target.value)}
-                          className="w-full px-3 py-2 border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm text-slate-900 dark:text-stone-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-shadow cursor-pointer"
+                          className="w-full px-3 py-2 border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm text-slate-900 dark:text-stone-100 rounded-xl focus:outline-none brand-focus transition-shadow cursor-pointer"
                         >
                           <option value="">Select material…</option>
                           {materials.map(m => (
@@ -619,7 +606,7 @@ export function Procurement() {
                 <button
                   type="button"
                   onClick={addPrItem}
-                  className="inline-flex items-center gap-1.5 text-sm text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 font-semibold transition-colors mt-2 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-sm brand-text hover:underline font-semibold transition-colors mt-2 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   Add material
@@ -680,7 +667,7 @@ export function Procurement() {
                   id="po-supplier-select"
                   value={poSupplierId}
                   onChange={e => setPoSupplierId(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm text-slate-900 dark:text-stone-100 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-shadow cursor-pointer"
+                  className="w-full px-3 py-2 border border-slate-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm text-slate-900 dark:text-stone-100 rounded-xl focus:outline-none brand-focus transition-shadow cursor-pointer"
                   required
                 >
                   <option value="">Select a supplier…</option>

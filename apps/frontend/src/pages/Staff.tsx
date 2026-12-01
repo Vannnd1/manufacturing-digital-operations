@@ -375,7 +375,7 @@ export function Staff() {
                 onClick={() => setSelectedDept(dept)}
                 className={`flex items-center gap-1.5 px-3 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer text-xs ${
                   isActive
-                    ? "bg-slate-900 dark:bg-amber-600 text-white shadow-xs font-semibold"
+                    ? "brand-bg shadow-xs font-semibold"
                     : "bg-white dark:bg-stone-800 text-slate-600 dark:text-stone-300 border border-stone-200/80 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-700"
                 }`}
               >
@@ -385,7 +385,7 @@ export function Staff() {
                 <span>{dept}</span>
                 <span
                   className={`text-[10px] px-1 rounded-full ${
-                    isActive ? "bg-white/20 text-white" : "text-slate-400 dark:text-stone-400"
+                    isActive ? "brand-chip" : "text-slate-400 dark:text-stone-400"
                   }`}
                 >
                   {count}
@@ -448,7 +448,7 @@ export function Staff() {
                                 {member.name}
                               </span>
                               {member.badge && (
-                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-slate-900 dark:bg-amber-600 text-white">
+                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full brand-bg">
                                   {member.badge}
                                 </span>
                               )}
@@ -551,7 +551,7 @@ export function Staff() {
                             <button
                               type="button"
                               onClick={() => setEditingMember(member)}
-                              className="px-2.5 py-1 rounded-full bg-slate-900 dark:bg-stone-800 hover:bg-slate-800 dark:hover:bg-stone-700 text-white text-[11px] font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
+                              className="px-2.5 py-1 rounded-full brand-btn text-[11px] font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
                             >
                               Update
                             </button>
@@ -605,7 +605,7 @@ export function Staff() {
                           {member.name}
                         </h3>
                         {member.badge && (
-                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-slate-900 dark:bg-amber-600 text-white">
+                          <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full brand-bg">
                             {member.badge}
                           </span>
                         )}
@@ -696,7 +696,7 @@ export function Staff() {
                     <button
                       type="button"
                       onClick={() => setEditingMember(member)}
-                      className="px-3 py-1 rounded-full bg-slate-900 dark:bg-stone-800 hover:bg-slate-800 dark:hover:bg-stone-700 text-white text-[11px] font-semibold transition-colors shadow-2xs cursor-pointer"
+                      className="px-3 py-1 rounded-full brand-btn text-[11px] font-semibold transition-colors shadow-2xs cursor-pointer"
                     >
                       Update
                     </button>
@@ -775,7 +775,7 @@ export function Staff() {
                     {editingMember.name}
                   </h4>
                   {editingMember.badge && (
-                    <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-slate-900 dark:bg-amber-600 text-white">
+                    <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full brand-bg">
                       {editingMember.badge}
                     </span>
                   )}
@@ -907,7 +907,7 @@ export function Staff() {
                       ({viewingProfile.employeeId})
                     </span>
                     {viewingProfile.badge && (
-                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-slate-900 dark:bg-amber-600 text-white">
+                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full brand-bg">
                         {viewingProfile.badge}
                       </span>
                     )}

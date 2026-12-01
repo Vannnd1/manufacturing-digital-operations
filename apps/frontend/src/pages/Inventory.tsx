@@ -132,12 +132,12 @@ export function Inventory() {
       <div className="flex items-center gap-1.5 p-1 bg-stone-100 dark:bg-stone-900 rounded-full border border-stone-200/80 dark:border-stone-800 shadow-2xs w-fit">
         <Link
           to="/inventory"
-          className="px-4 py-1.5 rounded-full text-xs font-semibold bg-slate-900 dark:bg-amber-600 text-white shadow-xs flex items-center gap-1.5"
+          className="px-4 py-1.5 rounded-full text-xs font-semibold brand-bg shadow-xs flex items-center gap-1.5"
         >
-          <Layers className="w-3.5 h-3.5 text-amber-400 dark:text-white" />
+          <Layers className="w-3.5 h-3.5" />
           <span>Inventory Stock</span>
           {lowStockItems.length > 0 && (
-            <span className="px-1.5 py-0.2 text-[10px] bg-amber-500 text-white rounded-full font-mono">{lowStockItems.length}</span>
+            <span className="px-1.5 py-0.2 text-[10px] brand-chip rounded-full font-mono">{lowStockItems.length}</span>
           )}
         </Link>
         <Link

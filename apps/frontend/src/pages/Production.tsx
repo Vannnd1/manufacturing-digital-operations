@@ -506,7 +506,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
           onClick={() => setActiveSubPage("scheduling")}
           className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
             activeSubPage === "scheduling"
-              ? "bg-white dark:bg-stone-800 text-slate-900 dark:text-white shadow-xs font-bold border border-transparent dark:border-stone-700"
+              ? "brand-bg shadow-xs font-bold"
               : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
           }`}
         >
@@ -517,13 +517,13 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
           onClick={() => setActiveSubPage("orders")}
           className={`px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
             activeSubPage === "orders"
-              ? "bg-white dark:bg-stone-800 text-slate-900 dark:text-white shadow-xs font-bold border border-transparent dark:border-stone-700"
+              ? "brand-bg shadow-xs font-bold"
               : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
           }`}
         >
           <span>Work orders</span>
           <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
-            activeSubPage === "orders" ? "bg-amber-600 text-white" : "bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-200"
+            activeSubPage === "orders" ? "brand-chip" : "bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-200"
           }`}>
             {orders.length}
           </span>
@@ -533,13 +533,13 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
           onClick={() => setActiveSubPage("quality")}
           className={`px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
             activeSubPage === "quality"
-              ? "bg-white dark:bg-stone-800 text-slate-900 dark:text-white shadow-xs font-bold border border-transparent dark:border-stone-700"
+              ? "brand-bg shadow-xs font-bold"
               : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
           }`}
         >
           <span>Quality control</span>
           <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
-            activeSubPage === "quality" ? "bg-emerald-600 text-white" : "bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-200"
+            activeSubPage === "quality" ? "brand-chip" : "bg-emerald-600 text-white"
           }`}>
             Gate
           </span>
@@ -925,7 +925,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                                 <button 
                                   type="button"
                                   onClick={() => openInspect(record)} 
-                                  className="py-1.5 px-3.5 text-xs font-semibold rounded-full bg-slate-900 dark:bg-amber-600 text-white hover:bg-slate-800 dark:hover:bg-amber-500 transition-colors shadow-2xs cursor-pointer"
+                                  className="py-1.5 px-3.5 text-xs font-semibold rounded-full brand-btn transition-colors shadow-2xs cursor-pointer"
                                 >
                                   Inspect Lot
                                 </button>
@@ -1061,7 +1061,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                 <Label htmlFor="order-product">Target Assembly / Product</Label>
                 <select
                   id="order-product"
-                  className="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 cursor-pointer"
+                  className="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs text-slate-900 dark:text-stone-100 focus:outline-none brand-focus cursor-pointer"
                   value={orderProductId}
                   onChange={(e) => setOrderProductId(e.target.value)}
                 >
@@ -1091,7 +1091,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                   <button
                     type="button"
                     onClick={addBomItem}
-                    className="text-xs font-semibold text-amber-700 hover:text-amber-800 flex items-center gap-1 cursor-pointer"
+                    className="text-xs font-semibold brand-text hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Item</span>
@@ -1325,7 +1325,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                     required
                     value={defectReason}
                     onChange={(e) => setDefectReason(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 border border-stone-300 dark:border-stone-700 rounded-xl bg-white dark:bg-stone-900 text-xs text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer"
+                    className="w-full mt-1 px-3 py-2 border border-stone-300 dark:border-stone-700 rounded-xl bg-white dark:bg-stone-900 text-xs text-slate-900 dark:text-stone-100 brand-focus cursor-pointer"
                   >
                     <option value="">Select defect classification...</option>
                     <option value="Scratch/Cosmetic">Scratch / Cosmetic Defect</option>

@@ -55,7 +55,7 @@ export function LiveTelemetryPill({ className = "" }: { className?: string }) {
         aria-hidden="true"
       >
         <div
-          className="h-full bg-amber-600 rounded-full transition-all duration-500"
+          className="h-full brand-bg rounded-full transition-all duration-500"
           style={{ width: `${progressPercent}%` }}
         />
       </div>

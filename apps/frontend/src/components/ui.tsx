@@ -45,9 +45,9 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: '
 export const Button = ({ children, variant = 'primary', className = '', ...props }: ButtonProps) => {
   const base = "inline-flex items-center justify-center px-4 py-2 text-xs font-semibold rounded-full transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
   const variants = {
-    primary: "bg-slate-900 dark:bg-amber-600 text-white hover:bg-slate-800 dark:hover:bg-amber-500 shadow-xs",
+    primary: "brand-btn shadow-xs",
     secondary: "bg-white dark:bg-stone-800 text-slate-700 dark:text-stone-200 hover:bg-stone-50 dark:hover:bg-stone-700 border border-slate-200 dark:border-stone-700 shadow-xs",
-    accent: "bg-amber-600 text-white hover:bg-amber-700 shadow-xs",
+    accent: "brand-btn shadow-xs",
     danger: "bg-red-600 text-white hover:bg-red-700 shadow-xs",
     ghost: "bg-transparent text-slate-600 dark:text-stone-400 hover:bg-stone-100 dark:hover:bg-stone-800 hover:text-slate-900 dark:hover:text-stone-100",
   };
@@ -73,7 +73,7 @@ export const Label = ({ children, htmlFor, className = '' }: { children: React.R
 );
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className = '', ...props }, ref) => (
-  <input ref={ref} className={`w-full px-3.5 py-2 border border-slate-300 dark:border-stone-700 rounded-xl bg-white dark:bg-[#141519] text-sm text-slate-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-2 focus:ring-slate-900/15 dark:focus:ring-amber-500/20 focus:border-slate-800 dark:focus:border-amber-500 transition-all ${className}`} {...props} />
+  <input ref={ref} className={`w-full px-3.5 py-2 border border-slate-300 dark:border-stone-700 rounded-xl bg-white dark:bg-[#141519] text-sm text-slate-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 brand-focus transition-all ${className}`} {...props} />
 ));
 Input.displayName = 'Input';
 

@@ -41,7 +41,7 @@ export function ModuleGuard({ moduleName, children }: ModuleGuardProps) {
           <div className="pt-2">
             <Link
               to="/"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-slate-900 dark:bg-amber-600 text-white font-semibold text-xs hover:bg-slate-800 dark:hover:bg-amber-500 transition-colors shadow-xs"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full brand-btn font-semibold text-xs transition-colors shadow-xs"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Kembali ke Dashboard</span>
