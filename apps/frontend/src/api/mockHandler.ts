@@ -53,7 +53,10 @@ export function handleMockRequest(url: string, method: string = "get", data?: an
     return mockStore.adjustInventory(payload);
   }
   if (pathname === "/inventory/transactions" && normMethod === "get") {
-    return mockStore.getInventoryTransactions();
+    const materialId = query.get("material_id") || undefined;
+    const limitParam = query.get("limit");
+    const limit = limitParam ? Number(limitParam) || 100 : 100;
+    return mockStore.getInventoryTransactions(materialId, limit);
   }
 
   // 4. Procurement

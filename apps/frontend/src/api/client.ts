@@ -39,13 +39,25 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   return config;
 });
 
+function extractApiPathname(url?: string): string {
+  if (!url) return "";
+  let path = url.replace(/^https?:\/\/[^/]+/, "");
+  if (path.startsWith("/api")) {
+    path = path.slice(4);
+  }
+  const [pathname] = path.split("?");
+  return pathname.replace(/\/+$/, "") || "/";
+}
+
 apiClient.interceptors.response.use(
   (response) => {
-    const url = response.config?.url || "";
+    const pathname = extractApiPathname(response.config?.url);
+    const method = (response.config?.method || "get").toLowerCase();
 
     // In any environment, if an external backend returns legacy dummy test materials
-    // (e.g. MTL-003, ">", "brb"), automatically substitute with the clean Panasonic 28-material master catalog
-    if (url.includes("/materials") && Array.isArray(response.data)) {
+    // (e.g. MTL-003, ">", "brb"), automatically substitute with the clean Panasonic 28-material master catalog.
+    // Match exact endpoint pathnames so sub-routes like /inventory/transactions are never overwritten.
+    if (method === "get" && pathname === "/materials" && Array.isArray(response.data)) {
       const hasLegacyDummy = response.data.some(
         (m: any) => m.sku === "MTL-003" || m.sku === "MAT-LOW-01" || m.sku === "\">" || m.sku === "brb"
       );
@@ -54,7 +66,7 @@ apiClient.interceptors.response.use(
       }
     }
 
-    if (url.includes("/inventory") && Array.isArray(response.data)) {
+    if (method === "get" && pathname === "/inventory" && Array.isArray(response.data)) {
       const hasLegacyDummy = response.data.some(
         (m: any) => m.sku === "MTL-003" || m.sku === "MAT-LOW-01" || m.sku === "\">" || m.sku === "brb"
       );
@@ -63,7 +75,7 @@ apiClient.interceptors.response.use(
       }
     }
 
-    if (url.includes("/products") && Array.isArray(response.data)) {
+    if (method === "get" && pathname === "/products" && Array.isArray(response.data)) {
       const hasLegacyDummy = response.data.some(
         (p: any) => (p.name || "").toLowerCase().includes("sepeda") || (p.name || "").toLowerCase().includes("skuter")
       );
@@ -72,7 +84,7 @@ apiClient.interceptors.response.use(
       }
     }
 
-    if (url.includes("/production-orders") && Array.isArray(response.data)) {
+    if (method === "get" && pathname === "/production-orders" && Array.isArray(response.data)) {
       const hasLegacyDummy = response.data.some(
         (o: any) => (o.product_name || "").toLowerCase().includes("sepeda") || (o.product_name || "").toLowerCase().includes("skuter")
       );

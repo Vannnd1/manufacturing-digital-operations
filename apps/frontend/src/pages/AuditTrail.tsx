@@ -463,7 +463,7 @@ export function AuditTrail() {
       case "Adjustment":
         return <Badge variant="default">Adjustment</Badge>;
       default:
-        return <Badge variant="default">{type}</Badge>;
+        return <Badge variant="default">{type || "—"}</Badge>;
     }
   };
 
@@ -827,30 +827,40 @@ export function AuditTrail() {
                         </td>
                       </tr>
                     ) : (
-                      filteredLedger.map((tx) => {
-                        const qtyNum = Number(tx.quantity_change);
+                      filteredLedger.map((tx, idx) => {
+                        const rawQty = tx.quantity_change as unknown;
+                        const hasValidQty =
+                          rawQty !== null &&
+                          rawQty !== undefined &&
+                          rawQty !== "" &&
+                          Number.isFinite(Number(rawQty));
+                        const qtyNum = hasValidQty ? Number(rawQty) : 0;
                         return (
-                          <tr key={tx.id} className="hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors">
+                          <tr key={tx.id || `${tx.material_id || "tx"}-${idx}`} className="hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors">
                             <td className="py-3.5 px-4 font-mono text-[11px] text-slate-500 dark:text-stone-400">
                               {fmtDate(tx.created_at)}
                             </td>
                             <td className="py-3.5 px-4">
-                              <div className="font-bold text-slate-900 dark:text-stone-100">{tx.material_name}</div>
-                              <div className="text-[10px] font-mono text-slate-500 dark:text-stone-400 mt-0.5">{tx.material_sku}</div>
+                              <div className="font-bold text-slate-900 dark:text-stone-100">{tx.material_name || "—"}</div>
+                              <div className="text-[10px] font-mono text-slate-500 dark:text-stone-400 mt-0.5">{tx.material_sku || "—"}</div>
                             </td>
                             <td className="py-3.5 px-4">{getTxBadge(tx.transaction_type)}</td>
                             <td className="py-3.5 px-4 text-right font-mono text-xs font-bold">
-                              <span
-                                className={
-                                  qtyNum > 0
-                                    ? "text-emerald-700 dark:text-emerald-400"
-                                    : qtyNum < 0
-                                    ? "text-amber-800 dark:text-amber-400"
-                                    : "text-slate-600 dark:text-stone-400"
-                                }
-                              >
-                                {qtyNum > 0 ? `+${qtyNum.toLocaleString()}` : qtyNum.toLocaleString()} {tx.unit}
-                              </span>
+                              {hasValidQty ? (
+                                <span
+                                  className={
+                                    qtyNum > 0
+                                      ? "text-emerald-700 dark:text-emerald-400"
+                                      : qtyNum < 0
+                                      ? "text-amber-800 dark:text-amber-400"
+                                      : "text-slate-600 dark:text-stone-400"
+                                  }
+                                >
+                                  {qtyNum > 0 ? `+${qtyNum.toLocaleString()}` : qtyNum.toLocaleString()} {tx.unit || ""}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
                             </td>
                             <td className="py-3.5 px-4 font-mono text-xs">
                               {tx.reference_id ? (

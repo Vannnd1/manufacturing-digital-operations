@@ -101,6 +101,18 @@ export interface MockQCInspection {
   defects?: { defect_reason: string; quantity: number }[];
 }
 
+export interface MockInventoryTransaction {
+  id: string;
+  material_id: string;
+  material_sku: string;
+  material_name: string;
+  unit: string;
+  transaction_type: "Receipt" | "Reservation" | "Consumption" | "Release" | "Adjustment" | string;
+  quantity_change: number;
+  reference_id: string | null;
+  created_at: string;
+}
+
 // ── Master Seed Collections (Panasonic Manufacturing Indonesia Context) ──
 
 const SEED_SUPPLIERS: MockSupplier[] = [
@@ -197,6 +209,40 @@ const SEED_STOCK_MAP: Record<string, { avail: number; res: number }> = {
   "MAT-PKG-001": { avail: 1600, res: 0 },
 };
 
+const SEED_TX_SPECS: Array<{
+  id: string;
+  materialId: string;
+  transaction_type: MockInventoryTransaction["transaction_type"];
+  quantity_change: number;
+  reference_id: string | null;
+  offsetMs: number;
+}> = [
+  { id: "tx-001", materialId: "mat-4", transaction_type: "Receipt", quantity_change: 5000, reference_id: "GR-9041", offsetMs: 45 * 60 * 1000 },
+  { id: "tx-002", materialId: "mat-19", transaction_type: "Reservation", quantity_change: -200, reference_id: "MO-302", offsetMs: 80 * 60 * 1000 },
+  { id: "tx-003", materialId: "mat-4", transaction_type: "Consumption", quantity_change: -1400, reference_id: "MO-301", offsetMs: 110 * 60 * 1000 },
+  { id: "tx-004", materialId: "mat-10", transaction_type: "Receipt", quantity_change: 2500, reference_id: "GR-9039", offsetMs: 20 * 3600 * 1000 },
+  { id: "tx-005", materialId: "mat-23", transaction_type: "Consumption", quantity_change: -450, reference_id: "MO-303", offsetMs: 26 * 3600 * 1000 },
+  { id: "tx-006", materialId: "mat-14", transaction_type: "Release", quantity_change: 50, reference_id: "ADJ-REL-01", offsetMs: 40 * 3600 * 1000 },
+];
+
+function createSeedTransactions(): MockInventoryTransaction[] {
+  const now = Date.now();
+  return SEED_TX_SPECS.map((spec) => {
+    const mat = SEED_MATERIALS.find((m) => m.id === spec.materialId);
+    return {
+      id: spec.id,
+      material_id: spec.materialId,
+      material_sku: mat?.sku || spec.materialId.toUpperCase(),
+      material_name: mat?.name || "Industrial Material",
+      unit: mat?.unit || "unit",
+      transaction_type: spec.transaction_type,
+      quantity_change: spec.quantity_change,
+      reference_id: spec.reference_id,
+      created_at: new Date(now - spec.offsetMs).toISOString(),
+    };
+  });
+}
+
 export class MockDataStore {
   private static STORAGE_KEY = "mfg_panasonic_primary_v3";
 
@@ -209,7 +255,7 @@ export class MockDataStore {
     pos: MockPO[];
     productionOrders: MockProductionOrder[];
     qcInspections: MockQCInspection[];
-    transactions: any[];
+    transactions: MockInventoryTransaction[];
     auditLogs: any[];
   };
 
@@ -227,6 +273,9 @@ export class MockDataStore {
           parsed.materials.length >= 20 &&
           parsed.materials.some((m: any) => m.sku === "MAT-COP-001")
         ) {
+          if (!Array.isArray(parsed.transactions) || parsed.transactions.length === 0) {
+            parsed.transactions = createSeedTransactions();
+          }
           return parsed;
         }
       }
@@ -437,7 +486,7 @@ export class MockDataStore {
       pos,
       productionOrders,
       qcInspections,
-      transactions: [],
+      transactions: createSeedTransactions(),
       auditLogs,
     };
   }
@@ -537,23 +586,42 @@ export class MockDataStore {
     return this.state.inventory;
   }
 
+  private recordMockTransaction(entry: Omit<MockInventoryTransaction, "id" | "created_at">) {
+    if (!Array.isArray(this.state.transactions)) {
+      this.state.transactions = [];
+    }
+    this.state.transactions.unshift({
+      ...entry,
+      id: `tx-${Date.now()}-${this.state.transactions.length + 1}`,
+      created_at: new Date().toISOString(),
+    });
+  }
+
   adjustInventory(body: { material_id: string; quantity_change: number; type: string; reference_id?: string }) {
     const item = this.state.inventory.find((i) => i.material_id === body.material_id);
     if (item) {
       const delta = Number(body.quantity_change);
-      if (body.type === "Receipt") {
-        item.available_stock += Math.abs(delta);
-      } else {
-        item.available_stock += delta;
-      }
+      const actualChange = body.type === "Receipt" ? Math.abs(delta) : delta;
+      item.available_stock += actualChange;
       item.status = item.available_stock < item.min_stock_threshold ? "Low Stock" : "Normal";
+      this.recordMockTransaction({
+        material_id: item.material_id,
+        material_sku: item.sku,
+        material_name: item.name,
+        unit: item.unit,
+        transaction_type: body.type || "Adjustment",
+        quantity_change: actualChange,
+        reference_id: body.reference_id || null,
+      });
       this.saveState();
     }
     return item;
   }
 
-  getInventoryTransactions() {
-    return this.state.transactions;
+  getInventoryTransactions(materialId?: string, limit = 100) {
+    const txs = Array.isArray(this.state.transactions) ? this.state.transactions : [];
+    const filtered = materialId ? txs.filter((tx) => tx.material_id === materialId) : txs;
+    return filtered.slice(0, Math.max(1, limit));
   }
 
   getSuppliers() {
@@ -627,8 +695,20 @@ export class MockDataStore {
         for (const item of data.items) {
           const inv = this.state.inventory.find((i) => i.material_id === item.material_id);
           if (inv) {
-            inv.available_stock += Number(item.received_quantity);
+            const received = Number(item.received_quantity) || 0;
+            inv.available_stock += received;
             inv.status = inv.available_stock < inv.min_stock_threshold ? "Low Stock" : "Normal";
+            if (received > 0) {
+              this.recordMockTransaction({
+                material_id: inv.material_id,
+                material_sku: inv.sku,
+                material_name: inv.name,
+                unit: inv.unit,
+                transaction_type: "Receipt",
+                quantity_change: received,
+                reference_id: po.id.toUpperCase(),
+              });
+            }
           }
         }
       }
