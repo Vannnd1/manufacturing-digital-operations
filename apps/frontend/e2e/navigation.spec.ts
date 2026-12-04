@@ -298,58 +298,54 @@ test.describe("Navigation & RBAC Operational Controls", () => {
     await page.getByRole("link", { name: "Manufacturing" }).click();
     await expect(page).toHaveURL("/production");
 
-    // Verify Scheduling view is rendered
-    await expect(page.getByText("4 operations running")).toBeVisible();
-    await expect(page.getByText("WO-2043 is behind plan")).toBeVisible();
+    // Verify Scheduling view is rendered with dynamic live schedule summary
+    await expect(page.getByText(/operations? running/i)).toBeVisible();
+    await expect(page.getByText(/scheduled next/i)).toBeVisible();
 
     // Verify work orders in Gantt chart
-    await expect(page.getByText("WO-2041").first()).toBeVisible();
-    await expect(page.getByText("WO-2042").first()).toBeVisible();
-    await expect(page.getByText("WO-2044").first()).toBeVisible();
-    await expect(page.getByText("PROD-ENC-01").first()).toBeVisible();
+    await expect(page.getByText("MO-301").first()).toBeVisible();
+    await expect(page.getByText("MO-302").first()).toBeVisible();
+    await expect(page.getByText("PROD-AC-S10").first()).toBeVisible();
 
     // Verify sub-operations
-    await expect(page.getByText(/TIG Welding/i).first()).toBeVisible();
-    await expect(page.getByText(/Powder Coat/i).first()).toBeVisible();
+    await expect(page.getByText(/Copper tube bending & flaring/i).first()).toBeVisible();
+    await expect(page.getByText(/R32 evacuation & charging/i).first()).toBeVisible();
 
-    // Verify sidebar "On the floor now"
+    // Verify sidebar "On the floor now" & "Starting Next"
     await expect(page.getByText("On the floor now")).toBeVisible();
     await expect(page.getByText("Starting Next")).toBeVisible();
 
     // Test shifting operation forward via nudge button
-    const nextBtn = page.getByTitle("Geser maju 1 hari").first();
+    const nextBtn = page.getByTitle("Shift forward 1 day").first();
     await nextBtn.click({ force: true });
-    // Toast notification should show confirmation
-    await expect(page.getByText(/digeser ke/i)).toBeVisible();
+    await expect(page.getByText(/rescheduled to/i)).toBeVisible();
 
     // Test date navigation (next week and today)
-    await page.getByTitle("Geser maju 1 minggu").click();
+    await page.getByTitle("Shift forward 1 week").click();
     await expect(page.getByText("Today")).toBeVisible();
     await page.getByText("Today").click();
 
     // Test Granularity: Switch to Month View
     await page.getByRole("button", { name: "Month" }).click();
-    await expect(page.getByText("Nov 1 – Dec 5, 2026")).toBeVisible();
-    await expect(page.getByText("WO-2041").first()).toBeVisible();
+    await expect(page.getByText("MO-301").first()).toBeVisible();
 
     // Test Granularity: Switch to Quarter View
     await page.getByRole("button", { name: "Quarter" }).click();
-    await expect(page.getByText("Oct 11 – Jan 9, 2027")).toBeVisible();
     await expect(page.getByText("WEEK OF").first()).toBeVisible();
 
     // Switch back to Week View
     await page.getByRole("button", { name: "Week" }).click();
-    await expect(page.getByText("Nov 8 – Nov 14, 2026")).toBeVisible();
+    await expect(page.getByText(/\w{3} \d+ – (\w{3} )?\d+, \d{4}/)).toBeVisible();
 
     // Test Inspecting Operation in Right Sidebar
-    await page.getByText("Structural TIG Welding").first().click();
+    await page.getByText("R32 evacuation & charging").first().click();
     await expect(page.getByText("Assigned To")).toBeVisible();
     await expect(page.getByText("Chain")).toBeVisible();
     await expect(page.getByText("+ 10%")).toBeVisible();
 
     // Test Progress Increment
     await page.getByRole("button", { name: "+ 10%" }).click();
-    await expect(page.getByText(/progres naik ke/i)).toBeVisible();
+    await expect(page.getByText(/Progress increased to/i)).toBeVisible();
 
     // Test Opening Work Order Modal from Sidebar
     await page.getByRole("button", { name: "Work order", exact: true }).click();
@@ -357,14 +353,14 @@ test.describe("Navigation & RBAC Operational Controls", () => {
     await expect(page.getByRole("button", { name: "Put on hold" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Complete" })).toBeVisible();
 
-    // Close modal
-    await page.locator("button:has-text('In schedule')").click();
+    // Close modal via "In schedule"
+    await page.getByRole("button", { name: "In schedule" }).click();
+    await expect(page.getByText(/Schedule verified on timeline/i)).toBeVisible();
 
     // Test Grouping: Switch to Work centers mode
     await page.getByRole("button", { name: "Work centers" }).click();
     await expect(page.getByText("Work Center").first()).toBeVisible();
-    await expect(page.getByText("Laser Cutting & CNC Bending").first()).toBeVisible();
-    await expect(page.getByText("Structural TIG Welding Bay").first()).toBeVisible();
+    await expect(page.getByText("AC Tube Bending & Heat Exchanger").first()).toBeVisible();
 
     // Switch back to Orders mode
     await page.getByRole("button", { name: "Orders", exact: true }).click();

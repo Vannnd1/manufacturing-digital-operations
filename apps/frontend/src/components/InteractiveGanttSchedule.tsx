@@ -581,6 +581,37 @@ export function InteractiveGanttSchedule({ orders, onNavigateToOrders }: Interac
     });
   }, [visibleWorkOrders, expandedWorkCenters]);
 
+  const scheduleSummary = useMemo(() => {
+    const activeWos = workOrders.filter((w) => w.status !== "Completed" && w.status !== "Done");
+    const runningOps = activeWos.flatMap((wo) =>
+      wo.operations
+        .filter((op) => op.progress > 0 && op.progress < 100)
+        .map((op) => ({ wo, op }))
+    );
+    const activeWorkCenters = new Set(
+      runningOps.map((item) => item.op.workCenter).filter(Boolean)
+    );
+    const allPairs = workOrders.flatMap((wo) => wo.operations.map((op) => ({ wo, op })));
+    const floorOps = (runningOps.length > 0 ? runningOps : allPairs).slice(0, 4);
+    const upcomingOps = activeWos
+      .flatMap((wo) =>
+        wo.operations
+          .filter((op) => op.progress === 0)
+          .map((op) => ({ wo, op }))
+      )
+      .slice(0, 4);
+    const behindOrder = workOrders.find((w) => w.status === "On hold") || null;
+
+    return {
+      runningCount: runningOps.length,
+      workCenterCount: Math.max(activeWorkCenters.size, runningOps.length > 0 ? 1 : 0),
+      upcomingCount: upcomingOps.length,
+      behindOrder,
+      floorOps,
+      upcomingOps,
+    };
+  }, [workOrders]);
+
   // Currently inspected operation in the right panel
   const inspectedData = useMemo(() => {
     if (!selectedOpKey) return null;
@@ -980,12 +1011,24 @@ export function InteractiveGanttSchedule({ orders, onNavigateToOrders }: Interac
       {/* ── Operational Status Sub-Banner ── */}
       <div className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-[#18181B] border border-stone-200/80 dark:border-stone-800/80 rounded-2xl text-xs text-slate-700 dark:text-stone-300 shadow-2xs">
         <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-        <span className="font-semibold text-slate-900 dark:text-stone-100">3 operations running</span>
-        <span className="text-stone-400 dark:text-stone-500">across 3 work centers</span>
+        <span className="font-semibold text-slate-900 dark:text-stone-100">
+          {scheduleSummary.runningCount} {scheduleSummary.runningCount === 1 ? "operation" : "operations"} running
+        </span>
+        <span className="text-stone-400 dark:text-stone-500">
+          across {scheduleSummary.workCenterCount} {scheduleSummary.workCenterCount === 1 ? "work center" : "work centers"}
+        </span>
         <span className="text-stone-300 dark:text-stone-700">·</span>
-        <span>5 start in the next two days</span>
+        <span>{scheduleSummary.upcomingCount} scheduled next</span>
         <span className="text-stone-300 dark:text-stone-700">·</span>
-        <span className="font-semibold text-rose-600 dark:text-rose-400">WO-2043 is behind plan</span>
+        {scheduleSummary.behindOrder ? (
+          <span className="font-semibold text-rose-600 dark:text-rose-400">
+            {scheduleSummary.behindOrder.id} is on hold
+          </span>
+        ) : (
+          <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+            All scheduled orders on track
+          </span>
+        )}
       </div>
 
       {/* ── Main View: Split Layout (Gantt Chart 75% + Dynamic Sidebar 25%) ── */}
@@ -2077,93 +2120,39 @@ export function InteractiveGanttSchedule({ orders, onNavigateToOrders }: Interac
                   </div>
 
                   <div className="space-y-3">
-                    <div 
-                      onClick={() => setSelectedOpKey({ workOrderId: "WO-2041", opId: "op-2041-1" })}
-                      className="p-2.5 rounded-2xl bg-stone-50/70 dark:bg-stone-900/50 border border-stone-100 dark:border-stone-800 space-y-1.5 cursor-pointer hover:border-blue-400 dark:hover:border-blue-600 transition-colors"
-                    >
-                      <div className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-1.5">
-                          <span className="w-5 h-5 rounded bg-slate-200 dark:bg-stone-800 text-[10px] font-bold flex items-center justify-center text-slate-700 dark:text-stone-300">
-                            FW
-                          </span>
-                          <span className="font-bold text-slate-900 dark:text-stone-100">Copper tube bending</span>
+                    {scheduleSummary.floorOps.length === 0 ? (
+                      <p className="text-xs text-stone-400 italic">No active floor operations scheduled.</p>
+                    ) : (
+                      scheduleSummary.floorOps.map(({ wo, op }) => (
+                        <div
+                          key={`${wo.id}-${op.id}`}
+                          onClick={() => setSelectedOpKey({ workOrderId: wo.id, opId: op.id })}
+                          className="p-2.5 rounded-2xl bg-stone-50/70 dark:bg-stone-900/50 border border-stone-100 dark:border-stone-800 space-y-1.5 cursor-pointer hover:border-blue-400 dark:hover:border-blue-600 transition-colors"
+                        >
+                          <div className="flex items-center justify-between text-xs gap-2">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className={`w-5 h-5 rounded text-[10px] font-bold flex items-center justify-center shrink-0 ${op.techColor}`}>
+                                {op.techInitial}
+                              </span>
+                              <span className="font-bold text-slate-900 dark:text-stone-100 truncate">{op.name}</span>
+                            </div>
+                            <span className="font-mono text-slate-500 dark:text-stone-400 text-[11px] shrink-0">{wo.id}</span>
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 gap-2">
+                            <span className="truncate">{wo.shortName || wo.model}</span>
+                            <span className={`font-semibold shrink-0 ${op.progress === 100 ? "text-emerald-600 dark:text-emerald-400" : "font-mono text-slate-700 dark:text-stone-300"}`}>
+                              {op.progress === 100 ? "100% · done" : `${op.progress}%`}
+                            </span>
+                          </div>
+                          <div className="w-full h-1.5 bg-stone-200 dark:bg-stone-800 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${op.progress === 100 ? "bg-emerald-500" : "bg-blue-500"}`}
+                              style={{ width: `${op.progress}%` }}
+                            />
+                          </div>
                         </div>
-                        <span className="font-mono text-slate-500 dark:text-stone-400 text-[11px]">WO-2041</span>
-                      </div>
-                      <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
-                        <span>PROD-AC-S10 · AC Split 1PK ×300</span>
-                        <span className="font-semibold text-emerald-600 dark:text-emerald-400">100% · done</span>
-                      </div>
-                      <div className="w-full h-1.5 bg-stone-200 dark:bg-stone-800 rounded-full overflow-hidden">
-                        <div className="h-full bg-emerald-500 rounded-full" style={{ width: "100%" }} />
-                      </div>
-                    </div>
-
-                    <div 
-                      onClick={() => setSelectedOpKey({ workOrderId: "WO-2042", opId: "op-2042-2" })}
-                      className="p-2.5 rounded-2xl bg-stone-50/70 dark:bg-stone-900/50 border border-stone-100 dark:border-stone-800 space-y-1.5 cursor-pointer hover:border-blue-400 dark:hover:border-blue-600 transition-colors"
-                    >
-                      <div className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-1.5">
-                          <span className="w-5 h-5 rounded bg-amber-100 dark:bg-amber-950 text-[10px] font-bold flex items-center justify-center text-amber-900 dark:text-amber-300">
-                            AT
-                          </span>
-                          <span className="font-bold text-slate-900 dark:text-stone-100">Rotary compressor brazing</span>
-                        </div>
-                        <span className="font-mono text-slate-500 dark:text-stone-400 text-[11px]">WO-2042</span>
-                      </div>
-                      <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
-                        <span>PROD-AC-I10 · Inverter Split AC ×200</span>
-                        <span className="font-mono font-semibold text-slate-700 dark:text-stone-300">55%</span>
-                      </div>
-                      <div className="w-full h-1.5 bg-stone-200 dark:bg-stone-800 rounded-full overflow-hidden">
-                        <div className="h-full bg-blue-500 rounded-full" style={{ width: "55%" }} />
-                      </div>
-                    </div>
-
-                    <div 
-                      onClick={() => setSelectedOpKey({ workOrderId: "WO-2045", opId: "op-2045-2" })}
-                      className="p-2.5 rounded-2xl bg-stone-50/70 dark:bg-stone-900/50 border border-stone-100 dark:border-stone-800 space-y-1.5 cursor-pointer hover:border-blue-400 dark:hover:border-blue-600 transition-colors"
-                    >
-                      <div className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-1.5">
-                          <span className="w-5 h-5 rounded bg-sky-100 dark:bg-sky-950 text-[10px] font-bold flex items-center justify-center text-sky-900 dark:text-sky-300">
-                            HK
-                          </span>
-                          <span className="font-bold text-slate-900 dark:text-stone-100">Backlight matrix bonding</span>
-                        </div>
-                        <span className="font-mono text-slate-500 dark:text-stone-400 text-[11px]">WO-2045</span>
-                      </div>
-                      <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
-                        <span>PROD-TV-32H · LED TV 32" ×500</span>
-                        <span className="font-mono font-semibold text-slate-700 dark:text-stone-300">55%</span>
-                      </div>
-                      <div className="w-full h-1.5 bg-stone-200 dark:bg-stone-800 rounded-full overflow-hidden">
-                        <div className="h-full bg-blue-500 rounded-full" style={{ width: "55%" }} />
-                      </div>
-                    </div>
-
-                    <div 
-                      onClick={() => setSelectedOpKey({ workOrderId: "WO-2044", opId: "op-2044-1" })}
-                      className="p-2.5 rounded-2xl bg-stone-50/70 dark:bg-stone-900/50 border border-stone-100 dark:border-stone-800 space-y-1.5 cursor-pointer hover:border-blue-400 dark:hover:border-blue-600 transition-colors"
-                    >
-                      <div className="flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-1.5">
-                          <span className="w-5 h-5 rounded bg-blue-100 dark:bg-blue-950 text-[10px] font-bold flex items-center justify-center text-blue-900 dark:text-blue-300">
-                            JB
-                          </span>
-                          <span className="font-bold text-slate-900 dark:text-stone-100">PP tub injection molding</span>
-                        </div>
-                        <span className="font-mono text-slate-500 dark:text-stone-400 text-[11px]">WO-2044</span>
-                      </div>
-                      <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
-                        <span>PROD-WM-TT7 · Top Load Washer ×120</span>
-                        <span className="font-mono font-semibold text-slate-700 dark:text-stone-300">100%</span>
-                      </div>
-                      <div className="w-full h-1.5 bg-stone-200 dark:bg-stone-800 rounded-full overflow-hidden">
-                        <div className="h-full bg-emerald-500 rounded-full" style={{ width: "100%" }} />
-                      </div>
-                    </div>
+                      ))
+                    )}
                   </div>
                 </div>
 
@@ -2174,44 +2163,28 @@ export function InteractiveGanttSchedule({ orders, onNavigateToOrders }: Interac
                   </span>
 
                   <div className="space-y-2 text-xs">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-start gap-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" />
-                        <div>
-                          <p className="font-semibold text-slate-800 dark:text-stone-200">Rigid PU Foam Injection</p>
-                          <p className="text-[10px] text-stone-400">WO-2043 · PROD-RF-2DR Refrigerator</p>
+                    {scheduleSummary.upcomingOps.length === 0 ? (
+                      <p className="text-[11px] text-stone-400 italic">No upcoming queued operations.</p>
+                    ) : (
+                      scheduleSummary.upcomingOps.map(({ wo, op }) => (
+                        <div
+                          key={`next-${wo.id}-${op.id}`}
+                          onClick={() => setSelectedOpKey({ workOrderId: wo.id, opId: op.id })}
+                          className="flex items-start justify-between cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-900/40 rounded-lg p-1 -mx-1 transition-colors"
+                        >
+                          <div className="flex items-start gap-1.5 min-w-0">
+                            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" />
+                            <div className="min-w-0">
+                              <p className="font-semibold text-slate-800 dark:text-stone-200 truncate">{op.name}</p>
+                              <p className="text-[10px] text-stone-400 truncate">{wo.id} · {wo.shortName || wo.model}</p>
+                            </div>
+                          </div>
+                          <span className="text-[11px] font-medium text-slate-500 dark:text-stone-400 whitespace-nowrap ml-2">
+                            {formatGanttDate(op.startDay)}
+                          </span>
                         </div>
-                      </div>
-                      <span className="text-[11px] font-medium text-slate-500 dark:text-stone-400 whitespace-nowrap">
-                        Tomorrow
-                      </span>
-                    </div>
-
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-start gap-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" />
-                        <div>
-                          <p className="font-semibold text-slate-800 dark:text-stone-200">Drum Spin Seaming</p>
-                          <p className="text-[10px] text-stone-400">WO-2044 · PROD-WM-TT7 Washer</p>
-                        </div>
-                      </div>
-                      <span className="text-[11px] font-medium text-slate-500 dark:text-stone-400 whitespace-nowrap">
-                        Tomorrow
-                      </span>
-                    </div>
-
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-start gap-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1.5 shrink-0" />
-                        <div>
-                          <p className="font-semibold text-slate-800 dark:text-stone-200">Continuous 4-Hour Burn-in</p>
-                          <p className="text-[10px] text-stone-400">WO-2045 · PROD-TV-32H Smart TV</p>
-                        </div>
-                      </div>
-                      <span className="text-[11px] font-medium text-slate-500 dark:text-stone-400 whitespace-nowrap">
-                        Tomorrow
-                      </span>
-                    </div>
+                      ))
+                    )}
                   </div>
                 </div>
 
@@ -2399,77 +2372,30 @@ export function InteractiveGanttSchedule({ orders, onNavigateToOrders }: Interac
                 </div>
 
                 <div className="space-y-3.5">
-                  {/* Item 1 */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200 font-bold text-[10px] flex items-center justify-center shrink-0">
-                          AT
-                        </span>
-                        <span className="font-bold text-slate-900 dark:text-stone-100 text-xs">
-                          Rotary compressor brazing
-                        </span>
-                      </div>
-                      <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
-                        WO-2042
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
-                      <span>AC Inverter 1PK ×200</span>
-                      <span className="font-semibold text-slate-700 dark:text-stone-300">55%</span>
-                    </div>
-                    <div className="w-full h-1.5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
-                      <div className="h-full bg-blue-600 rounded-full" style={{ width: "55%" }} />
-                    </div>
-                  </div>
-
-                  {/* Item 2 */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="w-6 h-6 rounded-full bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200 font-bold text-[10px] flex items-center justify-center shrink-0">
-                          HK
-                        </span>
-                        <span className="font-bold text-slate-900 dark:text-stone-100 text-xs">
-                          Backlight matrix bonding
+                  {scheduleSummary.floorOps.slice(0, 3).map(({ wo, op }) => (
+                    <div key={`agenda-floor-${wo.id}-${op.id}`} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className={`w-6 h-6 rounded-full font-bold text-[10px] flex items-center justify-center shrink-0 ${op.techColor}`}>
+                            {op.techInitial}
+                          </span>
+                          <span className="font-bold text-slate-900 dark:text-stone-100 text-xs truncate">
+                            {op.name}
+                          </span>
+                        </div>
+                        <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400 shrink-0">
+                          {wo.id}
                         </span>
                       </div>
-                      <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
-                        WO-2045
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
-                      <span>LED TV 32" ×500</span>
-                      <span className="font-semibold text-slate-700 dark:text-stone-300">55%</span>
-                    </div>
-                    <div className="w-full h-1.5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
-                      <div className="h-full bg-blue-600 rounded-full" style={{ width: "55%" }} />
-                    </div>
-                  </div>
-
-                  {/* Item 3 */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="w-6 h-6 rounded-full bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200 font-bold text-[10px] flex items-center justify-center shrink-0">
-                          BA
-                        </span>
-                        <span className="font-bold text-slate-900 dark:text-stone-100 text-xs">
-                          Drum spin seaming
-                        </span>
+                      <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 gap-2">
+                        <span className="truncate">{wo.shortName || wo.model}</span>
+                        <span className="font-semibold text-slate-700 dark:text-stone-300 shrink-0">{op.progress}%</span>
                       </div>
-                      <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
-                        WO-2044
-                      </span>
+                      <div className="w-full h-1.5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
+                        <div className="h-full bg-blue-600 rounded-full" style={{ width: `${op.progress}%` }} />
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400">
-                      <span>Top Load Washer ×120</span>
-                      <span className="font-semibold text-slate-700 dark:text-stone-300">50%</span>
-                    </div>
-                    <div className="w-full h-1.5 bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
-                      <div className="h-full bg-blue-600 rounded-full" style={{ width: "50%" }} />
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </div>
 
@@ -2480,53 +2406,19 @@ export function InteractiveGanttSchedule({ orders, onNavigateToOrders }: Interac
                 </span>
                 
                 <div className="space-y-2 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
-                      <span className="text-slate-800 dark:text-stone-200 truncate text-[11px]">
-                        <strong>PU foam injection</strong> · WO-2043 · Refrigerator 2-Door
+                  {scheduleSummary.upcomingOps.map(({ wo, op }) => (
+                    <div key={`agenda-next-${wo.id}-${op.id}`} className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
+                        <span className="text-slate-800 dark:text-stone-200 truncate text-[11px]">
+                          <strong>{op.name}</strong> · {wo.id} · {wo.shortName || wo.model}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 shrink-0">
+                        {formatGanttDate(op.startDay)}
                       </span>
                     </div>
-                    <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 shrink-0">
-                      Tomorrow
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
-                      <span className="text-slate-800 dark:text-stone-200 truncate text-[11px]">
-                        <strong>Water flow test</strong> · WO-2044 · Top Load Washer
-                      </span>
-                    </div>
-                    <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 shrink-0">
-                      Tomorrow
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                      <span className="text-slate-800 dark:text-stone-200 truncate text-[11px]">
-                        <strong>Video burn-in QA</strong> · WO-2045 · LED TV 32-inch
-                      </span>
-                    </div>
-                    <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 shrink-0">
-                      Tomorrow
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-2 h-2 rounded-full bg-stone-400 shrink-0" />
-                      <span className="text-slate-800 dark:text-stone-200 truncate text-[11px]">
-                        <strong>Noise & run test</strong> · WO-2041 · AC Split Standard
-                      </span>
-                    </div>
-                    <span className="text-[10px] font-semibold text-stone-500 dark:text-stone-400 shrink-0">
-                      in 2 days
-                    </span>
-                  </div>
+                  ))}
                 </div>
               </div>
 
