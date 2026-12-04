@@ -1193,19 +1193,26 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                 </div>
 
                 <div className="border border-stone-200 dark:border-stone-800 rounded-2xl overflow-hidden divide-y divide-stone-100 dark:divide-stone-800 max-h-48 overflow-y-auto">
-                  {availabilityCheck.items?.map((it: any) => (
-                    <div key={it.material_id} className="p-2.5 flex items-center justify-between">
-                      <div>
-                        <div className="font-semibold text-slate-800 dark:text-stone-200">{it.material_name}</div>
-                        <div className="text-[11px] text-stone-400">Req: {it.required_quantity} · Avail: {it.available_quantity}</div>
+                  {(availabilityCheck.items || availabilityCheck.materials || []).map((it: any) => {
+                    const reqQty = it.required_quantity ?? it.required ?? 0;
+                    const availQty = it.available_quantity ?? it.available ?? 0;
+                    const sufficient = it.is_available ?? it.is_sufficient ?? false;
+                    return (
+                      <div key={it.material_id} className="p-2.5 flex items-center justify-between">
+                        <div>
+                          <div className="font-semibold text-slate-800 dark:text-stone-200">{it.material_name}</div>
+                          <div className="text-[11px] text-stone-400">
+                            Req: {Number(reqQty).toLocaleString()} · Avail: {Number(availQty).toLocaleString()} {it.unit || ""}
+                          </div>
+                        </div>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          sufficient ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"
+                        }`}>
+                          {sufficient ? "In Stock" : "Shortage"}
+                        </span>
                       </div>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        it.is_available ? "bg-emerald-100 text-emerald-800" : "bg-red-100 text-red-800"
-                      }`}>
-                        {it.is_available ? "In Stock" : "Shortage"}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 <div className="flex justify-end gap-2.5 pt-2 border-t border-stone-100 dark:border-stone-800">
