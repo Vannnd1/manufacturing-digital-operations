@@ -5,6 +5,7 @@ import { validateStartupConfig, getSafeConfigSummary } from "./config/env";
 import { logger } from "./utils/logger";
 import db, { closeDatabaseConnection } from "./db";
 import app from "./app";
+import { setDemoSeedStatus } from "./controllers/health.controller";
 import { seed as seedRolesAndAdmin } from "../db/seeds/01_roles_and_admin";
 import { seed as seedTestUsers } from "../db/seeds/02_test_users";
 import { seed as seedDemoMasterData } from "../db/seeds/03_demo_master_data";
@@ -21,6 +22,44 @@ try {
 const PORT = Number(process.env.PORT) || 3001;
 let server: any = null;
 
+async function runDemoBootstrapIfEligible(): Promise<void> {
+  if (process.env.SEED_DEMO_DATA === "false" || process.env.NODE_ENV === "test") {
+    setDemoSeedStatus("disabled");
+    return;
+  }
+
+  try {
+    const explicit = process.env.SEED_DEMO_DATA === "true";
+
+    if (!explicit) {
+      const [demoAdmin, demoMat, poRow, prodoRow] = await Promise.all([
+        db("users").where({ email: "admin@mfg.com" }).first(),
+        db("materials").where({ sku: "MAT-COP-001" }).first(),
+        db("purchase_orders").count("id as count").first(),
+        db("production_orders").count("id as count").first(),
+      ]);
+
+      if (!demoAdmin || !demoMat) {
+        setDemoSeedStatus("skipped_non_demo");
+        return;
+      }
+      if (Number(poRow?.count || 0) > 0 && Number(prodoRow?.count || 0) > 0) {
+        setDemoSeedStatus("already_populated");
+        return;
+      }
+    }
+
+    await seedRolesAndAdmin(db);
+    await seedTestUsers(db);
+    await seedDemoMasterData(db);
+    setDemoSeedStatus("applied");
+    logger.info("database_demo_seeds_verified");
+  } catch (err: any) {
+    setDemoSeedStatus("failed");
+    logger.error("database_demo_seed_failed", { errorMessage: err.message });
+  }
+}
+
 // 2. Bootstrap database migrations, optional seeds, and start HTTP server
 async function bootstrap() {
   try {
@@ -32,16 +71,7 @@ async function bootstrap() {
     logger.error("database_migration_failed", { errorMessage: err.message });
   }
 
-  if (process.env.SEED_DEMO_DATA === "true") {
-    try {
-      await seedRolesAndAdmin(db);
-      await seedTestUsers(db);
-      await seedDemoMasterData(db);
-      logger.info("database_demo_seeds_verified");
-    } catch (err: any) {
-      logger.error("database_demo_seed_failed", { errorMessage: err.message });
-    }
-  }
+  await runDemoBootstrapIfEligible();
 
   server = app.listen(PORT, () => {
     logger.info("server_started", {

@@ -73,6 +73,7 @@ describe("Phase 17 — Observability & Production Readiness", () => {
       expect(res.body.memoryMb).toHaveProperty("rss");
       expect(res.body.memoryMb).toHaveProperty("heapUsed");
       expect(res.body).toHaveProperty("databasePool");
+      expect(res.body).toHaveProperty("demoSeedStatus");
     });
 
     it("GET /api/health/sync-catalog should not be exposed publicly", async () => {

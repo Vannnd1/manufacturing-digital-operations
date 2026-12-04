@@ -50,6 +50,20 @@ export async function getReadiness(_req: Request, res: Response): Promise<void> 
   });
 }
 
+export type DemoSeedStatus =
+  | "not_checked"
+  | "disabled"
+  | "already_populated"
+  | "applied"
+  | "skipped_non_demo"
+  | "failed";
+
+let currentDemoSeedStatus: DemoSeedStatus = "not_checked";
+
+export function setDemoSeedStatus(status: DemoSeedStatus): void {
+  currentDemoSeedStatus = status;
+}
+
 /**
  * Safe Operational Diagnostics: Returns runtime metrics without leaking credentials.
  */
@@ -59,6 +73,7 @@ export function getDiagnostics(_req: Request, res: Response): void {
     nodeVersion: process.version,
     uptimeSeconds: Math.floor(process.uptime()),
     timestamp: new Date().toISOString(),
+    demoSeedStatus: currentDemoSeedStatus,
     memoryMb: {
       rss: Math.round((memory.rss / 1024 / 1024) * 100) / 100,
       heapTotal: Math.round((memory.heapTotal / 1024 / 1024) * 100) / 100,
