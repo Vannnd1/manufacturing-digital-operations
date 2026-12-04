@@ -590,7 +590,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
             }`}
           >
             <span>Quality control</span>
-            {pendingInspections.length > 0 ? (
+            {pendingInspections.length > 0 && (
               <span
                 aria-label={`Quality control notifications: ${pendingInspections.length}`}
                 className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
@@ -598,12 +598,6 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                 }`}
               >
                 {pendingInspections.length}
-              </span>
-            ) : (
-              <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
-                activeSubPage === "quality" ? "brand-chip" : "bg-emerald-600 text-white"
-              }`}>
-                Gate
               </span>
             )}
           </button>

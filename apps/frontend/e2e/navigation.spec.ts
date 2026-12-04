@@ -680,6 +680,7 @@ test.describe("Navigation & RBAC Operational Controls", () => {
     await page.getByRole("link", { name: "Manufacturing", exact: true }).click();
     await expect(page).toHaveURL("/production");
     await expect(page.locator("[aria-label*='notifications:']")).toHaveCount(0);
-    await expect(page.getByText("Gate", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Quality control", exact: true })).toBeVisible();
+    await expect(page.getByText("Gate", { exact: true })).toHaveCount(0);
   });
 });
