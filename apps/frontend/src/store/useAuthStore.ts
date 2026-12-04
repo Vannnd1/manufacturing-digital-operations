@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useStockStore } from "./useStockStore";
 
 interface User {
   id: string;
@@ -30,11 +31,13 @@ export const useAuthStore = create<AuthState>((set) => ({
   setAuth: (token, user) => {
     localStorage.setItem("token", token);
     localStorage.setItem("user", JSON.stringify(user));
+    useStockStore.getState().reset();
     set({ token, user });
   },
   logout: () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+    useStockStore.getState().reset();
     set({ token: null, user: null });
   },
 }));

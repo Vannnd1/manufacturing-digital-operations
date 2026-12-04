@@ -403,12 +403,12 @@ export function Staff() {
             <table className="w-full text-sm text-left text-slate-800 dark:text-stone-200">
               <thead>
                 <tr className="border-b border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/60 text-slate-600 dark:text-stone-400 text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
-                  <th className="py-2.5 px-3">Staff Member</th>
-                  <th className="py-2.5 px-3">Department & Work Center</th>
-                  <th className="py-2.5 px-3">Shift Schedule</th>
-                  <th className="py-2.5 px-3">Floor Status</th>
-                  <th className="py-2.5 px-3">Certifications & Competencies</th>
-                  <th className={`py-2.5 px-3 text-right ${STICKY_ACTION_TH}`}>Actions</th>
+                  <th className="py-2.5 px-2.5">Staff Member</th>
+                  <th className="py-2.5 px-2.5">Department & Work Center</th>
+                  <th className="py-2.5 px-2.5">Shift Schedule</th>
+                  <th className="py-2.5 px-2.5">Floor Status</th>
+                  <th className="py-2.5 px-2.5">Competencies</th>
+                  <th className={`py-2.5 px-2.5 text-left ${STICKY_ACTION_TH}`}>Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100 dark:divide-stone-800/60 text-xs">
@@ -425,9 +425,9 @@ export function Staff() {
                       className="hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors"
                     >
                       {/* Staff Member (Avatar + Name + ID + Role + Badge) */}
-                      <td className="py-3 px-3 min-w-[195px] max-w-[250px]">
+                      <td className="py-2.5 px-2.5 min-w-[175px] max-w-[225px]">
                         <div 
-                          className="flex items-center gap-3 cursor-pointer group"
+                          className="flex items-center gap-2.5 cursor-pointer group"
                           onClick={() => setViewingProfile(member)}
                         >
                           <div
@@ -454,7 +454,7 @@ export function Staff() {
                       </td>
 
                       {/* Department & Work Center */}
-                      <td className="py-3 px-3 min-w-[185px] max-w-[245px]">
+                      <td className="py-2.5 px-2.5 min-w-[165px] max-w-[215px]">
                         <div className="space-y-1">
                           <span className={`inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${getDeptColor(member.department)}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${getDeptDot(member.department)}`} />
@@ -470,18 +470,18 @@ export function Staff() {
                       </td>
 
                       {/* Shift Schedule */}
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5 text-slate-700 dark:text-stone-300 font-medium">
-                          <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-stone-500 shrink-0" />
+                      <td className="py-2.5 px-2.5 min-w-[130px] max-w-[165px]">
+                        <div className="flex items-start gap-1.5 text-slate-700 dark:text-stone-300 font-medium leading-snug">
+                          <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-stone-500 shrink-0 mt-0.5" />
                           <span>{member.shift}</span>
                         </div>
                       </td>
 
                       {/* Floor Status */}
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
+                      <td className="py-2.5 px-2.5 min-w-[120px] max-w-[155px]">
+                        <div className="flex items-start gap-2">
                           <span
-                            className={`w-2 h-2 rounded-full shrink-0 ${
+                            className={`w-2 h-2 rounded-full shrink-0 mt-1 ${
                               member.status === "present"
                                 ? "bg-emerald-500 animate-pulse"
                                 : member.status === "remote"
@@ -490,10 +490,10 @@ export function Staff() {
                             }`}
                           />
                           <div>
-                            <span className="font-semibold text-slate-800 dark:text-stone-200 text-xs block">
+                            <span className="font-semibold text-slate-800 dark:text-stone-200 text-xs block whitespace-nowrap">
                               {member.status === "present" ? "On Floor" : member.status === "remote" ? "Remote / Field Duty" : "On Leave / Off Floor"}
                             </span>
-                            <span className="text-[10px] text-slate-400 dark:text-stone-500">
+                            <span className="text-[10px] text-slate-400 dark:text-stone-500 leading-snug block">
                               {member.statusText}
                             </span>
                           </div>
@@ -501,7 +501,7 @@ export function Staff() {
                       </td>
 
                       {/* Certifications & Competencies */}
-                      <td className="py-3 px-3 max-w-[220px]">
+                      <td className="py-2.5 px-2.5 max-w-[190px]">
                         <div className="flex flex-wrap gap-1">
                           {member.certifications && member.certifications.slice(0, 1).map((cert) => (
                             <span
@@ -529,8 +529,8 @@ export function Staff() {
                       </td>
 
                       {/* Actions */}
-                      <td className={`py-3 px-3 text-right ${STICKY_ACTION_TD}`}>
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className={`py-2.5 px-2.5 text-left ${STICKY_ACTION_TD}`}>
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => setViewingProfile(member)}

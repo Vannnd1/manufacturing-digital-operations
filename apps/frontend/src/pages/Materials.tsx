@@ -1,24 +1,34 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { getMaterials, createMaterial, updateMaterial } from "../api/inventory";
-import { Plus, Search, Edit, X, AlertTriangle, Layers, PackagePlus } from "lucide-react";
+import { createMaterial, updateMaterial } from "../api/inventory";
+import { Plus, Search, Edit, X, AlertTriangle } from "lucide-react";
 import { PageHeader, Card, Table, Th, Td, Input, Label, Badge, Button, STICKY_ACTION_TH, STICKY_ACTION_TD } from "../components/ui";
 import { sanitizeNumberInput } from "../utils/number";
 import { UnitSelect } from "../components/UnitSelect";
 import { isCanonicalUnit } from "../constants/uom";
 import { useAuthStore } from "../store/useAuthStore";
 import { usePermissionsStore } from "../store/usePermissionsStore";
+import { useStockStore } from "../store/useStockStore";
+import { StockSubTabs } from "../components/StockSubTabs";
 
 export function Materials() {
   const { user } = useAuthStore();
-  const { canEdit } = usePermissionsStore();
+  const { canAccess, canEdit } = usePermissionsStore();
   const canEditMaterials = canEdit(user?.role, "Materials Master");
-  const [materials, setMaterials] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const canAccessInventory = canAccess(user?.role, "Inventory & Stock");
+
+  const {
+    materials,
+    inventory,
+    materialsLoaded,
+    materialsError: error,
+    loadMaterials,
+    loadInventory,
+    refreshAll,
+  } = useStockStore();
+
   const [search, setSearch] = useState("");
   const [showInactive, setShowInactive] = useState(false);
-  const [refresh, setRefresh] = useState(0);
+  const loading = !materialsLoaded && materials.length === 0;
 
   // Form State
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -36,19 +46,11 @@ export function Materials() {
   const [formError, setFormError] = useState("");
 
   useEffect(() => {
-    const fetchMaterials = async () => {
-      try {
-        setLoading(true);
-        const data = await getMaterials(showInactive);
-        setMaterials(data);
-      } catch {
-        setError("Failed to load materials");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchMaterials();
-  }, [refresh, showInactive]);
+    void loadMaterials(showInactive, true);
+    if (canAccessInventory) {
+      void loadInventory(false);
+    }
+  }, [showInactive, loadMaterials, loadInventory, canAccessInventory]);
 
   const openForm = (material?: any) => {
     if (!canEditMaterials) return;
@@ -94,13 +96,17 @@ export function Materials() {
         await createMaterial(payload);
       }
       setIsFormOpen(false);
-      setRefresh(r => r + 1);
+      await refreshAll(showInactive);
     } catch (err: any) {
       setFormError(err.response?.data?.error || "Failed to save material");
     } finally {
       setFormLoading(false);
     }
   };
+
+  const lowStockCount = inventory.filter(
+    (m) => m.status === "Low Stock" || Number(m.available_stock) < Number(m.min_stock_threshold)
+  ).length;
 
   const filteredMaterials = materials.filter(
     (m) =>
@@ -137,23 +143,12 @@ export function Materials() {
       />
 
       {/* ── Domain Sub-Page Tabs: Stock & Materials ── */}
-      <div className="flex items-center gap-1.5 p-1 bg-stone-100 dark:bg-stone-900 rounded-full border border-stone-200/80 dark:border-stone-800 shadow-2xs w-fit">
-        <Link
-          to="/inventory"
-          className="px-4 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors flex items-center gap-1.5"
-        >
-          <Layers className="w-3.5 h-3.5 text-slate-500 dark:text-stone-400" />
-          <span>Inventory Stock</span>
-        </Link>
-        <Link
-          to="/materials"
-          className="px-4 py-1.5 rounded-full text-xs font-semibold brand-bg shadow-xs flex items-center gap-1.5"
-        >
-          <PackagePlus className="w-3.5 h-3.5" />
-          <span>Material Master</span>
-          <span className="px-1.5 py-0.2 text-[10px] brand-chip rounded-full font-mono">{materials.length}</span>
-        </Link>
-      </div>
+      <StockSubTabs
+        active="materials"
+        lowStockCount={lowStockCount}
+        materialsCount={materials.length}
+        materialsLoaded={materialsLoaded}
+      />
 
       <Card className="rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-2xs overflow-hidden">
         <div className="p-4 border-b border-stone-100 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-900/50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -190,7 +185,7 @@ export function Materials() {
               <Th>HS Code</Th>
               <Th className="text-right">Min Stock</Th>
               <Th>Status</Th>
-              <Th className={`text-right ${STICKY_ACTION_TH}`}>Actions</Th>
+              <Th className={`text-left ${STICKY_ACTION_TH}`}>Actions</Th>
             </tr>
           </thead>
           <tbody>
@@ -215,7 +210,7 @@ export function Materials() {
                       {m.is_active ? 'Active' : 'Inactive'}
                     </Badge>
                   </Td>
-                  <Td className={`text-right ${STICKY_ACTION_TD}`}>
+                  <Td className={`text-left ${STICKY_ACTION_TD}`}>
                     {canEditMaterials ? (
                       <button onClick={() => openForm(m)} className="text-slate-400 dark:text-stone-500 hover:text-amber-600 dark:hover:text-amber-400 transition-colors p-1 cursor-pointer" title="Edit Material">
                         <Edit className="w-4 h-4" />

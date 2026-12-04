@@ -741,7 +741,7 @@ test.describe("Navigation & RBAC Operational Controls", () => {
   });
 
   test("operational tables fit desktop viewport without horizontal clipping of status or actions", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.addInitScript(() => {
       localStorage.setItem("token", "admin-token-123");
       localStorage.setItem(
@@ -778,6 +778,28 @@ test.describe("Navigation & RBAC Operational Controls", () => {
           production: { order_status_counts: { Planned: 1, In_Progress: 1, Completed: 1 } },
           quality: { pending_inspections_count: 0, recent_failed_inspections: [] },
         });
+      }
+      if (path === "/api/materials") {
+        return json([
+          {
+            id: "mat-1",
+            sku: "MAT-ELC-005",
+            hs_code: "2903.39.90",
+            name: "Refrigerant R32 (Difluoromethane, 10kg Cylinder)",
+            unit: "cylinder",
+            min_stock_threshold: 50,
+            is_active: true,
+          },
+          {
+            id: "mat-2",
+            sku: "MAT-COP-001",
+            hs_code: "7411.10.00",
+            name: "Copper Tube 3/8 inch Seamless",
+            unit: "m",
+            min_stock_threshold: 200,
+            is_active: true,
+          },
+        ]);
       }
       if (path === "/api/inventory") {
         return json([
@@ -848,15 +870,22 @@ test.describe("Navigation & RBAC Operational Controls", () => {
       const overflowStats = await page.evaluate(() =>
         Array.from(document.querySelectorAll("table")).map((table) => {
           const container = table.parentElement;
+          const headers = Array.from(table.querySelectorAll("thead th"));
+          const lastHeader = headers[headers.length - 1];
           return {
             scrollWidth: container ? container.scrollWidth : table.scrollWidth,
             clientWidth: container ? container.clientWidth : table.clientWidth,
+            actionText: lastHeader ? lastHeader.textContent?.trim() : "",
+            actionAlign: lastHeader ? getComputedStyle(lastHeader).textAlign : "",
           };
         })
       );
       expect(overflowStats.length).toBeGreaterThan(0);
       for (const stat of overflowStats) {
         expect(stat.scrollWidth).toBeLessThanOrEqual(stat.clientWidth);
+        if (stat.actionText && /Action/i.test(stat.actionText)) {
+          expect(stat.actionAlign).toBe("left");
+        }
       }
     };
 
@@ -865,9 +894,20 @@ test.describe("Navigation & RBAC Operational Controls", () => {
     await expect(page.getByText("Refrigerant R32 (Difluoromethane, 10kg Cylinder)")).toBeVisible();
     await assertNoTableOverflow();
 
-    // 2. Inventory Stock
+    // 2. Inventory Stock & Material Master smooth switching + persistent tab badges
     await page.goto("/inventory");
     await expect(page.getByRole("table").getByText("MAT-ELC-005")).toBeVisible();
+    await expect(page.getByLabel("Inventory Stock notifications: 1")).toBeVisible();
+    await expect(page.getByLabel("Material Master count: 2")).toBeVisible();
+    await assertNoTableOverflow();
+
+    // Click Material Master tab -> both badges persist & switches smoothly with cached data
+    await page.getByRole("link", { name: /Material Master/i }).click();
+    await expect(page).toHaveURL("/materials");
+    await expect(page.getByText("Loading material master data...")).toHaveCount(0);
+    await expect(page.getByLabel("Inventory Stock notifications: 1")).toBeVisible();
+    await expect(page.getByLabel("Material Master count: 2")).toBeVisible();
+    await expect(page.getByRole("table").getByText("MAT-COP-001")).toBeVisible();
     await assertNoTableOverflow();
 
     // 3. Purchase Orders

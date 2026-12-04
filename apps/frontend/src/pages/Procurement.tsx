@@ -511,7 +511,7 @@ export function Procurement() {
                   <Th>Requester</Th>
                   <Th>Items</Th>
                   <Th>Status</Th>
-                  <Th className={`text-right ${STICKY_ACTION_TH}`}>Actions</Th>
+                  <Th className={`text-left ${STICKY_ACTION_TH}`}>Actions</Th>
                 </tr>
               </thead>
               <tbody>
@@ -560,15 +560,15 @@ export function Procurement() {
                         )}
                       </div>
                     </Td>
-                    <Td className={`text-right space-x-2 ${STICKY_ACTION_TD}`}>
+                    <Td className={`text-left ${STICKY_ACTION_TD}`}>
                       {pr.status === "Pending" && (user?.role === "Admin" || user?.role === "Manager") && (
-                        <div className="flex justify-end gap-2">
+                        <div className="flex items-center gap-2">
                           <Button onClick={() => handleApprovePR(pr.id, "Approved")} variant="success" className="py-1 px-3 text-xs">Approve</Button>
                           <Button onClick={() => handleApprovePR(pr.id, "Rejected")} variant="danger" className="py-1 px-3 text-xs">Reject</Button>
                         </div>
                       )}
                       {pr.status === "Approved" && (user?.role === "Admin" || user?.role === "Manager" || user?.role === "Purchasing") && (
-                        <div className="flex justify-end">
+                        <div className="flex items-center">
                           <Button onClick={() => openCreatePO(pr)} variant="primary" className="py-1 px-3 text-xs">
                             Create PO
                           </Button>
@@ -626,7 +626,7 @@ export function Procurement() {
                   <Th>Supplier</Th>
                   <Th>Items</Th>
                   <Th>Status</Th>
-                  <Th className={`text-right ${STICKY_ACTION_TH}`}>Actions</Th>
+                  <Th className={`text-left ${STICKY_ACTION_TH}`}>Actions</Th>
                 </tr>
               </thead>
               <tbody>
@@ -678,7 +678,7 @@ export function Procurement() {
                         )}
                       </div>
                     </Td>
-                    <Td className={`text-right space-x-2 ${STICKY_ACTION_TD}`}>
+                    <Td className={`text-left ${STICKY_ACTION_TD}`}>
                       {(po.status === "Issued" || po.status === "Partially_Received") && (user?.role === "Admin" || user?.role === "Manager" || user?.role === "Warehouse") && (
                         <Button onClick={() => openReceivePO(po)} variant="secondary" className="py-1 px-3 text-xs">
                           {po.status === "Partially_Received" ? "Receive Remaining" : "Receive Goods"}

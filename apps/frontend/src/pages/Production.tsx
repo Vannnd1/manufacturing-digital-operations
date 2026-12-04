@@ -743,14 +743,14 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
               <table className="w-full text-sm text-left text-slate-800 dark:text-stone-200">
                 <thead>
                   <tr className="border-b border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/60 text-slate-600 dark:text-stone-400 text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
-                    <th className="py-2.5 px-3">Work Order</th>
-                    <th className="py-2.5 px-3">Work Center & Line</th>
-                    <th className="py-2.5 px-3">Schedule</th>
-                    <th className="py-2.5 px-3 text-right">Planned Qty</th>
-                    <th className="py-2.5 px-3 text-right">Actual Output</th>
-                    <th className="py-2.5 px-3">Progress</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className={`py-2.5 px-3 text-right ${STICKY_ACTION_TH}`}>Actions</th>
+                    <th className="py-2.5 px-2.5">Work Order</th>
+                    <th className="py-2.5 px-2.5">Work Center & Line</th>
+                    <th className="py-2.5 px-2.5">Schedule</th>
+                    <th className="py-2.5 px-2.5 text-right">Planned</th>
+                    <th className="py-2.5 px-2.5 text-right">Actual</th>
+                    <th className="py-2.5 px-2.5">Progress</th>
+                    <th className="py-2.5 px-2.5">Status</th>
+                    <th className={`py-2.5 px-2.5 text-left ${STICKY_ACTION_TH}`}>Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100 dark:divide-stone-800/60 text-xs">
@@ -767,7 +767,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                       return (
                         <tr key={order.id} className="hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors">
                           {/* Work Order (ID + Product / SKU) */}
-                          <td className="py-3 px-3 min-w-[190px] max-w-[260px]">
+                          <td className="py-2.5 px-2.5 min-w-[175px] max-w-[235px]">
                             <div className="flex flex-col gap-1">
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold text-slate-700 dark:text-stone-300 bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 whitespace-nowrap">
@@ -784,7 +784,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                           </td>
 
                           {/* Station / Line */}
-                          <td className="py-3 px-3 min-w-[155px] max-w-[215px]">
+                          <td className="py-2.5 px-2.5 min-w-[140px] max-w-[195px]">
                             <div className="flex flex-col">
                               <span className="font-semibold text-xs text-slate-800 dark:text-stone-200 whitespace-nowrap">
                                 {prodInfo.workCenterCode}
@@ -796,7 +796,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                           </td>
 
                           {/* Schedule (Real-Time) */}
-                          <td className="py-3 px-3 min-w-[135px]">
+                          <td className="py-2.5 px-2.5 min-w-[125px]">
                             <div className="flex flex-col">
                               <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-stone-200 whitespace-nowrap">
                                 <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-stone-500 shrink-0" />
@@ -809,13 +809,13 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                           </td>
 
                           {/* Planned Qty */}
-                          <td className="py-3 px-3 text-right font-mono font-bold text-slate-900 dark:text-stone-100 whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 text-right font-mono font-bold text-slate-900 dark:text-stone-100 whitespace-nowrap">
                             {Number(order.planned_quantity).toLocaleString()}{" "}
                             <span className="text-[10px] font-normal text-slate-400">units</span>
                           </td>
 
                           {/* Actual Qty */}
-                          <td className="py-3 px-3 text-right font-mono font-bold text-slate-900 dark:text-stone-100 whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 text-right font-mono font-bold text-slate-900 dark:text-stone-100 whitespace-nowrap">
                             {order.actual_quantity !== null && order.actual_quantity !== undefined ? (
                               <span>
                                 {Number(order.actual_quantity).toLocaleString()}{" "}
@@ -827,7 +827,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                           </td>
 
                           {/* Progress */}
-                          <td className="py-3 px-3 min-w-[96px]">
+                          <td className="py-2.5 px-2.5 min-w-[85px]">
                             <div className="flex items-center justify-between text-[11px] font-mono font-bold mb-1 text-slate-700 dark:text-stone-300">
                               <span>{prodInfo.progress}%</span>
                               <span className="text-[10px] font-sans font-medium text-slate-400">
@@ -857,7 +857,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                           </td>
 
                           {/* Status */}
-                          <td className="py-3 px-3 whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 whitespace-nowrap">
                             <div className="flex flex-col items-start gap-1">
                               <span
                                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
@@ -896,44 +896,46 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                           </td>
 
                           {/* Actions */}
-                          <td className={`py-3 px-3 text-right space-x-1.5 ${STICKY_ACTION_TD}`}>
-                            {order.status === "Planned" && canCreate && (
-                              <Button
-                                onClick={() => openCheck(order)}
-                                variant="secondary"
-                                className="py-1 px-3 text-xs font-semibold"
-                              >
-                                Check BOM
-                              </Button>
-                            )}
-                            {order.status === "Ready" && canCreate && (
-                              <Button
-                                onClick={() => openRecord(order)}
-                                variant="primary"
-                                className="py-1 px-3 text-xs font-semibold"
-                              >
-                                Record Output
-                              </Button>
-                            )}
-                            {order.status === "In_Progress" && canCreate && (
-                              <Button
-                                onClick={() => openRecord(order)}
-                                variant="primary"
-                                className="py-1 px-3 text-xs font-semibold"
-                              >
-                                Complete Order
-                              </Button>
-                            )}
-                            {(order.status === "Planned" || order.status === "Ready") && canCreate && (
-                              <button
-                                type="button"
-                                onClick={() => handleCancelOrder(order.id)}
-                                className="p-1.5 text-stone-400 hover:text-red-600 rounded hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors inline-flex items-center cursor-pointer"
-                                title="Cancel Order"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
+                          <td className={`py-2.5 px-2.5 text-left ${STICKY_ACTION_TD}`}>
+                            <div className="flex items-center gap-1.5">
+                              {order.status === "Planned" && canCreate && (
+                                <Button
+                                  onClick={() => openCheck(order)}
+                                  variant="secondary"
+                                  className="py-1 px-2.5 text-xs font-semibold"
+                                >
+                                  Check BOM
+                                </Button>
+                              )}
+                              {order.status === "Ready" && canCreate && (
+                                <Button
+                                  onClick={() => openRecord(order)}
+                                  variant="primary"
+                                  className="py-1 px-2.5 text-xs font-semibold"
+                                >
+                                  Record Output
+                                </Button>
+                              )}
+                              {order.status === "In_Progress" && canCreate && (
+                                <Button
+                                  onClick={() => openRecord(order)}
+                                  variant="primary"
+                                  className="py-1 px-2.5 text-xs font-semibold"
+                                >
+                                  Complete Order
+                                </Button>
+                              )}
+                              {(order.status === "Planned" || order.status === "Ready") && canCreate && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleCancelOrder(order.id)}
+                                  className="p-1.5 text-stone-400 hover:text-red-600 rounded hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors inline-flex items-center cursor-pointer"
+                                  title="Cancel Order"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );

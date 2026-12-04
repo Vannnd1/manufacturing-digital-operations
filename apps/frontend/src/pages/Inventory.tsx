@@ -1,23 +1,35 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { getInventory, adjustInventory } from "../api/inventory";
+import { adjustInventory } from "../api/inventory";
 import { Search, AlertTriangle, X, PackagePlus, ArrowRight, Layers, CheckCircle2, ShieldAlert, SlidersHorizontal } from "lucide-react";
 import { PageHeader, Card, Table, Th, Td, Button, Input, Label, Badge, StockLevelBar, STICKY_ACTION_TH, STICKY_ACTION_TD } from "../components/ui";
 import { sanitizeNumberInput } from "../utils/number";
 import { useAuthStore } from "../store/useAuthStore";
 import { usePermissionsStore } from "../store/usePermissionsStore";
 
+import { useStockStore } from "../store/useStockStore";
+import { StockSubTabs } from "../components/StockSubTabs";
+
 export function Inventory() {
   const { user } = useAuthStore();
-  const { canEdit } = usePermissionsStore();
+  const { canAccess, canEdit } = usePermissionsStore();
   const canManageStock = canEdit(user?.role, "Inventory & Stock");
+  const canAccessMaterials = canAccess(user?.role, "Materials Master");
 
-  const [inventory, setInventory] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const {
+    inventory,
+    materials,
+    inventoryLoaded,
+    materialsLoaded,
+    inventoryError: error,
+    loadInventory,
+    loadMaterials,
+    refreshAll,
+  } = useStockStore();
+
   const [search, setSearch] = useState("");
   const [filterMode, setFilterMode] = useState<"all" | "low" | "healthy">("all");
-  const [refresh, setRefresh] = useState(0);
+  const loading = !inventoryLoaded && inventory.length === 0;
 
   // Form State
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -31,19 +43,11 @@ export function Inventory() {
   const [formError, setFormError] = useState("");
 
   useEffect(() => {
-    const fetchInventory = async () => {
-      try {
-        setLoading(true);
-        const data = await getInventory();
-        setInventory(data);
-      } catch {
-        setError("Failed to load inventory");
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchInventory();
-  }, [refresh]);
+    void loadInventory(true);
+    if (canAccessMaterials) {
+      void loadMaterials(false, false);
+    }
+  }, [loadInventory, loadMaterials, canAccessMaterials]);
 
   const openAdjustForm = (item: any, type: "Receipt" | "Adjustment") => {
     if (!canManageStock) return;
@@ -64,7 +68,7 @@ export function Inventory() {
         quantity_change: Number(txData.quantity_change)
       });
       setIsFormOpen(false);
-      setRefresh(r => r + 1);
+      await refreshAll(false);
     } catch (err: any) {
       setFormError(err.response?.data?.error || "Failed to record transaction");
     } finally {
@@ -129,25 +133,12 @@ export function Inventory() {
       />
 
       {/* ── Domain Sub-Page Tabs: Stock & Materials ── */}
-      <div className="flex items-center gap-1.5 p-1 bg-stone-100 dark:bg-stone-900 rounded-full border border-stone-200/80 dark:border-stone-800 shadow-2xs w-fit">
-        <Link
-          to="/inventory"
-          className="px-4 py-1.5 rounded-full text-xs font-semibold brand-bg shadow-xs flex items-center gap-1.5"
-        >
-          <Layers className="w-3.5 h-3.5" />
-          <span>Inventory Stock</span>
-          {lowStockItems.length > 0 && (
-            <span className="px-1.5 py-0.2 text-[10px] brand-chip rounded-full font-mono">{lowStockItems.length}</span>
-          )}
-        </Link>
-        <Link
-          to="/materials"
-          className="px-4 py-1.5 rounded-full text-xs font-semibold text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white hover:bg-stone-200/60 dark:hover:bg-stone-800 transition-colors flex items-center gap-1.5"
-        >
-          <PackagePlus className="w-3.5 h-3.5 text-slate-500 dark:text-stone-400" />
-          <span>Material Master</span>
-        </Link>
-      </div>
+      <StockSubTabs
+        active="inventory"
+        lowStockCount={lowStockItems.length}
+        materialsCount={materials.length}
+        materialsLoaded={materialsLoaded}
+      />
 
       {/* ── Row 2: 4 Modern Metric Hero Cards ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -341,7 +332,7 @@ export function Inventory() {
               <Th className="text-right">Reserved</Th>
               <Th className="text-right">Min</Th>
               <Th>Status</Th>
-              {canManageStock && <Th className={`text-right ${STICKY_ACTION_TH}`}>Actions</Th>}
+              {canManageStock && <Th className={`text-left ${STICKY_ACTION_TH}`}>Actions</Th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100 dark:divide-stone-800/60">
@@ -390,22 +381,24 @@ export function Inventory() {
                     )}
                   </Td>
                   {canManageStock && (
-                    <Td className={`text-right space-x-1.5 ${STICKY_ACTION_TD}`}>
-                      <button 
-                        type="button"
-                        onClick={() => openAdjustForm(m, "Receipt")} 
-                        className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-full bg-stone-100 hover:bg-stone-200 text-slate-700 transition-colors cursor-pointer"
-                      >
-                        <PackagePlus className="w-3.5 h-3.5 mr-1 text-slate-500" />
-                        Receive
-                      </button>
-                      <button 
-                        type="button"
-                        onClick={() => openAdjustForm(m, "Adjustment")} 
-                        className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-full hover:bg-stone-100 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
-                      >
-                        Adjust
-                      </button>
+                    <Td className={`text-left ${STICKY_ACTION_TD}`}>
+                      <div className="flex items-center gap-1.5">
+                        <button 
+                          type="button"
+                          onClick={() => openAdjustForm(m, "Receipt")} 
+                          className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-full bg-stone-100 hover:bg-stone-200 text-slate-700 transition-colors cursor-pointer"
+                        >
+                          <PackagePlus className="w-3.5 h-3.5 mr-1 text-slate-500" />
+                          Receive
+                        </button>
+                        <button 
+                          type="button"
+                          onClick={() => openAdjustForm(m, "Adjustment")} 
+                          className="inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-full hover:bg-stone-100 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                        >
+                          Adjust
+                        </button>
+                      </div>
                     </Td>
                   )}
                 </tr>
