@@ -26,6 +26,7 @@ jest.mock("./db", () => {
     const trx = jest.fn((table: string) => {
       return {
         where: jest.fn().mockReturnThis(),
+        whereIn: jest.fn().mockReturnThis(),
         first: jest.fn().mockResolvedValue({ 
           id: crypto.randomUUID(), 
           status: "Issued", 
@@ -41,6 +42,7 @@ jest.mock("./db", () => {
         delete: jest.fn().mockResolvedValue([1]),
         join: jest.fn().mockReturnThis(),
         select: jest.fn().mockReturnThis(),
+        then: jest.fn((cb: any) => Promise.resolve(cb([]))),
       };
     });
     return await cb(trx);

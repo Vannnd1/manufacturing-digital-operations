@@ -19,6 +19,7 @@ interface IntegrityState {
   inventory: any[];
   inventory_transactions: any[];
   products: any[];
+  suppliers: any[];
   purchase_requests: any[];
   purchase_orders: any[];
   purchase_order_items: any[];
@@ -58,6 +59,14 @@ const createInitialState = (): IntegrityState => ({
       unit: "pcs",
     },
   ],
+  suppliers: [
+    {
+      id: SUP_ID,
+      name: "Alloy Partner Corp",
+      contact_info: "supply@alloy.example",
+      is_active: true,
+    },
+  ],
   purchase_requests: [],
   purchase_orders: [],
   purchase_order_items: [],
@@ -94,6 +103,13 @@ const createQueryBuilder = (tableName: string) => {
       return builder;
     },
 
+    whereIn: (field: string, values: any[]) => {
+      whereClauses.push({
+        raw: (item: any) => values.includes(item[field]),
+      });
+      return builder;
+    },
+
     whereNull: (field: string) => {
       whereClauses.push({
         raw: (item: any) => {
@@ -115,6 +131,7 @@ const createQueryBuilder = (tableName: string) => {
     },
 
     select: (..._fields: string[]) => builder,
+    forUpdate: () => builder,
     orderBy: (..._args: any[]) => builder,
 
     insert: (data: any | any[]) => {
@@ -229,6 +246,20 @@ const createQueryBuilder = (tableName: string) => {
     }
 
     rows = executeFilter(rows);
+
+    if (tableName === "purchase_orders" && joins.some((j) => j.table === "suppliers")) {
+      rows = rows.map((po) => {
+        const sup = dbState.suppliers.find((s) => s.id === po.supplier_id);
+        return { ...po, supplier_name: sup?.name };
+      });
+    }
+
+    if (tableName === "purchase_order_items") {
+      rows = rows.map((item) => ({
+        ...item,
+        po_item_id: item.po_item_id || item.id,
+      }));
+    }
 
     if (tableName === "production_order_materials") {
       rows = rows.map((m) => {
@@ -349,6 +380,55 @@ describe("Phase 13.2 — Inventory Transaction Integrity & Edge Cases", () => {
 
       expect(res.status).toBe(400);
       expect(res.body.error).toMatch(/not issued/i);
+    });
+
+    it("Supports partial goods receipts across multiple deliveries and blocks cumulative over-receipt", async () => {
+      // First partial delivery: 20 of 50 kg
+      const gr1 = await request(app)
+        .post("/api/procurement/gr")
+        .set("Authorization", `Bearer ${warehouseToken}`)
+        .send({
+          po_id: poId,
+          items: [{ po_item_id: poItemId, received_quantity: 20 }],
+        });
+
+      expect(gr1.status).toBe(201);
+      expect(gr1.body.po_status).toBe("Partially_Received");
+      expect(dbState.purchase_orders[0].status).toBe("Partially_Received");
+      expect(dbState.inventory.find((i) => i.material_id === MAT_ID).available_stock).toBe(20);
+
+      // GET PO reports received_quantity=20 and remaining_quantity=30
+      const poRes = await request(app)
+        .get(`/api/procurement/po/${poId}`)
+        .set("Authorization", `Bearer ${warehouseToken}`);
+      expect(poRes.status).toBe(200);
+      expect(poRes.body.items[0].received_quantity).toBe(20);
+      expect(poRes.body.items[0].remaining_quantity).toBe(30);
+
+      // Attempting to receive 35 (> remaining 30) must fail cleanly
+      const overRes = await request(app)
+        .post("/api/procurement/gr")
+        .set("Authorization", `Bearer ${warehouseToken}`)
+        .send({
+          po_id: poId,
+          items: [{ po_item_id: poItemId, received_quantity: 35 }],
+        });
+      expect(overRes.status).toBe(400);
+      expect(overRes.body.error).toMatch(/cannot exceed PO quantity/i);
+      expect(dbState.inventory.find((i) => i.material_id === MAT_ID).available_stock).toBe(20);
+
+      // Final delivery: remaining 30 kg -> PO transitions to Completed
+      const gr2 = await request(app)
+        .post("/api/procurement/gr")
+        .set("Authorization", `Bearer ${warehouseToken}`)
+        .send({
+          po_id: poId,
+          items: [{ po_item_id: poItemId, received_quantity: 30 }],
+        });
+      expect(gr2.status).toBe(201);
+      expect(gr2.body.po_status).toBe("Completed");
+      expect(dbState.purchase_orders[0].status).toBe("Completed");
+      expect(dbState.inventory.find((i) => i.material_id === MAT_ID).available_stock).toBe(50);
     });
   });
 

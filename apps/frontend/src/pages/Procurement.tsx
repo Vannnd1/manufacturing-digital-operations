@@ -60,7 +60,7 @@ export function Procurement() {
   // ── Receive Goods modal state ──
   const [showReceivePO, setShowReceivePO] = useState(false);
   const [selectedPO, setSelectedPO] = useState<any>(null);
-  const [grItems, setGrItems] = useState<Array<{ po_item_id: string; material_name: string; unit: string; ordered_quantity: number; received_quantity: string }>>([]);
+  const [grItems, setGrItems] = useState<Array<{ po_item_id: string; material_name: string; unit: string; ordered_quantity: number; already_received: number; remaining_quantity: number; received_quantity: string }>>([]);
   const [grFormError, setGrFormError] = useState("");
   const [grSubmitting, setGrSubmitting] = useState(false);
 
@@ -247,13 +247,25 @@ export function Procurement() {
     if (!canReceiveGoods) return;
     setSelectedPO(po);
     setGrItems(
-      (po.items || []).map((it: any) => ({
-        po_item_id: it.po_item_id,
-        material_name: it.material_name,
-        unit: it.unit,
-        ordered_quantity: Number(it.quantity),
-        received_quantity: String(Number(it.quantity)),
-      }))
+      (po.items || [])
+        .map((it: any) => {
+          const ordered = Number(it.quantity);
+          const alreadyReceived = Number(it.received_quantity || 0);
+          const remaining =
+            it.remaining_quantity !== undefined
+              ? Number(it.remaining_quantity)
+              : Math.max(0, Math.round((ordered - alreadyReceived) * 10000) / 10000);
+          return {
+            po_item_id: it.po_item_id,
+            material_name: it.material_name,
+            unit: it.unit,
+            ordered_quantity: ordered,
+            already_received: alreadyReceived,
+            remaining_quantity: remaining,
+            received_quantity: String(remaining),
+          };
+        })
+        .filter((it: any) => it.remaining_quantity > 0)
     );
     setGrFormError("");
     setShowReceivePO(true);
@@ -263,28 +275,38 @@ export function Procurement() {
     e.preventDefault();
     setGrFormError("");
 
+    const payloadItems: Array<{ po_item_id: string; received_quantity: number }> = [];
+
     for (let i = 0; i < grItems.length; i++) {
       const it = grItems[i];
-      const rawVal = String(it.received_quantity).replace(",", ".");
-      const received = Number(rawVal);
-      if (isNaN(received) || received <= 0) {
-        setGrFormError(`Item ${it.material_name}: received quantity must be a positive number.`);
+      const rawVal = String(it.received_quantity).replace(",", ".").trim();
+      const received = rawVal === "" ? 0 : Number(rawVal);
+      if (isNaN(received) || received < 0) {
+        setGrFormError(`Item ${it.material_name}: received quantity must be zero or a positive number.`);
         return;
       }
-      if (received > it.ordered_quantity) {
-        setGrFormError(`Item ${it.material_name}: received quantity (${received}) cannot exceed ordered quantity (${it.ordered_quantity}).`);
+      if (received > it.remaining_quantity) {
+        setGrFormError(`Item ${it.material_name}: received quantity (${received}) cannot exceed remaining quantity (${it.remaining_quantity}).`);
         return;
       }
+      if (received > 0) {
+        payloadItems.push({
+          po_item_id: it.po_item_id,
+          received_quantity: received,
+        });
+      }
+    }
+
+    if (payloadItems.length === 0) {
+      setGrFormError("Enter a positive received quantity for at least one item.");
+      return;
     }
 
     setGrSubmitting(true);
     try {
       await createGR({
         po_id: selectedPO.id,
-        items: grItems.map(it => ({
-          po_item_id: it.po_item_id,
-          received_quantity: Number(String(it.received_quantity).replace(",", ".")),
-        })),
+        items: payloadItems,
       });
       setShowReceivePO(false);
       setRefresh(r => r + 1);
@@ -310,8 +332,9 @@ export function Procurement() {
       case "Pending":   return <Badge variant="warning">Pending</Badge>;
       case "Rejected":  return <Badge variant="error">Rejected</Badge>;
       case "Fulfilled": return <Badge variant="info">Fulfilled</Badge>;
-      case "Issued":    return <Badge variant="warning">Issued</Badge>;
-      case "Completed": return <Badge variant="success">Completed</Badge>;
+      case "Issued":             return <Badge variant="warning">Issued</Badge>;
+      case "Partially_Received": return <Badge variant="info">Partially Received</Badge>;
+      case "Completed":          return <Badge variant="success">Completed</Badge>;
       default:          return <Badge variant="default">{status}</Badge>;
     }
   };
@@ -461,7 +484,10 @@ export function Procurement() {
                         {po.items.map((it: any, idx: number) => (
                           <li key={idx}>
                             <span className="font-medium text-slate-700 dark:text-stone-200">{it.material_name}</span>
-                            <span className="text-slate-400 dark:text-stone-500 ml-1">({it.quantity} {it.unit} @ ${it.unit_price})</span>
+                            <span className="text-slate-400 dark:text-stone-500 ml-1">
+                              ({it.quantity} {it.unit} @ ${it.unit_price}
+                              {Number(it.received_quantity) > 0 ? ` · rcvd ${it.received_quantity}/${it.quantity}` : ""})
+                            </span>
                           </li>
                         ))}
                       </ul>
@@ -471,9 +497,9 @@ export function Procurement() {
                   </Td>
                   <Td>{getStatusBadge(po.status)}</Td>
                   <Td className="text-right space-x-2">
-                    {po.status === "Issued" && (user?.role === "Admin" || user?.role === "Manager" || user?.role === "Warehouse") && (
+                    {(po.status === "Issued" || po.status === "Partially_Received") && (user?.role === "Admin" || user?.role === "Manager" || user?.role === "Warehouse") && (
                       <Button onClick={() => openReceivePO(po)} variant="secondary" className="py-1 px-3 text-xs">
-                        Receive Goods
+                        {po.status === "Partially_Received" ? "Receive Remaining" : "Receive Goods"}
                       </Button>
                     )}
                   </Td>
@@ -791,8 +817,9 @@ export function Procurement() {
                   <thead>
                     <tr className="bg-slate-50 dark:bg-stone-900/80 border-b border-slate-200 dark:border-stone-800 text-xs font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wider">
                       <th className="py-2.5 px-3">Material</th>
-                      <th className="py-2.5 px-3 text-right">Ordered Qty</th>
-                      <th className="py-2.5 px-3 text-right">Received Qty</th>
+                      <th className="py-2.5 px-3 text-right">Ordered</th>
+                      <th className="py-2.5 px-3 text-right">Remaining</th>
+                      <th className="py-2.5 px-3 text-right">Receive Now</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-stone-800">
@@ -804,14 +831,16 @@ export function Procurement() {
                         <td className="py-2.5 px-3 text-right text-slate-600 dark:text-stone-400 font-mono">
                           {item.ordered_quantity} {item.unit}
                         </td>
+                        <td className="py-2.5 px-3 text-right text-slate-700 dark:text-stone-300 font-mono font-semibold">
+                          {item.remaining_quantity} {item.unit}
+                        </td>
                         <td className="py-2.5 px-3 text-right w-40">
                           <div className="flex items-center justify-end gap-1.5">
                             <Input
                               type="number"
-                              min="0.001"
-                              max={item.ordered_quantity}
+                              min="0"
+                              max={item.remaining_quantity}
                               step="any"
-                              required
                               value={item.received_quantity}
                               onChange={e => {
                                 const val = sanitizeNumberInput(e.target.value);

@@ -83,6 +83,14 @@ jest.mock("./db", () => {
       };
       return builder;
     }
+    if (table === "goods_receipt_items") {
+      const builder: any = {
+        whereIn: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        then: jest.fn((cb) => cb([])),
+      };
+      return builder;
+    }
     return {};
   });
 
@@ -104,17 +112,28 @@ jest.mock("./db", () => {
         first: jest.fn().mockResolvedValue({ id: validPoId, status: "Issued" }),
         update: jest.fn().mockReturnThis()
       };
-      if (table === "purchase_order_items") return {
-        insert: jest.fn().mockResolvedValue([1]),
-        where: jest.fn().mockReturnThis(),
-        first: jest.fn().mockResolvedValue({ id: validPoItemId, po_id: validPoId, material_id: validMaterialId, quantity: 10 }),
-      };
+      if (table === "purchase_order_items") {
+        const poItems = [{ id: validPoItemId, po_id: validPoId, material_id: validMaterialId, quantity: 10 }];
+        const builder: any = {
+          insert: jest.fn().mockResolvedValue([1]),
+          where: jest.fn().mockReturnThis(),
+          select: jest.fn().mockReturnThis(),
+          first: jest.fn().mockResolvedValue(poItems[0]),
+          then: jest.fn((cb: any) => Promise.resolve(cb(poItems))),
+        };
+        return builder;
+      }
 
       if (table === "goods_receipts") return {
         insert: jest.fn().mockReturnThis(),
         returning: jest.fn().mockResolvedValue([{ id: "gr-1" }])
       };
-      if (table === "goods_receipt_items") return { insert: jest.fn().mockResolvedValue([1]) };
+      if (table === "goods_receipt_items") return {
+        insert: jest.fn().mockResolvedValue([1]),
+        whereIn: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        then: jest.fn((cb: any) => Promise.resolve(cb([]))),
+      };
 
       if (table === "suppliers") return { where: jest.fn().mockReturnThis(), first: jest.fn().mockResolvedValue({ id: validSupplierId, is_active: true }) };
       if (table === "materials") return { where: jest.fn().mockReturnThis(), first: jest.fn().mockResolvedValue({ id: validMaterialId, is_active: true }) };

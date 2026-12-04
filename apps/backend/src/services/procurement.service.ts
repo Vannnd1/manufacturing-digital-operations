@@ -1,4 +1,5 @@
 import db from "../db";
+import { lockForUpdate } from "../utils/dbLock";
 import { InventoryService } from "./inventory.service";
 
 export class ProcurementService {
@@ -137,6 +138,26 @@ export class ProcurementService {
     });
   }
 
+  private static roundQty(value: number): number {
+    return Math.round(value * 10000) / 10000;
+  }
+
+  private static async getReceivedQuantityMap(queryClient: any, poItemIds: string[]): Promise<Map<string, number>> {
+    const receivedMap = new Map<string, number>();
+    if (poItemIds.length === 0) return receivedMap;
+
+    const rows = await queryClient("goods_receipt_items")
+      .whereIn("po_item_id", poItemIds)
+      .select("po_item_id", "received_quantity");
+
+    if (!Array.isArray(rows)) return receivedMap;
+    for (const row of rows) {
+      const prev = receivedMap.get(row.po_item_id) || 0;
+      receivedMap.set(row.po_item_id, this.roundQty(prev + Number(row.received_quantity || 0)));
+    }
+    return receivedMap;
+  }
+
   static async getPOs() {
     const pos = await db("purchase_orders")
       .join("suppliers", "purchase_orders.supplier_id", "suppliers.id")
@@ -160,9 +181,22 @@ export class ProcurementService {
         "materials.unit"
       );
 
+    const poItemIds = items.map((i: any) => i.po_item_id).filter(Boolean);
+    const receivedMap = await this.getReceivedQuantityMap(db, poItemIds);
+
     return pos.map((po: any) => ({
       ...po,
-      items: items.filter((i: any) => i.po_id === po.id)
+      items: items
+        .filter((i: any) => i.po_id === po.id)
+        .map((i: any) => {
+          const receivedQty = receivedMap.get(i.po_item_id) || 0;
+          const remainingQty = Math.max(0, this.roundQty(Number(i.quantity) - receivedQty));
+          return {
+            ...i,
+            received_quantity: receivedQty,
+            remaining_quantity: remainingQty,
+          };
+        }),
     }));
   }
 
@@ -189,13 +223,27 @@ export class ProcurementService {
         "materials.unit"
       );
 
-    return { ...po, items };
+    const poItemIds = items.map((i: any) => i.po_item_id).filter(Boolean);
+    const receivedMap = await this.getReceivedQuantityMap(db, poItemIds);
+
+    return {
+      ...po,
+      items: items.map((i: any) => {
+        const receivedQty = receivedMap.get(i.po_item_id) || 0;
+        const remainingQty = Math.max(0, this.roundQty(Number(i.quantity) - receivedQty));
+        return {
+          ...i,
+          received_quantity: receivedQty,
+          remaining_quantity: remainingQty,
+        };
+      }),
+    };
   }
 
   // Goods Receipt
   static async createGoodsReceipt(userId: string, poId: string, items: { po_item_id: string; received_quantity: number }[]) {
     return await db.transaction(async (trx) => {
-      const po = await trx("purchase_orders").where({ id: poId }).first();
+      const po = await lockForUpdate(trx("purchase_orders").where({ id: poId })).first();
       if (!po) throw new Error("PO_NOT_FOUND");
       if (po.status !== "Issued" && po.status !== "Partially_Received") throw new Error("INVALID_PO_STATUS");
 
@@ -204,30 +252,50 @@ export class ProcurementService {
         throw new Error("DUPLICATE_PO_ITEM");
       }
 
+      const allPoItems = await trx("purchase_order_items")
+        .where({ po_id: poId })
+        .select("id", "po_id", "material_id", "quantity");
+
+      const allPoItemIds = allPoItems.map((it: any) => it.id);
+      const receivedMap = await this.getReceivedQuantityMap(trx, allPoItemIds);
+
+      const resolvedItems: Array<{ poItem: any; received_quantity: number }> = [];
+      for (const item of items) {
+        const poItem = allPoItems.find((it: any) => it.id === item.po_item_id);
+        if (!poItem) throw new Error("PO_ITEM_NOT_FOUND");
+
+        const alreadyReceived = receivedMap.get(poItem.id) || 0;
+        const remainingQty = this.roundQty(Number(poItem.quantity) - alreadyReceived);
+        const incomingQty = Number(item.received_quantity);
+
+        if (incomingQty > remainingQty + 1e-9) {
+          throw new Error("OVER_RECEIPT");
+        }
+
+        receivedMap.set(poItem.id, this.roundQty(alreadyReceived + incomingQty));
+        resolvedItems.push({ poItem, received_quantity: incomingQty });
+      }
+
       const [gr] = await trx("goods_receipts").insert({
         po_id: poId,
         user_id: userId,
         receipt_date: new Date(),
       }).returning("*");
 
+      // Acquire inventory locks in deterministic material_id order to avoid deadlocks.
+      resolvedItems.sort((a, b) => String(a.poItem.material_id).localeCompare(String(b.poItem.material_id)));
 
-      for (const item of items) {
-        const poItem = await trx("purchase_order_items").where({ id: item.po_item_id, po_id: poId }).first();
-        if (!poItem) throw new Error("PO_ITEM_NOT_FOUND");
-        if (Number(item.received_quantity) > Number(poItem.quantity)) {
-          throw new Error("OVER_RECEIPT");
-        }
-
+      for (const { poItem, received_quantity } of resolvedItems) {
         await trx("goods_receipt_items").insert({
           receipt_id: gr.id,
-          po_item_id: item.po_item_id,
-          received_quantity: item.received_quantity,
+          po_item_id: poItem.id,
+          received_quantity,
         });
 
         // INTEGRATION WITH INVENTORY SERVICE
         await InventoryService.recordTransaction(
           poItem.material_id,
-          item.received_quantity,
+          received_quantity,
           "Receipt",
           userId,
           gr.id,
@@ -235,14 +303,22 @@ export class ProcurementService {
         );
       }
 
-      await trx("purchase_orders").where({ id: poId }).update({ status: "Completed" }); // Simplified for MVP
+      const allFulfilled =
+        allPoItems.length > 0 &&
+        allPoItems.every((it: any) => (receivedMap.get(it.id) || 0) >= Number(it.quantity) - 1e-6);
+      const nextStatus = allFulfilled ? "Completed" : "Partially_Received";
+
+      await trx("purchase_orders").where({ id: poId }).update({ status: nextStatus });
 
       await trx("audit_logs").insert({
-        user_id: userId, action_type: "CREATE_GR", entity_name: "GOODS_RECEIPT", entity_id: gr.id,
-        description: `Created GR for PO ${poId}`,
+        user_id: userId,
+        action_type: "CREATE_GR",
+        entity_name: "GOODS_RECEIPT",
+        entity_id: gr.id,
+        description: `Created GR for PO ${poId} (status: ${nextStatus})`,
       });
 
-      return gr;
+      return { ...gr, po_status: nextStatus };
     });
   }
 }

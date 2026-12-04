@@ -61,8 +61,11 @@ export interface MockPR {
 
 export interface MockPOItem {
   id: string;
+  po_item_id?: string;
   material_id: string;
   quantity: number;
+  received_quantity?: number;
+  remaining_quantity?: number;
   unit_price: number;
   material_name?: string;
   material_sku?: string;
@@ -76,7 +79,7 @@ export interface MockPO {
   supplier_name?: string;
   user_id: string;
   issue_date: string;
-  status: "Issued" | "Completed";
+  status: "Issued" | "Partially_Received" | "Completed";
   items: MockPOItem[];
 }
 
@@ -690,12 +693,17 @@ export class MockDataStore {
   createGR(data: any) {
     const po = this.state.pos.find((p) => p.id === data.po_id);
     if (po) {
-      po.status = "Completed";
       if (Array.isArray(data.items)) {
         for (const item of data.items) {
-          const inv = this.state.inventory.find((i) => i.material_id === item.material_id);
+          const poItem = po.items.find((pi) => pi.id === item.po_item_id || pi.po_item_id === item.po_item_id || pi.material_id === item.material_id);
+          const received = Number(item.received_quantity) || 0;
+          if (poItem) {
+            poItem.received_quantity = (Number(poItem.received_quantity) || 0) + received;
+            poItem.remaining_quantity = Math.max(0, Number(poItem.quantity) - poItem.received_quantity);
+          }
+          const matId = item.material_id || poItem?.material_id;
+          const inv = this.state.inventory.find((i) => i.material_id === matId);
           if (inv) {
-            const received = Number(item.received_quantity) || 0;
             inv.available_stock += received;
             inv.status = inv.available_stock < inv.min_stock_threshold ? "Low Stock" : "Normal";
             if (received > 0) {
@@ -712,6 +720,8 @@ export class MockDataStore {
           }
         }
       }
+      const allDone = po.items.every((pi) => (Number(pi.received_quantity) || 0) >= Number(pi.quantity));
+      po.status = allDone ? "Completed" : "Partially_Received";
       this.saveState();
     }
     return { message: "Goods Receipt successfully recorded" };
