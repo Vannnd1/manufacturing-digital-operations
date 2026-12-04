@@ -91,8 +91,9 @@ flowchart LR
     A["git push / PR"] --> B["npm ci"]
     B --> C["npm run lint<br/>(oxlint)"]
     C --> D["npm run typecheck<br/>(tsc)"]
-    D --> E["npm run test:coverage<br/>(jest --coverage)"]
-    E --> F["npm run build<br/>(tsc & vite)"]
+    D --> E["npm run test:coverage<br/>(unit/mock suites)"]
+    E --> P["npm run test:pg<br/>(Real PostgreSQL 16)"]
+    P --> F["npm run build<br/>(tsc & vite)"]
     F --> G["Ready for Merge / Deploy"]
 ```
 
@@ -103,9 +104,11 @@ flowchart LR
    Powered by Oxlint. `continue-on-error` is disabled; any lint error or syntax defect fails the build immediately.
 3. **Workspace Typechecking (`npm run typecheck`)**:
    Executes `tsc --noEmit` on the backend and `tsc -b` on the frontend. Zero TypeScript compiler errors permitted.
-4. **Automated Test & Coverage Execution (`npm run test:coverage`)**:
-   Runs all 18 test suites in isolated Node environment with ts-jest hybrid module diagnostics suppressed. Collects LCOV and text coverage metrics.
-5. **Production Build Verification (`npm run build`)**:
+4. **Automated Unit/Invariant Suite (`npm run test:coverage`)**:
+   Runs the 21 unit/mock suites in isolated Node environment (`jest.config.js` excludes `*.pg.test.ts`).
+5. **Real PostgreSQL Integration & Concurrency Proof (`npm run test:pg`)**:
+   Runs `src/integration/manufacturing.pg.test.ts` (`jest.pg.config.js`) against a live PostgreSQL instance (`TEST_DATABASE_URL`) verifying schema migrations, bcrypt/DB active-user checks, partial goods receipts, 5-stage traceability, CSV sanitization, and `SELECT ... FOR UPDATE` row locking under parallel requests (`Promise.all`).
+6. **Production Build Verification (`npm run build`)**:
    Builds the backend TypeScript bundle (`tsc`) and bundles the frontend Vite application (`vite build`), ensuring zero bundle, tree-shaking, or asset packaging regressions.
 
 ---
@@ -139,4 +142,4 @@ npm run build
 ## 6. Project Boundary & Simulation Scope
 
 - **Panasonic Boundary**: This system is an independent portfolio demonstration of manufacturing execution and digital operations. It does not use or connect to any proprietary Panasonic internal systems, databases, or APIs.
-- **Test Isolation**: All integration and unit tests run in memory using deterministic mock query handlers or isolated transactions. No external PostgreSQL database instance is required to execute the test suite in CI or local environments.
+- **Test Isolation**: Unit and invariant suites (`npm test`) run in memory using mock query builders so fast unit checks require no database service, while `npm run test:pg` (`src/integration/manufacturing.pg.test.ts`) executes against an actual PostgreSQL database (`*_test` safety guard) in both local development and CI.

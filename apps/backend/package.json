@@ -7,6 +7,7 @@
     "build": "tsc",
     "start": "node dist/src/index.js",
     "test": "jest",
+    "test:pg": "jest --config jest.pg.config.js --runInBand",
     "test:coverage": "jest --coverage",
     "typecheck": "tsc --noEmit",
     "migrate": "knex migrate:latest",

@@ -2,9 +2,9 @@
 
 > An enterprise-grade Manufacturing Operations Management (MOM) platform engineered to digitize factory workflows from procurement through inventory, production, quality control, operational insights, and immutable audit traceability.
 
-[![CI Tests](https://img.shields.io/badge/tests-252%20passed-success)](https://github.com)
-[![Test Suites](https://img.shields.io/badge/test%20suites-20%2F20%20passing-success)](https://github.com)
-[![Coverage](https://img.shields.io/badge/coverage-90%25%20lines-success)](https://github.com)
+[![Backend Unit Tests](https://img.shields.io/badge/unit%20tests-270%20passed-success)](https://github.com)
+[![Real PostgreSQL Tests](https://img.shields.io/badge/postgres%20e2e-4%2F4%20passing-success)](https://github.com)
+[![Playwright E2E](https://img.shields.io/badge/playwright%20e2e-20%2F20%20passing-success)](https://github.com)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-blue)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19-61dafb)](https://react.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-v4-38bdf8)](https://tailwindcss.com/)
@@ -159,17 +159,18 @@ npm install
 cp apps/backend/.env.example apps/backend/.env
 ```
 
-### 4. Database Setup & Realistic Seed Data
+### 4. Database Setup & Optional Demo Seed Data
 ```bash
-# Run schema migrations
+# Run clean schema migrations (no demo data is inserted automatically)
 npm run migrate --workspace=backend
 
-# Seed demo users (6 roles) and active operational pipeline data
+# (Optional) Seed demo users (6 roles) and sample pipeline data for evaluation
 npm run seed
 
 # (Optional) Full clean reset and re-seed at any time:
 npm run seed:reset
 ```
+> **Note:** Standalone frontend mock mode is opt-in only via `VITE_USE_MOCK=true` in `apps/frontend/.env`. By default, the frontend reads and writes exclusively through the live Express + PostgreSQL API.
 
 ### 5. Launch Development Servers
 ```bash
@@ -182,19 +183,25 @@ npm run dev
 
 ## 🧪 Verification & Quality Gates
 
-The repository maintains **20 automated test suites** covering validation, security boundaries, race conditions, reporting, observability, and complete workflows:
+The repository maintains **21 backend unit/invariant suites (270 tests)**, **1 real PostgreSQL end-to-end & concurrency suite (`npm run test:pg`)**, and **20 frontend Playwright E2E tests (`npm run test:e2e`)**:
 
 ```bash
-# Run full automated test suite (252 tests, 100% passing)
+# Run backend unit/mock test suite (270 tests)
 npm test
 
-# Run backend test suite with coverage report (90% lines covered)
+# Run real PostgreSQL end-to-end & concurrency proof (requires PostgreSQL test DB)
+npm run test:pg
+
+# Run frontend Playwright E2E suite (20 tests)
+npm run test:e2e
+
+# Run backend test suite with coverage report
 npm run test:coverage
 
 # Verify TypeScript compilation across monorepo (0 errors)
 npm run typecheck
 
-# Run linter across workspaces (0 errors, 0 warnings)
+# Run linter across workspaces (0 errors)
 npm run lint
 
 # Build production bundles
@@ -202,8 +209,10 @@ npm run build
 ```
 
 ### Test Coverage Highlights:
+- `integration/manufacturing.pg.test.ts`: Real PostgreSQL E2E verification (`PR → SoD → PO → Partial GR → Production → QC → Traceability → CSV`), Admin user management + active-account token revocation, and concurrent `SELECT ... FOR UPDATE` row-locking race-condition tests (`Promise.all`).
+- `user.test.ts`: Admin-only user creation/deactivation RBAC, self-lockout prevention, and immediate JWT rejection for deactivated users.
 - `workflow.e2e.test.ts`: Complete end-to-end integration (PR &rarr; PO &rarr; GR &rarr; ProdO &rarr; QC &rarr; FG).
-- `inventory.integrity.test.ts`: Over-receipt guards, atomic reservations, stock release on cancellation.
+- `inventory.integrity.test.ts`: Over-receipt guards, partial goods receipt progression, atomic reservations, stock release on cancellation.
 - `rbac.authorization.test.ts`: 32 permission tests verifying HTTP 401/403 across all 6 roles.
 - `audit.traceability.test.ts`: Actor attribution, stock ledger, multi-tier lot genealogy.
 - `reports.test.ts`: 17 tests verifying KPI SQL aggregations, date validations, zero-division defense, and CSV formula injection sanitization.
