@@ -107,6 +107,7 @@ import qualityRoutes from "./routes/quality.routes";
 import dashboardRoutes from "./routes/dashboard.routes";
 import auditRoutes from "./routes/audit.routes";
 import reportsRoutes from "./routes/reports.routes";
+import userRoutes from "./routes/user.routes";
 import { requireAuth } from "./middleware/requireAuth";
 import { requireRole } from "./middleware/requireRole";
 
@@ -121,6 +122,7 @@ app.use("/api/quality", qualityRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/audit", auditRoutes);
 app.use("/api/reports", reportsRoutes);
+app.use("/api/users", userRoutes);
 
 // Protected route example for testing
 app.get("/api/protected", requireAuth, (req, res) => {
