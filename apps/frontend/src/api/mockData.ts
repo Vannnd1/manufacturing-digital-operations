@@ -1,9 +1,10 @@
 // ---------------------------------------------------------------------------
-// Client-side Mock Data Engine for Cloud / Vercel Deployments
+// Standalone Cohesive Operational Mock Store (VITE_USE_MOCK=true / static Vercel demo)
 //
-// Provides full offline / standalone interactive simulation of Panasonic
-// Manufacturing Indonesia operations when no live backend server is reachable.
-// State persists in browser localStorage (mfg_mock_store_v1).
+// Mirrors the real PostgreSQL lifecycle end-to-end:
+// Suppliers -> Materials -> PRs -> POs -> Partial/Full Goods Receipts -> Stock Ledger ->
+// Production Orders -> BOM Availability & Reservations -> Floor Output -> QC & Genealogy.
+// State persists cleanly in localStorage (mfg_operational_demo_v4).
 // ---------------------------------------------------------------------------
 
 export interface MockMaterial {
@@ -54,18 +55,20 @@ export interface MockPRItem {
 export interface MockPR {
   id: string;
   user_id: string;
+  requester_name: string;
   request_date: string;
-  status: "Pending" | "Approved" | "Rejected";
+  status: "Pending" | "Approved" | "Rejected" | "Fulfilled";
   items: MockPRItem[];
 }
 
 export interface MockPOItem {
   id: string;
-  po_item_id?: string;
+  po_item_id: string;
+  po_id: string;
   material_id: string;
   quantity: number;
-  received_quantity?: number;
-  remaining_quantity?: number;
+  received_quantity: number;
+  remaining_quantity: number;
   unit_price: number;
   material_name?: string;
   material_sku?: string;
@@ -83,25 +86,67 @@ export interface MockPO {
   items: MockPOItem[];
 }
 
+export interface MockGoodsReceipt {
+  id: string;
+  po_id: string;
+  supplier_name: string;
+  user_id: string;
+  receipt_date: string;
+  items: Array<{
+    po_item_id: string;
+    material_id: string;
+    material_sku: string;
+    material_name: string;
+    unit: string;
+    received_quantity: number;
+  }>;
+}
+
+export interface MockBomItem {
+  id: string;
+  material_id: string;
+  material_sku: string;
+  material_name: string;
+  required_quantity: number;
+  unit: string;
+}
+
 export interface MockProductionOrder {
   id: string;
   product_id: string;
-  product_name?: string;
-  product_sku?: string;
+  product_name: string;
+  product_sku: string;
   planned_quantity: number;
+  actual_quantity?: number | null;
   status: "Planned" | "Ready" | "In_Progress" | "Completed" | "Cancelled";
-  materials?: { id: string; material_id: string; material_name: string; required_quantity: number; unit: string }[];
+  materials: MockBomItem[];
+}
+
+export interface MockProductionRecord {
+  id: string;
+  prodo_id: string;
+  product_id: string;
+  product_sku: string;
+  product_name: string;
+  actual_quantity_produced: number;
+  completion_date: string;
+  status: "Completed";
 }
 
 export interface MockQCInspection {
   id: string;
   production_record_id: string;
-  product_name?: string;
-  inspector_name?: string;
+  prodo_id: string;
+  product_id: string;
+  product_sku: string;
+  product_name: string;
+  inspector_id: string;
+  inspector_name: string;
   pass_quantity: number;
   fail_quantity: number;
   inspection_date: string;
-  defects?: { defect_reason: string; quantity: number }[];
+  defects: { id: string; defect_reason: string; quantity: number }[];
+  finished_goods: { id: string; product_id: string; quantity: number } | null;
 }
 
 export interface MockInventoryTransaction {
@@ -110,13 +155,83 @@ export interface MockInventoryTransaction {
   material_sku: string;
   material_name: string;
   unit: string;
-  transaction_type: "Receipt" | "Reservation" | "Consumption" | "Release" | "Adjustment" | string;
+  transaction_type: "Receipt" | "Reservation" | "Consumption" | "Release" | "Adjustment";
   quantity_change: number;
   reference_id: string | null;
   created_at: string;
 }
 
-// ── Master Seed Collections (Panasonic Manufacturing Indonesia Context) ──
+export interface MockAuditLog {
+  id: string;
+  user_id: string;
+  user_name: string;
+  user_email: string;
+  user_role: string;
+  action_type: string;
+  entity_name: string;
+  entity_id: string;
+  description: string;
+  created_at: string;
+}
+
+export interface MockUserAccount {
+  id: string;
+  name: string;
+  email: string;
+  is_active: boolean;
+  role_id: string;
+  role_name: string;
+}
+
+interface MockState {
+  materials: MockMaterial[];
+  inventory: MockInventoryItem[];
+  suppliers: MockSupplier[];
+  products: MockProduct[];
+  prs: MockPR[];
+  pos: MockPO[];
+  goodsReceipts: MockGoodsReceipt[];
+  productionOrders: MockProductionOrder[];
+  productionRecords: MockProductionRecord[];
+  qcInspections: MockQCInspection[];
+  transactions: MockInventoryTransaction[];
+  auditLogs: MockAuditLog[];
+  users: MockUserAccount[];
+  currentUser: { id: string; name: string; email: string; role: string };
+}
+
+function daysAgoIso(days: number, hour = 10): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  d.setHours(hour, 0, 0, 0);
+  return d.toISOString();
+}
+
+function dateOnlyDaysAgo(days: number): string {
+  return daysAgoIso(days, 12).split("T")[0];
+}
+
+function roundQty(val: number): number {
+  return Math.round(val * 10000) / 10000;
+}
+
+const SEED_ROLES = [
+  { id: "role-admin", name: "Admin", description: "System Administrator" },
+  { id: "role-manager", name: "Manager", description: "Operations Manager" },
+  { id: "role-purchasing", name: "Purchasing", description: "Purchasing Staff" },
+  { id: "role-warehouse", name: "Warehouse", description: "Warehouse Staff" },
+  { id: "role-production", name: "Production", description: "Production Staff" },
+  { id: "role-qc", name: "QC", description: "Quality Control" },
+];
+
+const SEED_USERS: MockUserAccount[] = [
+  { id: "usr-admin", name: "Admin User", email: "admin@mfg.com", is_active: true, role_id: "role-admin", role_name: "Admin" },
+  { id: "usr-manager", name: "Manager User", email: "manager@mfg.com", is_active: true, role_id: "role-manager", role_name: "Manager" },
+  { id: "usr-purchasing", name: "Purchasing User", email: "purchasing@mfg.com", is_active: true, role_id: "role-purchasing", role_name: "Purchasing" },
+  { id: "usr-warehouse", name: "Warehouse User", email: "warehouse@mfg.com", is_active: true, role_id: "role-warehouse", role_name: "Warehouse" },
+  { id: "usr-production", name: "Production User", email: "production@mfg.com", is_active: true, role_id: "role-production", role_name: "Production" },
+  { id: "usr-qc", name: "QC User", email: "qc@mfg.com", is_active: true, role_id: "role-qc", role_name: "QC" },
+];
 
 const SEED_SUPPLIERS: MockSupplier[] = [
   { id: "sup-1", name: "Nippon Steel Indonesia (Krakatau NS)", contact_info: "orders@krakatau-ns.example", is_active: true },
@@ -127,46 +242,35 @@ const SEED_SUPPLIERS: MockSupplier[] = [
   { id: "sup-6", name: "Murata Manufacturing (Component Supply)", contact_info: "components@murata-supply.example", is_active: true },
 ];
 
-const SEED_MATERIALS: MockMaterial[] = [
-  // A. Logam & Baja
-  { id: "mat-1", sku: "MAT-STL-001", name: "Cold-Rolled Steel Sheet (CRCA, t=0.5mm)", unit: "kg", min_stock_threshold: 2000, is_active: true, hs_code: "7209.16" },
-  { id: "mat-2", sku: "MAT-STL-002", name: "Galvanized Steel Coil (GI, t=0.8mm)", unit: "kg", min_stock_threshold: 1500, is_active: true, hs_code: "7210.49" },
-  { id: "mat-3", sku: "MAT-STL-003", name: "Stainless Steel Sheet SUS304 (t=1.0mm)", unit: "kg", min_stock_threshold: 500, is_active: true, hs_code: "7219.32" },
-
-  // B. Tembaga
-  { id: "mat-4", sku: "MAT-COP-001", name: "Copper Tube for Refrigerant (OD 9.52mm, ACR Grade)", unit: "m", min_stock_threshold: 3000, is_active: true, hs_code: "7411.10" },
-  { id: "mat-5", sku: "MAT-COP-002", name: "Copper Busbar Strip (99.9% Cu, 25x3mm)", unit: "kg", min_stock_threshold: 200, is_active: true, hs_code: "7407.10" },
-  { id: "mat-6", sku: "MAT-COP-003", name: "Enameled Copper Wire (AWG 22, Motor Winding)", unit: "kg", min_stock_threshold: 300, is_active: true, hs_code: "8544.11" },
-
-  // C. Aluminium
-  { id: "mat-7", sku: "MAT-ALU-001", name: "Aluminum Fin Coil (Al 1100, t=0.1mm, Condenser)", unit: "kg", min_stock_threshold: 1000, is_active: true, hs_code: "7607.11" },
-  { id: "mat-8", sku: "MAT-ALU-002", name: "Aluminum Extrusion Profile (Al 6063-T5, Heat Sink)", unit: "kg", min_stock_threshold: 400, is_active: true, hs_code: "7604.29" },
-  { id: "mat-9", sku: "MAT-ALU-003", name: "Aluminum Die-Cast Housing (Fan Motor, ADC12)", unit: "pcs", min_stock_threshold: 500, is_active: true, hs_code: "7616.99" },
-
-  // D. Plastik & Resin
-  { id: "mat-10", sku: "MAT-PLS-001", name: "ABS Resin Pellet (High-Impact Grade, Natural)", unit: "kg", min_stock_threshold: 1500, is_active: true, hs_code: "3903.30" },
-  { id: "mat-11", sku: "MAT-PLS-002", name: "Polypropylene Resin (PP Homopolymer, Injection Grade)", unit: "kg", min_stock_threshold: 1200, is_active: true, hs_code: "3902.10" },
-  { id: "mat-12", sku: "MAT-PLS-003", name: "HIPS Sheet (High-Impact Polystyrene, Inner Liner Refrigerator)", unit: "kg", min_stock_threshold: 600, is_active: true, hs_code: "3920.30" },
-  { id: "mat-13", sku: "MAT-PLS-004", name: "PC/ABS Blend Resin (Panel Grade, Flame Retardant)", unit: "kg", min_stock_threshold: 400, is_active: true, hs_code: "3907.99" },
-
-  // E. Komponen Elektronik
-  { id: "mat-14", sku: "MAT-PCB-001", name: "PCB Bare Board (4-Layer, FR4, AC Main Control)", unit: "pcs", min_stock_threshold: 1000, is_active: true, hs_code: "8534.00" },
-  { id: "mat-15", sku: "MAT-PCB-002", name: "PCB Bare Board (2-Layer, FR4, Display/Remote)", unit: "pcs", min_stock_threshold: 800, is_active: true, hs_code: "8534.00" },
-  { id: "mat-16", sku: "MAT-ELC-001", name: "Electrolytic Capacitor 400V/470µF (Inverter Board)", unit: "pcs", min_stock_threshold: 2000, is_active: true, hs_code: "8532.22" },
-  { id: "mat-17", sku: "MAT-ELC-002", name: "IPM Module (Intelligent Power Module, 15A/600V)", unit: "pcs", min_stock_threshold: 300, is_active: true, hs_code: "8542.31" },
-  { id: "mat-18", sku: "MAT-ELC-003", name: "DC Fan Motor (12VDC, Indoor Unit Blower)", unit: "pcs", min_stock_threshold: 500, is_active: true, hs_code: "8501.10" },
-  { id: "mat-19", sku: "MAT-ELC-004", name: "Rotary Compressor (R32, 1PK / 2545 BTU)", unit: "pcs", min_stock_threshold: 200, is_active: true, hs_code: "8414.30" },
-  { id: "mat-20", sku: "MAT-ELC-005", name: "Refrigerant R32 (Difluoromethane, 10kg Cylinder)", unit: "cylinder", min_stock_threshold: 50, is_active: true, hs_code: "2903.39" },
-  { id: "mat-21", sku: "MAT-ELC-006", name: "LED Backlight Strip (32-inch, 3V/60mA per segment)", unit: "pcs", min_stock_threshold: 600, is_active: true, hs_code: "9405.42" },
-  { id: "mat-22", sku: "MAT-ELC-007", name: "BLDC Motor Stator Assembly (Washing Machine Drum)", unit: "pcs", min_stock_threshold: 300, is_active: true, hs_code: "8503.00" },
-
-  // F. Bahan Pendukung
-  { id: "mat-23", sku: "MAT-INS-001", name: "Polyurethane Foam (2-Component, Rigid, Refrigerator Insulation)", unit: "kg", min_stock_threshold: 800, is_active: true, hs_code: "3909.50" },
-  { id: "mat-24", sku: "MAT-INS-002", name: "Thermal Insulation Tape (Armaflex, AC Piping)", unit: "m", min_stock_threshold: 2000, is_active: true, hs_code: "3920.99" },
-  { id: "mat-25", sku: "MAT-FST-001", name: "Self-Tapping Screw M4x8 (Zinc Plated, Box/1000pcs)", unit: "box", min_stock_threshold: 100, is_active: true, hs_code: "7318.14" },
-  { id: "mat-26", sku: "MAT-FST-002", name: "Hex Bolt M6x20 + Nut Grade 8.8 (Box/500pcs)", unit: "box", min_stock_threshold: 80, is_active: true, hs_code: "7318.15" },
-  { id: "mat-27", sku: "MAT-SLD-001", name: "Lead-Free Solder Wire (Sn99/Cu0.7, ø0.8mm, 1kg Spool)", unit: "spool", min_stock_threshold: 60, is_active: true, hs_code: "8311.30" },
-  { id: "mat-28", sku: "MAT-PKG-001", name: "Corrugated Cardboard Box (AC Outdoor Unit, 1050x420x430mm)", unit: "pcs", min_stock_threshold: 500, is_active: true, hs_code: "4819.10" },
+const SEED_MATERIAL_DEFS: Array<MockMaterial & { initStock: number }> = [
+  { id: "mat-1", sku: "MAT-STL-001", name: "Cold-Rolled Steel Sheet (CRCA, t=0.5mm)", unit: "kg", min_stock_threshold: 2000, is_active: true, hs_code: "7209.16", initStock: 8500 },
+  { id: "mat-2", sku: "MAT-STL-002", name: "Galvanized Steel Coil (GI, t=0.8mm)", unit: "kg", min_stock_threshold: 1500, is_active: true, hs_code: "7210.49", initStock: 6200 },
+  { id: "mat-3", sku: "MAT-STL-003", name: "Stainless Steel Sheet SUS304 (t=1.0mm)", unit: "kg", min_stock_threshold: 500, is_active: true, hs_code: "7219.32", initStock: 1400 },
+  { id: "mat-4", sku: "MAT-COP-001", name: "Copper Tube for Refrigerant (OD 9.52mm, ACR Grade)", unit: "m", min_stock_threshold: 3000, is_active: true, hs_code: "7411.10", initStock: 10000 },
+  { id: "mat-5", sku: "MAT-COP-002", name: "Copper Busbar Strip (99.9% Cu, 25x3mm)", unit: "kg", min_stock_threshold: 200, is_active: true, hs_code: "7407.10", initStock: 480 },
+  { id: "mat-6", sku: "MAT-COP-003", name: "Enameled Copper Wire (AWG 22, Motor Winding)", unit: "kg", min_stock_threshold: 300, is_active: true, hs_code: "8544.11", initStock: 750 },
+  { id: "mat-7", sku: "MAT-ALU-001", name: "Aluminum Fin Coil (Al 1100, t=0.1mm, Condenser)", unit: "kg", min_stock_threshold: 1000, is_active: true, hs_code: "7607.11", initStock: 760 },
+  { id: "mat-8", sku: "MAT-ALU-002", name: "Aluminum Extrusion Profile (Al 6063-T5, Heat Sink)", unit: "kg", min_stock_threshold: 400, is_active: true, hs_code: "7604.29", initStock: 920 },
+  { id: "mat-9", sku: "MAT-ALU-003", name: "Aluminum Die-Cast Housing (Fan Motor, ADC12)", unit: "pcs", min_stock_threshold: 500, is_active: true, hs_code: "7616.99", initStock: 1400 },
+  { id: "mat-10", sku: "MAT-PLS-001", name: "ABS Resin Pellet (High-Impact Grade, Natural)", unit: "kg", min_stock_threshold: 1500, is_active: true, hs_code: "3903.30", initStock: 3600 },
+  { id: "mat-11", sku: "MAT-PLS-002", name: "Polypropylene Resin (PP Homopolymer, Injection Grade)", unit: "kg", min_stock_threshold: 1200, is_active: true, hs_code: "3902.10", initStock: 3600 },
+  { id: "mat-12", sku: "MAT-PLS-003", name: "HIPS Sheet (High-Impact Polystyrene, Inner Liner Refrigerator)", unit: "kg", min_stock_threshold: 600, is_active: true, hs_code: "3920.30", initStock: 1800 },
+  { id: "mat-13", sku: "MAT-PLS-004", name: "PC/ABS Blend Resin (Panel Grade, Flame Retardant)", unit: "kg", min_stock_threshold: 400, is_active: true, hs_code: "3907.99", initStock: 820 },
+  { id: "mat-14", sku: "MAT-PCB-001", name: "PCB Bare Board (4-Layer, FR4, AC Main Control)", unit: "pcs", min_stock_threshold: 1000, is_active: true, hs_code: "8534.00", initStock: 1900 },
+  { id: "mat-15", sku: "MAT-PCB-002", name: "PCB Bare Board (2-Layer, FR4, Display/Remote)", unit: "pcs", min_stock_threshold: 800, is_active: true, hs_code: "8534.00", initStock: 1800 },
+  { id: "mat-16", sku: "MAT-ELC-001", name: "Electrolytic Capacitor 400V/470µF (Inverter Board)", unit: "pcs", min_stock_threshold: 2000, is_active: true, hs_code: "8532.22", initStock: 5500 },
+  { id: "mat-17", sku: "MAT-ELC-002", name: "IPM Module (Intelligent Power Module, 15A/600V)", unit: "pcs", min_stock_threshold: 300, is_active: true, hs_code: "8542.31", initStock: 680 },
+  { id: "mat-18", sku: "MAT-ELC-003", name: "DC Fan Motor (12VDC, Indoor Unit Blower)", unit: "pcs", min_stock_threshold: 500, is_active: true, hs_code: "8501.10", initStock: 1200 },
+  { id: "mat-19", sku: "MAT-ELC-004", name: "Rotary Compressor (R32, 1PK / 2545 BTU)", unit: "pcs", min_stock_threshold: 200, is_active: true, hs_code: "8414.30", initStock: 720 },
+  { id: "mat-20", sku: "MAT-ELC-005", name: "Refrigerant R32 (Difluoromethane, 10kg Cylinder)", unit: "cylinder", min_stock_threshold: 50, is_active: true, hs_code: "2903.39", initStock: 43 },
+  { id: "mat-21", sku: "MAT-ELC-006", name: "LED Backlight Strip (32-inch, 3V/60mA per segment)", unit: "pcs", min_stock_threshold: 600, is_active: true, hs_code: "9405.42", initStock: 1600 },
+  { id: "mat-22", sku: "MAT-ELC-007", name: "BLDC Motor Stator Assembly (Washing Machine Drum)", unit: "pcs", min_stock_threshold: 300, is_active: true, hs_code: "8503.00", initStock: 680 },
+  { id: "mat-23", sku: "MAT-INS-001", name: "Polyurethane Foam (2-Component, Rigid, Refrigerator Insulation)", unit: "kg", min_stock_threshold: 800, is_active: true, hs_code: "3909.50", initStock: 2100 },
+  { id: "mat-24", sku: "MAT-INS-002", name: "Thermal Insulation Tape (Armaflex, AC Piping)", unit: "m", min_stock_threshold: 2000, is_active: true, hs_code: "3920.99", initStock: 5800 },
+  { id: "mat-25", sku: "MAT-FST-001", name: "Self-Tapping Screw M4x8 (Zinc Plated, Box/1000pcs)", unit: "box", min_stock_threshold: 100, is_active: true, hs_code: "7318.14", initStock: 310 },
+  { id: "mat-26", sku: "MAT-FST-002", name: "Hex Bolt M6x20 + Nut Grade 8.8 (Box/500pcs)", unit: "box", min_stock_threshold: 80, is_active: true, hs_code: "7318.15", initStock: 195 },
+  { id: "mat-27", sku: "MAT-SLD-001", name: "Lead-Free Solder Wire (Sn99/Cu0.7, ø0.8mm, 1kg Spool)", unit: "spool", min_stock_threshold: 60, is_active: true, hs_code: "8311.30", initStock: 38 },
+  { id: "mat-28", sku: "MAT-PKG-001", name: "Corrugated Cardboard Box (AC Outdoor Unit, 1050x420x430mm)", unit: "pcs", min_stock_threshold: 500, is_active: true, hs_code: "4819.10", initStock: 1600 },
 ];
 
 const SEED_PRODUCTS: MockProduct[] = [
@@ -181,92 +285,15 @@ const SEED_PRODUCTS: MockProduct[] = [
   { id: "prod-9", sku: "PROD-TV-43F", name: "LED TV 43-inch Full HD (TH-43LX800G)", unit: "unit" },
 ];
 
-const SEED_STOCK_MAP: Record<string, { avail: number; res: number }> = {
-  "MAT-STL-001": { avail: 8500, res: 0 },
-  "MAT-STL-002": { avail: 6200, res: 0 },
-  "MAT-STL-003": { avail: 1100, res: 0 },
-  "MAT-COP-001": { avail: 12000, res: 1400 },
-  "MAT-COP-002": { avail: 480, res: 0 },
-  "MAT-COP-003": { avail: 750, res: 0 },
-  "MAT-ALU-001": { avail: 3200, res: 0 },
-  "MAT-ALU-002": { avail: 920, res: 0 },
-  "MAT-ALU-003": { avail: 1400, res: 0 },
-  "MAT-PLS-001": { avail: 4800, res: 0 },
-  "MAT-PLS-002": { avail: 3600, res: 0 },
-  "MAT-PLS-003": { avail: 1800, res: 0 },
-  "MAT-PLS-004": { avail: 820, res: 0 },
-  "MAT-PCB-001": { avail: 2200, res: 200 },
-  "MAT-PCB-002": { avail: 1800, res: 0 },
-  "MAT-ELC-001": { avail: 5500, res: 0 },
-  "MAT-ELC-002": { avail: 680, res: 0 },
-  "MAT-ELC-003": { avail: 1200, res: 0 },
-  "MAT-ELC-004": { avail: 420, res: 200 },
-  "MAT-ELC-005": { avail: 38, res: 0 }, // ⚠ LOW STOCK (38 < 50)
-  "MAT-ELC-006": { avail: 1100, res: 0 },
-  "MAT-ELC-007": { avail: 680, res: 0 },
-  "MAT-INS-001": { avail: 2100, res: 0 },
-  "MAT-INS-002": { avail: 5800, res: 0 },
-  "MAT-FST-001": { avail: 310, res: 0 },
-  "MAT-FST-002": { avail: 195, res: 0 },
-  "MAT-SLD-001": { avail: 88, res: 0 },
-  "MAT-PKG-001": { avail: 1600, res: 0 },
-};
-
-const SEED_TX_SPECS: Array<{
-  id: string;
-  materialId: string;
-  transaction_type: MockInventoryTransaction["transaction_type"];
-  quantity_change: number;
-  reference_id: string | null;
-  offsetMs: number;
-}> = [
-  { id: "tx-001", materialId: "mat-4", transaction_type: "Receipt", quantity_change: 5000, reference_id: "GR-9041", offsetMs: 45 * 60 * 1000 },
-  { id: "tx-002", materialId: "mat-19", transaction_type: "Reservation", quantity_change: -200, reference_id: "MO-302", offsetMs: 80 * 60 * 1000 },
-  { id: "tx-003", materialId: "mat-4", transaction_type: "Consumption", quantity_change: -1400, reference_id: "MO-301", offsetMs: 110 * 60 * 1000 },
-  { id: "tx-004", materialId: "mat-10", transaction_type: "Receipt", quantity_change: 2500, reference_id: "GR-9039", offsetMs: 20 * 3600 * 1000 },
-  { id: "tx-005", materialId: "mat-23", transaction_type: "Consumption", quantity_change: -450, reference_id: "MO-303", offsetMs: 26 * 3600 * 1000 },
-  { id: "tx-006", materialId: "mat-14", transaction_type: "Release", quantity_change: 50, reference_id: "ADJ-REL-01", offsetMs: 40 * 3600 * 1000 },
-];
-
-function createSeedTransactions(): MockInventoryTransaction[] {
-  const now = Date.now();
-  return SEED_TX_SPECS.map((spec) => {
-    const mat = SEED_MATERIALS.find((m) => m.id === spec.materialId);
-    return {
-      id: spec.id,
-      material_id: spec.materialId,
-      material_sku: mat?.sku || spec.materialId.toUpperCase(),
-      material_name: mat?.name || "Industrial Material",
-      unit: mat?.unit || "unit",
-      transaction_type: spec.transaction_type,
-      quantity_change: spec.quantity_change,
-      reference_id: spec.reference_id,
-      created_at: new Date(now - spec.offsetMs).toISOString(),
-    };
-  });
-}
-
 export class MockDataStore {
-  private static STORAGE_KEY = "mfg_panasonic_primary_v3";
-
-  private state: {
-    materials: MockMaterial[];
-    inventory: MockInventoryItem[];
-    suppliers: MockSupplier[];
-    products: MockProduct[];
-    prs: MockPR[];
-    pos: MockPO[];
-    productionOrders: MockProductionOrder[];
-    qcInspections: MockQCInspection[];
-    transactions: MockInventoryTransaction[];
-    auditLogs: any[];
-  };
+  private static STORAGE_KEY = "mfg_operational_demo_v4";
+  private state: MockState;
 
   constructor() {
     this.state = this.loadState();
   }
 
-  private loadState() {
+  private loadState(): MockState {
     try {
       const raw = localStorage.getItem(MockDataStore.STORAGE_KEY);
       if (raw) {
@@ -274,227 +301,565 @@ export class MockDataStore {
         if (
           Array.isArray(parsed.materials) &&
           parsed.materials.length >= 20 &&
-          parsed.materials.some((m: any) => m.sku === "MAT-COP-001")
+          Array.isArray(parsed.goodsReceipts) &&
+          Array.isArray(parsed.productionRecords)
         ) {
-          if (!Array.isArray(parsed.transactions) || parsed.transactions.length === 0) {
-            parsed.transactions = createSeedTransactions();
-          }
           return parsed;
         }
       }
     } catch {
-      // ignore
+      // ignore corrupted storage
     }
-    return this.initSeedState();
+    const fresh = this.initSeedState();
+    this.state = fresh;
+    this.saveState();
+    return fresh;
   }
 
   private saveState() {
     try {
       localStorage.setItem(MockDataStore.STORAGE_KEY, JSON.stringify(this.state));
     } catch {
-      // ignore
+      // ignore storage quota errors
     }
   }
 
-  private initSeedState() {
-    const materials = [...SEED_MATERIALS];
-    const inventory: MockInventoryItem[] = materials.map((m) => {
-      const s = SEED_STOCK_MAP[m.sku] || { avail: 100, res: 0 };
-      return {
-        material_id: m.id,
-        sku: m.sku,
-        name: m.name,
-        unit: m.unit,
-        hs_code: m.hs_code,
-        min_stock_threshold: m.min_stock_threshold,
-        available_stock: s.avail,
-        reserved_stock: s.res,
-        status: s.avail < m.min_stock_threshold ? "Low Stock" : "Normal",
-      };
+  private initSeedState(): MockState {
+    const materials: MockMaterial[] = SEED_MATERIAL_DEFS.map(({ initStock: _s, ...mat }) => ({ ...mat }));
+    const bySku = Object.fromEntries(materials.map((m) => [m.sku, m]));
+    const byProd = Object.fromEntries(SEED_PRODUCTS.map((p) => [p.sku, p]));
+    const bySup = Object.fromEntries(SEED_SUPPLIERS.map((s) => [s.name, s]));
+    const byEmail = Object.fromEntries(SEED_USERS.map((u) => [u.email, u]));
+
+    const inventory: MockInventoryItem[] = SEED_MATERIAL_DEFS.map((m) => ({
+      material_id: m.id,
+      sku: m.sku,
+      name: m.name,
+      unit: m.unit,
+      hs_code: m.hs_code,
+      min_stock_threshold: m.min_stock_threshold,
+      available_stock: m.initStock,
+      reserved_stock: 0,
+      status: m.initStock < m.min_stock_threshold ? "Low Stock" : "Normal",
+    }));
+    const invById = Object.fromEntries(inventory.map((i) => [i.material_id, i]));
+
+    const transactions: MockInventoryTransaction[] = [];
+    const auditLogs: MockAuditLog[] = [];
+    let txSeq = 1;
+    let audSeq = 1;
+
+    const addAudit = (
+      email: string,
+      action_type: string,
+      entity_name: string,
+      entity_id: string,
+      description: string,
+      created_at: string
+    ) => {
+      const u = byEmail[email] || SEED_USERS[0];
+      auditLogs.push({
+        id: `aud-${String(audSeq++).padStart(3, "0")}`,
+        user_id: u.id,
+        user_name: u.name,
+        user_email: u.email,
+        user_role: u.role_name,
+        action_type,
+        entity_name,
+        entity_id,
+        description,
+        created_at,
+      });
+    };
+
+    const applyTx = (
+      materialId: string,
+      qty: number,
+      type: MockInventoryTransaction["transaction_type"],
+      actorEmail: string,
+      referenceId: string,
+      createdAt: string,
+      skipAudit = false
+    ) => {
+      const inv = invById[materialId];
+      let change = qty;
+      if (type === "Receipt" || type === "Adjustment" || type === "Release") {
+        inv.available_stock = roundQty(inv.available_stock + qty);
+        if (type === "Release") inv.reserved_stock = roundQty(inv.reserved_stock - qty);
+      } else if (type === "Reservation") {
+        inv.available_stock = roundQty(inv.available_stock - qty);
+        inv.reserved_stock = roundQty(inv.reserved_stock + qty);
+        change = -qty;
+      } else if (type === "Consumption") {
+        inv.reserved_stock = roundQty(inv.reserved_stock - qty);
+        change = -qty;
+      }
+      inv.status = inv.available_stock < inv.min_stock_threshold ? "Low Stock" : "Normal";
+      transactions.push({
+        id: `tx-${String(txSeq++).padStart(3, "0")}`,
+        material_id: inv.material_id,
+        material_sku: inv.sku,
+        material_name: inv.name,
+        unit: inv.unit,
+        transaction_type: type,
+        quantity_change: change,
+        reference_id: referenceId,
+        created_at: createdAt,
+      });
+      if (!skipAudit) {
+        addAudit(actorEmail, `INVENTORY_${type.toUpperCase()}`, "INVENTORY", inv.material_id, `Inventory changed by ${change} via ${type}`, createdAt);
+      }
+    };
+
+    const initTime = daysAgoIso(14, 8);
+    for (const inv of inventory) {
+      transactions.push({
+        id: `tx-${String(txSeq++).padStart(3, "0")}`,
+        material_id: inv.material_id,
+        material_sku: inv.sku,
+        material_name: inv.name,
+        unit: inv.unit,
+        transaction_type: "Receipt",
+        quantity_change: inv.available_stock,
+        reference_id: "OPENING-BALANCE",
+        created_at: initTime,
+      });
+    }
+    addAudit("admin@mfg.com", "SYSTEM_INIT", "SYSTEM", "SEED", "Initialized connected operational catalog: 28 materials, 6 suppliers, 9 finished products.", initTime);
+
+    const prs: MockPR[] = [];
+    const pos: MockPO[] = [];
+    const goodsReceipts: MockGoodsReceipt[] = [];
+
+    const addPr = (
+      id: string,
+      status: MockPR["status"],
+      createdDaysAgo: number,
+      items: Array<{ sku: string; qty: number }>,
+      decisionDaysAgo?: number
+    ) => {
+      prs.push({
+        id,
+        user_id: "usr-purchasing",
+        requester_name: "Purchasing User",
+        request_date: dateOnlyDaysAgo(createdDaysAgo),
+        status,
+        items: items.map((it, idx) => {
+          const mat = bySku[it.sku];
+          return {
+            id: `${id}-item-${idx + 1}`,
+            material_id: mat.id,
+            quantity: it.qty,
+            material_name: mat.name,
+            material_sku: mat.sku,
+            unit: mat.unit,
+          };
+        }),
+      });
+      addAudit("purchasing@mfg.com", "CREATE_PR", "PURCHASE_REQUEST", id, `Created PR ${id.toUpperCase()} with ${items.length} line items`, daysAgoIso(createdDaysAgo, 9));
+      if (status !== "Pending" && decisionDaysAgo !== undefined) {
+        const decision = status === "Rejected" ? "Rejected" : "Approved";
+        addAudit("manager@mfg.com", "APPROVE_PR", "PURCHASE_REQUEST", id, `PR ${id.toUpperCase()} ${decision} by Operations Manager`, daysAgoIso(decisionDaysAgo, 11));
+      }
+    };
+
+    const addPoAndGr = (opts: {
+      poId: string;
+      prId: string;
+      supplierName: string;
+      issueDaysAgo: number;
+      status: MockPO["status"];
+      items: Array<{ sku: string; qty: number; unitPrice: number; recvQty?: number }>;
+      grId?: string;
+      grDaysAgo?: number;
+    }) => {
+      const sup = bySup[opts.supplierName];
+      const poItems: MockPOItem[] = opts.items.map((it, idx) => {
+        const mat = bySku[it.sku];
+        const recv = opts.status === "Issued" ? 0 : (it.recvQty ?? it.qty);
+        const itemId = `${opts.poId}-item-${idx + 1}`;
+        return {
+          id: itemId,
+          po_item_id: itemId,
+          po_id: opts.poId,
+          material_id: mat.id,
+          quantity: it.qty,
+          received_quantity: recv,
+          remaining_quantity: roundQty(it.qty - recv),
+          unit_price: it.unitPrice,
+          material_name: mat.name,
+          material_sku: mat.sku,
+          unit: mat.unit,
+        };
+      });
+      pos.push({
+        id: opts.poId,
+        pr_id: opts.prId,
+        supplier_id: sup.id,
+        supplier_name: sup.name,
+        user_id: "usr-purchasing",
+        issue_date: dateOnlyDaysAgo(opts.issueDaysAgo),
+        status: opts.status,
+        items: poItems,
+      });
+      addAudit("purchasing@mfg.com", "CREATE_PO", "PURCHASE_ORDER", opts.poId, `Issued PO ${opts.poId.toUpperCase()} to ${sup.name}`, daysAgoIso(opts.issueDaysAgo, 14));
+
+      if (opts.status !== "Issued" && opts.grId && opts.grDaysAgo !== undefined) {
+        const grTime = daysAgoIso(opts.grDaysAgo, 10);
+        const grItems = poItems
+          .filter((it) => it.received_quantity > 0)
+          .map((it) => {
+            applyTx(it.material_id, it.received_quantity, "Receipt", "warehouse@mfg.com", opts.grId!, grTime);
+            return {
+              po_item_id: it.po_item_id,
+              material_id: it.material_id,
+              material_sku: it.material_sku || "",
+              material_name: it.material_name || "",
+              unit: it.unit || "",
+              received_quantity: it.received_quantity,
+            };
+          });
+        goodsReceipts.push({
+          id: opts.grId,
+          po_id: opts.poId,
+          supplier_name: sup.name,
+          user_id: "usr-warehouse",
+          receipt_date: dateOnlyDaysAgo(opts.grDaysAgo),
+          items: grItems,
+        });
+        addAudit("warehouse@mfg.com", "CREATE_GR", "GOODS_RECEIPT", opts.grId, `Recorded GR ${opts.grId.toUpperCase()} for ${opts.poId.toUpperCase()} (${opts.status})`, grTime);
+      }
+    };
+
+    // PR-104 -> PO-201 (Completed via GR-901)
+    addPr("pr-104", "Fulfilled", 12, [{ sku: "MAT-COP-001", qty: 5000 }, { sku: "MAT-PLS-001", qty: 2000 }], 11);
+    addPoAndGr({
+      poId: "po-201",
+      prId: "pr-104",
+      supplierName: "Kobe Steel Copper Products Asia",
+      issueDaysAgo: 10,
+      status: "Completed",
+      grId: "gr-901",
+      grDaysAgo: 9,
+      items: [
+        { sku: "MAT-COP-001", qty: 5000, unitPrice: 0.85, recvQty: 5000 },
+        { sku: "MAT-PLS-001", qty: 2000, unitPrice: 1.45, recvQty: 2000 },
+      ],
     });
 
-    const suppliers = [...SEED_SUPPLIERS];
-    const products = [...SEED_PRODUCTS];
+    // PR-105 -> PO-202 (Partially_Received via GR-902)
+    addPr("pr-105", "Fulfilled", 8, [{ sku: "MAT-PCB-001", qty: 1000 }, { sku: "MAT-ELC-003", qty: 1000 }], 7);
+    addPoAndGr({
+      poId: "po-202",
+      prId: "pr-105",
+      supplierName: "Murata Manufacturing (Component Supply)",
+      issueDaysAgo: 6,
+      status: "Partially_Received",
+      grId: "gr-902",
+      grDaysAgo: 4,
+      items: [
+        { sku: "MAT-PCB-001", qty: 1000, unitPrice: 4.2, recvQty: 600 },
+        { sku: "MAT-ELC-003", qty: 1000, unitPrice: 14.5, recvQty: 400 },
+      ],
+    });
 
-    const prs: MockPR[] = [
-      {
-        id: "pr-101",
-        user_id: "usr-purchasing",
-        request_date: new Date().toISOString().split("T")[0],
-        status: "Pending",
-        items: [
-          {
-            id: "pri-1",
-            material_id: "mat-20",
-            quantity: 100,
-            material_name: "Refrigerant R32 (Difluoromethane, 10kg Cylinder)",
-            material_sku: "MAT-ELC-005",
-            unit: "cylinder",
-          },
-        ],
-      },
-      {
-        id: "pr-102",
-        user_id: "usr-purchasing",
-        request_date: new Date(Date.now() - 86400000 * 2).toISOString().split("T")[0],
-        status: "Approved",
-        items: [
-          {
-            id: "pri-2",
-            material_id: "mat-4",
-            quantity: 5000,
-            material_name: "Copper Tube for Refrigerant (OD 9.52mm, ACR Grade)",
-            material_sku: "MAT-COP-001",
-            unit: "m",
-          },
-          {
-            id: "pri-3",
-            material_id: "mat-10",
-            quantity: 2000,
-            material_name: "ABS Resin Pellet (High-Impact Grade, Natural)",
-            material_sku: "MAT-PLS-001",
-            unit: "kg",
-          },
-        ],
-      },
-    ];
+    // PR-106 -> PO-203 (Issued, awaiting inbound receiving)
+    addPr("pr-106", "Fulfilled", 3, [{ sku: "MAT-ELC-005", qty: 120 }, { sku: "MAT-ELC-004", qty: 150 }], 2);
+    addPoAndGr({
+      poId: "po-203",
+      prId: "pr-106",
+      supplierName: "PT Daikin Compressor Indonesia",
+      issueDaysAgo: 1,
+      status: "Issued",
+      items: [
+        { sku: "MAT-ELC-005", qty: 120, unitPrice: 88.0 },
+        { sku: "MAT-ELC-004", qty: 150, unitPrice: 42.0 },
+      ],
+    });
 
-    const pos: MockPO[] = [
-      {
-        id: "po-201",
-        pr_id: "pr-102",
-        supplier_id: "sup-4",
-        supplier_name: "Kobe Steel Copper Products Asia",
-        user_id: "usr-purchasing",
-        issue_date: new Date(Date.now() - 86400000).toISOString().split("T")[0],
-        status: "Issued",
-        items: [
-          {
-            id: "poi-1",
-            material_id: "mat-4",
-            quantity: 5000,
-            unit_price: 0.85,
-            material_name: "Copper Tube for Refrigerant (OD 9.52mm, ACR Grade)",
-            material_sku: "MAT-COP-001",
-            unit: "m",
-          },
-          {
-            id: "poi-2",
-            material_id: "mat-10",
-            quantity: 2000,
-            unit_price: 1.45,
-            material_name: "ABS Resin Pellet (High-Impact Grade, Natural)",
-            material_sku: "MAT-PLS-001",
-            unit: "kg",
-          },
-        ],
-      },
-    ];
+    // Active / Historical PRs
+    addPr("pr-102", "Approved", 2, [{ sku: "MAT-ALU-001", qty: 800 }, { sku: "MAT-STL-002", qty: 1500 }], 1);
+    addPr("pr-101", "Pending", 0, [{ sku: "MAT-ELC-005", qty: 100 }, { sku: "MAT-SLD-001", qty: 50 }]);
+    addPr("pr-103", "Rejected", 5, [{ sku: "MAT-PKG-001", qty: 2000 }], 4);
 
-    const productionOrders: MockProductionOrder[] = [
-      {
-        id: "mo-301",
-        product_id: "prod-1",
-        product_sku: "PROD-AC-S10",
-        product_name: "AC Split Standard 1PK (CS-PN10WKJ)",
-        planned_quantity: 300,
-        status: "In_Progress",
-      },
-      {
-        id: "mo-302",
-        product_id: "prod-2",
-        product_sku: "PROD-AC-I10",
-        product_name: "AC Split Inverter 1PK (CS-XU10WKPJ)",
-        planned_quantity: 200,
-        status: "Ready",
-        materials: [
-          { id: "bom-1", material_id: "mat-19", material_name: "Rotary Compressor (R32, 1PK)", required_quantity: 200, unit: "pcs" },
-          { id: "bom-2", material_id: "mat-4", material_name: "Copper Tube for Refrigerant", required_quantity: 1400, unit: "m" },
-          { id: "bom-3", material_id: "mat-14", material_name: "PCB Bare Board (4-Layer, FR4)", required_quantity: 200, unit: "pcs" },
-        ],
-      },
-      {
-        id: "mo-303",
-        product_id: "prod-4",
-        product_sku: "PROD-RF-2DR",
-        product_name: "Refrigerator 2-Door 268L (NR-BP303VS)",
-        planned_quantity: 150,
-        status: "Planned",
-      },
-      {
-        id: "mo-304",
-        product_id: "prod-6",
-        product_sku: "PROD-WM-TT7",
-        product_name: "Washing Machine Top Load 7kg (NA-F70A9)",
-        planned_quantity: 120,
-        status: "Planned",
-      },
-      {
-        id: "mo-305",
-        product_id: "prod-8",
-        product_sku: "PROD-TV-32H",
-        product_name: "LED TV 32-inch HD Ready (TH-32LS600G)",
-        planned_quantity: 500,
-        status: "Completed",
-      },
-    ];
+    // Warehouse Cycle Count Adjustments
+    applyTx(bySku["MAT-STL-001"].id, -15, "Adjustment", "warehouse@mfg.com", "CYCLE-COUNT-SCRAP", daysAgoIso(4, 15));
+    applyTx(bySku["MAT-FST-001"].id, 12, "Adjustment", "warehouse@mfg.com", "CYCLE-COUNT-BIN-B2", daysAgoIso(3, 16));
 
-    const qcInspections: MockQCInspection[] = [
-      {
+    // Production Orders -> Reservations -> Consumptions -> Output -> QC
+    const productionOrders: MockProductionOrder[] = [];
+    const productionRecords: MockProductionRecord[] = [];
+    const qcInspections: MockQCInspection[] = [];
+
+    const addWorkOrder = (opts: {
+      id: string;
+      prodSku: string;
+      plannedQty: number;
+      status: MockProductionOrder["status"];
+      createdDaysAgo: number;
+      bom: Array<{ sku: string; qty: number }>;
+      reserveDaysAgo?: number;
+      completeDaysAgo?: number;
+      actualQty?: number;
+      qc?: { id: string; daysAgo: number; passQty: number; failQty: number; defects?: Array<{ reason: string; qty: number }> };
+    }) => {
+      const prod = byProd[opts.prodSku];
+      const bomItems: MockBomItem[] = opts.bom.map((b, idx) => {
+        const mat = bySku[b.sku];
+        return {
+          id: `${opts.id}-bom-${idx + 1}`,
+          material_id: mat.id,
+          material_sku: mat.sku,
+          material_name: mat.name,
+          required_quantity: b.qty,
+          unit: mat.unit,
+        };
+      });
+      productionOrders.push({
+        id: opts.id,
+        product_id: prod.id,
+        product_sku: prod.sku,
+        product_name: prod.name,
+        planned_quantity: opts.plannedQty,
+        actual_quantity: opts.status === "Completed" ? (opts.actualQty ?? opts.plannedQty) : null,
+        status: opts.status,
+        materials: bomItems,
+      });
+      addAudit("production@mfg.com", "CREATE_PRODO", "PRODUCTION_ORDER", opts.id, `Created Work Order ${opts.id.toUpperCase()} for ${opts.plannedQty} unit ${prod.sku}`, daysAgoIso(opts.createdDaysAgo, 8));
+
+      if (opts.status !== "Planned" && opts.reserveDaysAgo !== undefined) {
+        const resTime = daysAgoIso(opts.reserveDaysAgo, 10);
+        for (const b of bomItems) {
+          applyTx(b.material_id, b.required_quantity, "Reservation", "production@mfg.com", opts.id, resTime);
+        }
+        addAudit("production@mfg.com", "RESERVE_PRODO_MATERIALS", "PRODUCTION_ORDER", opts.id, `Reserved BOM materials for ${opts.id.toUpperCase()} (${prod.sku})`, resTime);
+      }
+
+      if (opts.status === "Completed" && opts.completeDaysAgo !== undefined) {
+        const compTime = daysAgoIso(opts.completeDaysAgo, 16);
+        for (const b of bomItems) {
+          applyTx(b.material_id, b.required_quantity, "Consumption", "production@mfg.com", opts.id, compTime);
+        }
+        const actual = opts.actualQty ?? opts.plannedQty;
+        const recId = `rec-${opts.id}`;
+        productionRecords.push({
+          id: recId,
+          prodo_id: opts.id,
+          product_id: prod.id,
+          product_sku: prod.sku,
+          product_name: prod.name,
+          actual_quantity_produced: actual,
+          completion_date: dateOnlyDaysAgo(opts.completeDaysAgo),
+          status: "Completed",
+        });
+        addAudit("production@mfg.com", "RECORD_PRODUCTION", "PRODUCTION_ORDER", opts.id, `Recorded ${actual} completed units for ${opts.id.toUpperCase()} (${prod.sku})`, compTime);
+
+        if (opts.qc) {
+          const qcTime = daysAgoIso(opts.qc.daysAgo, 11);
+          qcInspections.push({
+            id: opts.qc.id,
+            production_record_id: recId,
+            prodo_id: opts.id,
+            product_id: prod.id,
+            product_sku: prod.sku,
+            product_name: prod.name,
+            inspector_id: "usr-qc",
+            inspector_name: "QC User",
+            pass_quantity: opts.qc.passQty,
+            fail_quantity: opts.qc.failQty,
+            inspection_date: dateOnlyDaysAgo(opts.qc.daysAgo),
+            defects: (opts.qc.defects || []).map((d, idx) => ({
+              id: `${opts.qc!.id}-def-${idx + 1}`,
+              defect_reason: d.reason,
+              quantity: d.qty,
+            })),
+            finished_goods:
+              opts.qc.passQty > 0
+                ? { id: `fg-${opts.qc.id}`, product_id: prod.id, quantity: opts.qc.passQty }
+                : null,
+          });
+          addAudit("qc@mfg.com", "RECORD_INSPECTION", "QUALITY_INSPECTION", opts.qc.id, `Inspected ${opts.id.toUpperCase()}: ${opts.qc.passQty} passed, ${opts.qc.failQty} failed`, qcTime);
+        }
+      }
+    };
+
+    addWorkOrder({
+      id: "mo-301",
+      prodSku: "PROD-AC-S10",
+      plannedQty: 250,
+      status: "Completed",
+      createdDaysAgo: 7,
+      reserveDaysAgo: 6,
+      completeDaysAgo: 4,
+      actualQty: 250,
+      bom: [
+        { sku: "MAT-ELC-004", qty: 250 },
+        { sku: "MAT-COP-001", qty: 1750 },
+        { sku: "MAT-PCB-001", qty: 250 },
+        { sku: "MAT-ELC-005", qty: 25 },
+        { sku: "MAT-PLS-001", qty: 500 },
+      ],
+      qc: {
         id: "qc-401",
-        production_record_id: "rec-batch-10",
-        product_name: "AC Split Standard 1PK (CS-PN10WKJ)",
-        inspector_name: "QC Lead Inspector",
-        pass_quantity: 247,
-        fail_quantity: 3,
-        inspection_date: new Date(Date.now() - 86400000).toISOString().split("T")[0],
+        daysAgo: 3,
+        passQty: 246,
+        failQty: 4,
         defects: [
-          { defect_reason: "Refrigerant leak at flare joint", quantity: 2 },
-          { defect_reason: "Fan blade imbalance — noise beyond tolerance", quantity: 1 },
+          { reason: "Refrigerant leak at flare joint", qty: 3 },
+          { reason: "Blower fan vibration beyond tolerance", qty: 1 },
         ],
       },
-    ];
+    });
 
-    const auditLogs = [
-      {
-        id: "aud-1",
-        user_name: "System Admin",
-        user_role: "Admin",
-        user_email: "admin@mfg.com",
-        action_type: "SYSTEM_INIT",
-        entity_name: "SYSTEM",
-        entity_id: "SEED",
-        description: "Initialized Panasonic Manufacturing Indonesia operational data: 28 materials with HS codes, 6 suppliers, 9 products",
-        created_at: new Date(Date.now() - 86400000 * 3).toISOString(),
-      },
-      {
-        id: "aud-2",
-        user_name: "Purchasing Specialist",
-        user_role: "Purchasing",
-        user_email: "purchasing@mfg.com",
-        action_type: "CREATE_PR",
-        entity_name: "PURCHASE_REQUEST",
-        entity_id: "pr-101",
-        description: "Requisitioned 100 cylinders of Refrigerant R32 (low stock mitigation)",
-        created_at: new Date(Date.now() - 86400000).toISOString(),
-      },
-    ];
+    addWorkOrder({
+      id: "mo-302",
+      prodSku: "PROD-RF-2DR",
+      plannedQty: 180,
+      status: "Completed",
+      createdDaysAgo: 8,
+      reserveDaysAgo: 7,
+      completeDaysAgo: 6,
+      actualQty: 180,
+      bom: [
+        { sku: "MAT-STL-001", qty: 900 },
+        { sku: "MAT-PLS-003", qty: 450 },
+        { sku: "MAT-INS-001", qty: 540 },
+      ],
+      qc: { id: "qc-402", daysAgo: 5, passQty: 180, failQty: 0 },
+    });
+
+    addWorkOrder({
+      id: "mo-303",
+      prodSku: "PROD-TV-32H",
+      plannedQty: 400,
+      status: "Completed",
+      createdDaysAgo: 4,
+      reserveDaysAgo: 3,
+      completeDaysAgo: 1,
+      actualQty: 396,
+      bom: [
+        { sku: "MAT-ELC-006", qty: 400 },
+        { sku: "MAT-PCB-002", qty: 400 },
+        { sku: "MAT-PLS-001", qty: 320 },
+      ],
+    });
+
+    addWorkOrder({
+      id: "mo-304",
+      prodSku: "PROD-AC-I10",
+      plannedQty: 200,
+      status: "In_Progress",
+      createdDaysAgo: 3,
+      reserveDaysAgo: 2,
+      bom: [
+        { sku: "MAT-ELC-004", qty: 200 },
+        { sku: "MAT-ELC-002", qty: 200 },
+        { sku: "MAT-COP-001", qty: 1400 },
+        { sku: "MAT-PCB-001", qty: 200 },
+      ],
+    });
+
+    addWorkOrder({
+      id: "mo-305",
+      prodSku: "PROD-WM-TT7",
+      plannedQty: 150,
+      status: "Ready",
+      createdDaysAgo: 2,
+      reserveDaysAgo: 1,
+      bom: [
+        { sku: "MAT-ELC-007", qty: 150 },
+        { sku: "MAT-STL-003", qty: 300 },
+        { sku: "MAT-PLS-002", qty: 450 },
+      ],
+    });
+
+    addWorkOrder({
+      id: "mo-306",
+      prodSku: "PROD-TV-43F",
+      plannedQty: 100,
+      status: "Planned",
+      createdDaysAgo: 1,
+      bom: [
+        { sku: "MAT-ELC-006", qty: 200 },
+        { sku: "MAT-PCB-002", qty: 100 },
+        { sku: "MAT-PLS-004", qty: 120 },
+      ],
+    });
+
+    addWorkOrder({
+      id: "mo-307",
+      prodSku: "PROD-AC-I15",
+      plannedQty: 120,
+      status: "Planned",
+      createdDaysAgo: 0,
+      bom: [
+        { sku: "MAT-ELC-004", qty: 120 },
+        { sku: "MAT-ELC-005", qty: 24 }, // 18 available < 24 required -> highlights shortage
+        { sku: "MAT-ALU-001", qty: 600 },
+      ],
+    });
+
+    // Sort newest first for chronological feeds
+    prs.sort((a, b) => b.request_date.localeCompare(a.request_date));
+    pos.sort((a, b) => b.issue_date.localeCompare(a.issue_date));
+    productionOrders.sort((a, b) => b.id.localeCompare(a.id));
+    qcInspections.sort((a, b) => b.inspection_date.localeCompare(a.inspection_date));
+    transactions.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    auditLogs.sort((a, b) => b.created_at.localeCompare(a.created_at));
 
     return {
       materials,
       inventory,
-      suppliers,
-      products,
+      suppliers: [...SEED_SUPPLIERS],
+      products: [...SEED_PRODUCTS],
       prs,
       pos,
+      goodsReceipts,
       productionOrders,
+      productionRecords,
       qcInspections,
-      transactions: createSeedTransactions(),
+      transactions,
       auditLogs,
+      users: SEED_USERS.map((u) => ({ ...u })),
+      currentUser: { id: "usr-admin", name: "Admin User", email: "admin@mfg.com", role: "Admin" },
     };
   }
 
-  // ── Route Handlers ──
+  private appendAudit(action_type: string, entity_name: string, entity_id: string, description: string) {
+    const actor = this.state.currentUser || { id: "usr-admin", name: "Admin User", email: "admin@mfg.com", role: "Admin" };
+    this.state.auditLogs.unshift({
+      id: `aud-${Date.now()}-${this.state.auditLogs.length + 1}`,
+      user_id: actor.id,
+      user_name: actor.name,
+      user_email: actor.email,
+      user_role: actor.role,
+      action_type,
+      entity_name,
+      entity_id,
+      description,
+      created_at: new Date().toISOString(),
+    });
+  }
+
+  private recordTransaction(
+    inv: MockInventoryItem,
+    type: MockInventoryTransaction["transaction_type"],
+    quantity_change: number,
+    reference_id: string | null
+  ) {
+    this.state.transactions.unshift({
+      id: `tx-${Date.now()}-${this.state.transactions.length + 1}`,
+      material_id: inv.material_id,
+      material_sku: inv.sku,
+      material_name: inv.name,
+      unit: inv.unit,
+      transaction_type: type,
+      quantity_change,
+      reference_id,
+      created_at: new Date().toISOString(),
+    });
+    this.appendAudit(`INVENTORY_${type.toUpperCase()}`, "INVENTORY", inv.material_id, `Inventory changed by ${quantity_change} via ${type}`);
+  }
 
   login(body: any) {
     let parsedBody = body;
@@ -506,44 +871,28 @@ export class MockDataStore {
       }
     }
 
-    const rawEmail = (parsedBody?.email ?? "").toString().trim();
-    const cleanEmail = rawEmail.toLowerCase();
+    const cleanEmail = (parsedBody?.email ?? "").toString().trim().toLowerCase() || "admin@mfg.com";
+    const matched = this.state.users.find((u) => u.email.toLowerCase() === cleanEmail);
 
-    const roleMap: Record<string, { role: string; name: string }> = {
-      "admin@mfg.com": { role: "Admin", name: "System Administrator" },
-      "manager@mfg.com": { role: "Manager", name: "Plant Supervisor" },
-      "purchasing@mfg.com": { role: "Purchasing", name: "Sourcing Specialist" },
-      "warehouse@mfg.com": { role: "Warehouse", name: "Warehouse Keeper" },
-      "production@mfg.com": { role: "Production", name: "Shop Floor Lead" },
-      "qc@mfg.com": { role: "Quality Control", name: "Quality Assurance Inspector" },
-    };
+    const userPayload = matched
+      ? { id: matched.id, email: matched.email, name: matched.name, role: matched.role_name }
+      : { id: "usr-admin", email: cleanEmail, name: "Operations User", role: "Admin" };
 
-    const usernamePart = cleanEmail && cleanEmail.includes("@") ? cleanEmail.split("@")[0] : (cleanEmail || "admin");
-    const user = roleMap[cleanEmail] || {
-      role: "Admin",
-      name: usernamePart ? usernamePart.charAt(0).toUpperCase() + usernamePart.slice(1) : "Demo User",
-    };
+    this.state.currentUser = userPayload;
+    this.appendAudit("USER_LOGIN", "USER", userPayload.id, `User ${userPayload.email} signed in`);
+    this.saveState();
 
-    return {
-      token: "demo-jwt-token-" + Date.now(),
-      user: {
-        id: "usr-" + (usernamePart || "admin"),
-        email: cleanEmail || "admin@mfg.com",
-        name: user.name,
-        role: user.role,
-      },
-    };
+    return { token: `demo-jwt-token-${Date.now()}`, user: userPayload };
   }
 
   getMaterials(includeInactive = false) {
-    if (includeInactive) return this.state.materials;
-    return this.state.materials.filter((m) => m.is_active);
+    return includeInactive ? this.state.materials : this.state.materials.filter((m) => m.is_active);
   }
 
   createMaterial(data: Partial<MockMaterial>) {
     const newMat: MockMaterial = {
-      id: "mat-" + (this.state.materials.length + 1),
-      sku: data.sku || "MAT-NEW-" + Date.now().toString().slice(-4),
+      id: `mat-${this.state.materials.length + 1}`,
+      sku: data.sku || `MAT-NEW-${Date.now().toString().slice(-4)}`,
       name: data.name || "New Industrial Material",
       unit: data.unit || "kg",
       min_stock_threshold: Number(data.min_stock_threshold) || 0,
@@ -562,6 +911,7 @@ export class MockDataStore {
       reserved_stock: 0,
       status: "Low Stock",
     });
+    this.appendAudit("CREATE_MATERIAL", "MATERIAL", newMat.id, `Added material ${newMat.sku} (${newMat.name})`);
     this.saveState();
     return newMat;
   }
@@ -580,23 +930,16 @@ export class MockDataStore {
           inv.status = inv.available_stock < inv.min_stock_threshold ? "Low Stock" : "Normal";
         }
       }
+      this.appendAudit("UPDATE_MATERIAL", "MATERIAL", id, `Updated material ${mat.sku}`);
       this.saveState();
     }
     return mat;
   }
 
   getInventory() {
-    return this.state.inventory;
-  }
-
-  private recordMockTransaction(entry: Omit<MockInventoryTransaction, "id" | "created_at">) {
-    if (!Array.isArray(this.state.transactions)) {
-      this.state.transactions = [];
-    }
-    this.state.transactions.unshift({
-      ...entry,
-      id: `tx-${Date.now()}-${this.state.transactions.length + 1}`,
-      created_at: new Date().toISOString(),
+    return this.state.inventory.filter((inv) => {
+      const mat = this.state.materials.find((m) => m.id === inv.material_id);
+      return !mat || mat.is_active;
     });
   }
 
@@ -604,27 +947,19 @@ export class MockDataStore {
     const item = this.state.inventory.find((i) => i.material_id === body.material_id);
     if (item) {
       const delta = Number(body.quantity_change);
-      const actualChange = body.type === "Receipt" ? Math.abs(delta) : delta;
-      item.available_stock += actualChange;
+      const txType = (body.type || "Adjustment") as MockInventoryTransaction["transaction_type"];
+      const actualChange = txType === "Receipt" ? Math.abs(delta) : delta;
+      item.available_stock = Math.max(0, roundQty(item.available_stock + actualChange));
       item.status = item.available_stock < item.min_stock_threshold ? "Low Stock" : "Normal";
-      this.recordMockTransaction({
-        material_id: item.material_id,
-        material_sku: item.sku,
-        material_name: item.name,
-        unit: item.unit,
-        transaction_type: body.type || "Adjustment",
-        quantity_change: actualChange,
-        reference_id: body.reference_id || null,
-      });
+      this.recordTransaction(item, txType, actualChange, body.reference_id || null);
       this.saveState();
     }
     return item;
   }
 
   getInventoryTransactions(materialId?: string, limit = 100) {
-    const txs = Array.isArray(this.state.transactions) ? this.state.transactions : [];
-    const filtered = materialId ? txs.filter((tx) => tx.material_id === materialId) : txs;
-    return filtered.slice(0, Math.max(1, limit));
+    const txs = materialId ? this.state.transactions.filter((tx) => tx.material_id === materialId) : this.state.transactions;
+    return txs.slice(0, Math.max(1, limit));
   }
 
   getSuppliers() {
@@ -633,12 +968,13 @@ export class MockDataStore {
 
   createSupplier(data: any) {
     const sup: MockSupplier = {
-      id: "sup-" + (this.state.suppliers.length + 1),
+      id: `sup-${this.state.suppliers.length + 1}`,
       name: data.name,
       contact_info: data.contact_info || "",
       is_active: true,
     };
     this.state.suppliers.push(sup);
+    this.appendAudit("CREATE_SUPPLIER", "SUPPLIER", sup.id, `Registered supplier ${sup.name}`);
     this.saveState();
     return sup;
   }
@@ -648,14 +984,28 @@ export class MockDataStore {
   }
 
   createPR(data: any) {
+    const id = `pr-${this.state.prs.length + 101}`;
+    const items: MockPRItem[] = (data.items || []).map((it: any, idx: number) => {
+      const mat = this.state.materials.find((m) => m.id === it.material_id);
+      return {
+        id: `${id}-item-${idx + 1}`,
+        material_id: it.material_id,
+        quantity: Number(it.quantity) || 0,
+        material_name: mat?.name || it.material_name || "Material",
+        material_sku: mat?.sku || "",
+        unit: mat?.unit || "unit",
+      };
+    });
     const pr: MockPR = {
-      id: "pr-" + (this.state.prs.length + 101),
-      user_id: "current-user",
+      id,
+      user_id: this.state.currentUser.id,
+      requester_name: this.state.currentUser.name,
       request_date: new Date().toISOString().split("T")[0],
       status: "Pending",
-      items: data.items || [],
+      items,
     };
     this.state.prs.unshift(pr);
+    this.appendAudit("CREATE_PR", "PURCHASE_REQUEST", pr.id, `Created PR ${pr.id.toUpperCase()} with ${items.length} items`);
     this.saveState();
     return pr;
   }
@@ -664,6 +1014,7 @@ export class MockDataStore {
     const pr = this.state.prs.find((p) => p.id === id);
     if (pr) {
       pr.status = status;
+      this.appendAudit("APPROVE_PR", "PURCHASE_REQUEST", id, `PR ${id.toUpperCase()} ${status}`);
       this.saveState();
     }
     return pr;
@@ -675,56 +1026,95 @@ export class MockDataStore {
 
   createPO(data: any) {
     const supplier = this.state.suppliers.find((s) => s.id === data.supplier_id);
+    const poId = `po-${this.state.pos.length + 201}`;
+    const items: MockPOItem[] = (data.items || []).map((it: any, idx: number) => {
+      const mat = this.state.materials.find((m) => m.id === it.material_id);
+      const itemId = `${poId}-item-${idx + 1}`;
+      const qty = Number(it.quantity) || 0;
+      return {
+        id: itemId,
+        po_item_id: itemId,
+        po_id: poId,
+        material_id: it.material_id,
+        quantity: qty,
+        received_quantity: 0,
+        remaining_quantity: qty,
+        unit_price: Number(it.unit_price) || 0,
+        material_name: mat?.name || it.material_name || "Material",
+        material_sku: mat?.sku || "",
+        unit: mat?.unit || "unit",
+      };
+    });
     const po: MockPO = {
-      id: "po-" + (this.state.pos.length + 201),
+      id: poId,
       pr_id: data.pr_id,
       supplier_id: data.supplier_id,
       supplier_name: supplier?.name || "Industrial Supplier",
-      user_id: "current-user",
+      user_id: this.state.currentUser.id,
       issue_date: new Date().toISOString().split("T")[0],
       status: "Issued",
-      items: data.items || [],
+      items,
     };
     this.state.pos.unshift(po);
+
+    if (data.pr_id) {
+      const sourcePr = this.state.prs.find((p) => p.id === data.pr_id);
+      if (sourcePr) sourcePr.status = "Fulfilled";
+    }
+    this.appendAudit("CREATE_PO", "PURCHASE_ORDER", po.id, `Issued PO ${po.id.toUpperCase()} for PR ${data.pr_id || "—"}`);
     this.saveState();
     return po;
   }
 
   createGR(data: any) {
     const po = this.state.pos.find((p) => p.id === data.po_id);
-    if (po) {
-      if (Array.isArray(data.items)) {
-        for (const item of data.items) {
-          const poItem = po.items.find((pi) => pi.id === item.po_item_id || pi.po_item_id === item.po_item_id || pi.material_id === item.material_id);
-          const received = Number(item.received_quantity) || 0;
-          if (poItem) {
-            poItem.received_quantity = (Number(poItem.received_quantity) || 0) + received;
-            poItem.remaining_quantity = Math.max(0, Number(poItem.quantity) - poItem.received_quantity);
-          }
-          const matId = item.material_id || poItem?.material_id;
-          const inv = this.state.inventory.find((i) => i.material_id === matId);
-          if (inv) {
-            inv.available_stock += received;
-            inv.status = inv.available_stock < inv.min_stock_threshold ? "Low Stock" : "Normal";
-            if (received > 0) {
-              this.recordMockTransaction({
-                material_id: inv.material_id,
-                material_sku: inv.sku,
-                material_name: inv.name,
-                unit: inv.unit,
-                transaction_type: "Receipt",
-                quantity_change: received,
-                reference_id: po.id.toUpperCase(),
-              });
-            }
-          }
+    if (!po) return { message: "PO not found" };
+
+    const grId = `gr-${this.state.goodsReceipts.length + 901}`;
+    const grItems: MockGoodsReceipt["items"] = [];
+
+    if (Array.isArray(data.items)) {
+      for (const item of data.items) {
+        const poItem = po.items.find(
+          (pi) => pi.po_item_id === item.po_item_id || pi.id === item.po_item_id || pi.material_id === item.material_id
+        );
+        const received = Number(item.received_quantity) || 0;
+        if (poItem) {
+          poItem.received_quantity = roundQty((Number(poItem.received_quantity) || 0) + received);
+          poItem.remaining_quantity = Math.max(0, roundQty(Number(poItem.quantity) - poItem.received_quantity));
+        }
+        const matId = item.material_id || poItem?.material_id;
+        const inv = this.state.inventory.find((i) => i.material_id === matId);
+        if (inv && received > 0) {
+          inv.available_stock = roundQty(inv.available_stock + received);
+          inv.status = inv.available_stock < inv.min_stock_threshold ? "Low Stock" : "Normal";
+          this.recordTransaction(inv, "Receipt", received, grId);
+          grItems.push({
+            po_item_id: poItem?.po_item_id || "",
+            material_id: inv.material_id,
+            material_sku: inv.sku,
+            material_name: inv.name,
+            unit: inv.unit,
+            received_quantity: received,
+          });
         }
       }
-      const allDone = po.items.every((pi) => (Number(pi.received_quantity) || 0) >= Number(pi.quantity));
-      po.status = allDone ? "Completed" : "Partially_Received";
-      this.saveState();
     }
-    return { message: "Goods Receipt successfully recorded" };
+
+    const allDone = po.items.every((pi) => roundQty(pi.received_quantity) >= roundQty(pi.quantity) - 1e-6);
+    po.status = allDone ? "Completed" : "Partially_Received";
+
+    this.state.goodsReceipts.unshift({
+      id: grId,
+      po_id: po.id,
+      supplier_name: po.supplier_name || "Supplier",
+      user_id: this.state.currentUser.id,
+      receipt_date: new Date().toISOString().split("T")[0],
+      items: grItems,
+    });
+    this.appendAudit("CREATE_GR", "GOODS_RECEIPT", grId, `Recorded GR ${grId.toUpperCase()} for ${po.id.toUpperCase()} (${po.status})`);
+    this.saveState();
+    return { id: grId, po_status: po.status, message: "Goods Receipt successfully recorded" };
   }
 
   getProducts() {
@@ -735,59 +1125,149 @@ export class MockDataStore {
     return this.state.productionOrders;
   }
 
+  getOrderDetails(id: string) {
+    const order = this.state.productionOrders.find((o) => o.id === id);
+    if (!order) return null;
+    return {
+      ...order,
+      product_unit: "unit",
+      materials: order.materials.map((m) => {
+        const inv = this.state.inventory.find((i) => i.material_id === m.material_id);
+        return { ...m, sku: m.material_sku, name: m.material_name, available_stock: inv?.available_stock ?? 0 };
+      }),
+    };
+  }
+
   createProductionOrder(data: any) {
     const prod = this.state.products.find((p) => p.id === data.product_id);
+    const id = `mo-${this.state.productionOrders.length + 301}`;
+    const materials: MockBomItem[] = (data.materials || []).map((m: any, idx: number) => {
+      const mat = this.state.materials.find((item) => item.id === m.material_id);
+      return {
+        id: `${id}-bom-${idx + 1}`,
+        material_id: m.material_id,
+        material_sku: mat?.sku || "",
+        material_name: mat?.name || "Material",
+        required_quantity: Number(m.required_quantity) || 0,
+        unit: mat?.unit || "unit",
+      };
+    });
     const order: MockProductionOrder = {
-      id: "mo-" + (this.state.productionOrders.length + 301),
+      id,
       product_id: data.product_id,
       product_sku: prod?.sku || "PROD",
       product_name: prod?.name || "Manufacturing Finished Good",
       planned_quantity: Number(data.planned_quantity) || 10,
+      actual_quantity: null,
       status: "Planned",
-      materials: data.materials || [],
+      materials,
     };
     this.state.productionOrders.unshift(order);
+    this.appendAudit("CREATE_PRODO", "PRODUCTION_ORDER", order.id, `Created Work Order ${order.id.toUpperCase()} (${order.product_sku})`);
     this.saveState();
     return order;
   }
 
   checkAvailability(id: string) {
     const order = this.state.productionOrders.find((o) => o.id === id);
-    return {
-      order_id: id,
-      is_available: true,
-      materials: (order?.materials || []).map((m) => ({
+    let allAvailable = true;
+    const mapped = (order?.materials || []).map((m) => {
+      const inv = this.state.inventory.find((i) => i.material_id === m.material_id);
+      const avail = inv?.available_stock ?? 0;
+      const req = Number(m.required_quantity) || 0;
+      const ok = avail >= req;
+      if (!ok) allAvailable = false;
+      return {
         material_id: m.material_id,
         material_name: m.material_name,
-        required: m.required_quantity,
-        available: 5000,
-        sufficient: true,
-      })),
-    };
+        material_sku: m.material_sku,
+        unit: m.unit,
+        required: req,
+        required_quantity: req,
+        available: avail,
+        available_quantity: avail,
+        is_sufficient: ok,
+        is_available: ok,
+      };
+    });
+    return { order_id: id, all_available: allAvailable, is_available: allAvailable, materials: mapped, items: mapped };
   }
 
   reserveMaterials(id: string) {
     const order = this.state.productionOrders.find((o) => o.id === id);
-    if (order) {
-      order.status = "Ready";
-      this.saveState();
+    if (!order || order.status !== "Planned") return order;
+
+    for (const m of order.materials) {
+      const inv = this.state.inventory.find((i) => i.material_id === m.material_id);
+      if (!inv || inv.available_stock < m.required_quantity) {
+        return order;
+      }
     }
+    for (const m of order.materials) {
+      const inv = this.state.inventory.find((i) => i.material_id === m.material_id)!;
+      inv.available_stock = roundQty(inv.available_stock - m.required_quantity);
+      inv.reserved_stock = roundQty(inv.reserved_stock + m.required_quantity);
+      inv.status = inv.available_stock < inv.min_stock_threshold ? "Low Stock" : "Normal";
+      this.recordTransaction(inv, "Reservation", -m.required_quantity, order.id);
+    }
+    order.status = "Ready";
+    this.appendAudit("RESERVE_PRODO_MATERIALS", "PRODUCTION_ORDER", order.id, `Reserved BOM materials for ${order.id.toUpperCase()}`);
+    this.saveState();
     return order;
   }
 
   recordProduction(id: string, qty: number) {
     const order = this.state.productionOrders.find((o) => o.id === id);
-    if (order) {
+    if (order && (order.status === "Ready" || order.status === "In_Progress")) {
+      for (const m of order.materials) {
+        const inv = this.state.inventory.find((i) => i.material_id === m.material_id);
+        if (inv) {
+          const consumeQty = Math.min(inv.reserved_stock, m.required_quantity);
+          if (consumeQty > 0) {
+            inv.reserved_stock = roundQty(inv.reserved_stock - consumeQty);
+            this.recordTransaction(inv, "Consumption", -consumeQty, order.id);
+          }
+        }
+      }
       order.status = "Completed";
+      order.actual_quantity = qty;
+      const rec: MockProductionRecord = {
+        id: `rec-${order.id}`,
+        prodo_id: order.id,
+        product_id: order.product_id,
+        product_sku: order.product_sku,
+        product_name: order.product_name,
+        actual_quantity_produced: qty,
+        completion_date: new Date().toISOString().split("T")[0],
+        status: "Completed",
+      };
+      this.state.productionRecords.unshift(rec);
+      this.appendAudit("RECORD_PRODUCTION", "PRODUCTION_ORDER", order.id, `Recorded ${qty} completed units for ${order.id.toUpperCase()}`);
       this.saveState();
+      return rec;
     }
-    return { order_id: id, actual_produced: qty };
+    return { order_id: id, actual_quantity_produced: qty };
   }
 
   cancelProductionOrder(id: string) {
     const order = this.state.productionOrders.find((o) => o.id === id);
-    if (order) {
+    if (order && order.status !== "Completed" && order.status !== "Cancelled") {
+      if (order.status === "Ready" || order.status === "In_Progress") {
+        for (const m of order.materials) {
+          const inv = this.state.inventory.find((i) => i.material_id === m.material_id);
+          if (inv) {
+            const releaseQty = Math.min(inv.reserved_stock, m.required_quantity);
+            if (releaseQty > 0) {
+              inv.reserved_stock = roundQty(inv.reserved_stock - releaseQty);
+              inv.available_stock = roundQty(inv.available_stock + releaseQty);
+              inv.status = inv.available_stock < inv.min_stock_threshold ? "Low Stock" : "Normal";
+              this.recordTransaction(inv, "Release", releaseQty, order.id);
+            }
+          }
+        }
+      }
       order.status = "Cancelled";
+      this.appendAudit("CANCEL_PRODO", "PRODUCTION_ORDER", order.id, `Cancelled Work Order ${order.id.toUpperCase()}`);
       this.saveState();
     }
     return order;
@@ -798,150 +1278,138 @@ export class MockDataStore {
   }
 
   getPendingInspections() {
-    return this.state.productionOrders
-      .filter((o) => o.status === "Completed")
-      .map((o) => ({
-        id: "rec-" + o.id,
-        production_record_id: "rec-" + o.id,
-        production_order_id: o.id,
-        product_name: o.product_name,
-        product_sku: o.product_sku || "PROD-AC-S10",
-        actual_quantity_produced: o.planned_quantity,
-        completion_date: new Date().toISOString().split("T")[0],
-      }));
+    const inspectedRecIds = new Set(this.state.qcInspections.map((q) => q.production_record_id));
+    return this.state.productionRecords.filter((r) => !inspectedRecIds.has(r.id));
+  }
+
+  getInspectionDetails(id: string) {
+    return this.state.qcInspections.find((q) => q.id === id) || null;
   }
 
   createInspection(data: any) {
+    const rec = this.state.productionRecords.find((r) => r.id === data.production_record_id);
+    const passQty = Number(data.pass_quantity) || 0;
+    const failQty = Number(data.fail_quantity) || 0;
+    const inspId = `qc-${this.state.qcInspections.length + 401}`;
+
     const insp: MockQCInspection = {
-      id: "qc-" + (this.state.qcInspections.length + 401),
+      id: inspId,
       production_record_id: data.production_record_id,
-      product_name: data.product_name || "Factory Production Unit",
-      inspector_name: "QC Specialist",
-      pass_quantity: Number(data.pass_quantity) || 0,
-      fail_quantity: Number(data.fail_quantity) || 0,
+      prodo_id: rec?.prodo_id || "MO-CUSTOM",
+      product_id: rec?.product_id || "prod-1",
+      product_sku: rec?.product_sku || "PROD-AC-S10",
+      product_name: rec?.product_name || data.product_name || "Factory Production Unit",
+      inspector_id: this.state.currentUser.id,
+      inspector_name: this.state.currentUser.name,
+      pass_quantity: passQty,
+      fail_quantity: failQty,
       inspection_date: new Date().toISOString().split("T")[0],
-      defects: data.defects || [],
+      defects: (data.defects || []).map((d: any, idx: number) => ({
+        id: `${inspId}-def-${idx + 1}`,
+        defect_reason: d.defect_reason,
+        quantity: Number(d.quantity) || 0,
+      })),
+      finished_goods: passQty > 0 ? { id: `fg-${inspId}`, product_id: rec?.product_id || "prod-1", quantity: passQty } : null,
     };
     this.state.qcInspections.unshift(insp);
+    this.appendAudit("RECORD_INSPECTION", "QUALITY_INSPECTION", insp.id, `Inspected ${insp.prodo_id.toUpperCase()}: ${passQty} passed, ${failQty} failed`);
     this.saveState();
     return insp;
   }
 
   getDashboardSummary() {
-    const lowStockCount = this.state.inventory.filter((i) => i.status === "Low Stock").length;
-    const activeOrders = this.state.productionOrders.filter((o) => o.status === "In_Progress" || o.status === "Ready").length;
-    const pendingPRs = this.state.prs.filter((p) => p.status === "Pending").length;
+    const lowStockItems = this.getInventory()
+      .filter((i) => i.available_stock < i.min_stock_threshold)
+      .slice(0, 10)
+      .map((i) => ({
+        id: i.material_id,
+        sku: i.sku,
+        name: i.name,
+        unit: i.unit,
+        available_stock: i.available_stock,
+        min_stock_threshold: i.min_stock_threshold,
+      }));
+
+    const prStatusCounts: Record<string, number> = {};
+    for (const pr of this.state.prs) {
+      prStatusCounts[pr.status] = (prStatusCounts[pr.status] || 0) + 1;
+    }
+
+    const poStatusCounts: Record<string, number> = {};
+    for (const po of this.state.pos) {
+      poStatusCounts[po.status] = (poStatusCounts[po.status] || 0) + 1;
+    }
+
+    const orderStatusCounts: Record<string, number> = {};
+    for (const o of this.state.productionOrders) {
+      orderStatusCounts[o.status] = (orderStatusCounts[o.status] || 0) + 1;
+    }
+
+    const recentFailedInspections = this.state.qcInspections
+      .filter((q) => Number(q.fail_quantity) > 0)
+      .slice(0, 5)
+      .map((q) => ({
+        id: q.id,
+        inspection_date: q.inspection_date,
+        fail_quantity: q.fail_quantity,
+        product_name: q.product_name,
+        product_sku: q.product_sku,
+      }));
 
     return {
-      kpis: {
-        total_skus: this.state.materials.length,
-        low_stock_alerts: lowStockCount,
-        active_production_orders: activeOrders,
-        pending_purchase_requisitions: pendingPRs,
-        overall_quality_yield_rate: 98.8,
-        active_suppliers_count: this.state.suppliers.length,
-      },
-      recent_activity: this.state.auditLogs.slice(0, 5),
+      inventory: { low_stock_items: lowStockItems },
+      procurement: { pr_status_counts: prStatusCounts, po_status_counts: poStatusCounts },
+      production: { order_status_counts: orderStatusCounts },
+      quality: { recent_failed_inspections: recentFailedInspections },
     };
   }
 
   getReportsSummary() {
-    const lowStock = this.state.inventory.filter((i) => i.available_stock > 0 && i.available_stock < i.min_stock_threshold).length;
-    const outOfStock = this.state.inventory.filter((i) => i.available_stock <= 0).length;
-    const pendingPRs = this.state.prs.filter((p) => p.status === "Pending").length;
-
-    let totalSpend = 0;
-    for (const po of this.state.pos) {
-      for (const it of po.items) {
-        totalSpend += (Number(it.quantity) || 0) * (Number(it.unit_price) || 0);
-      }
-    }
-
-    let totalPlanned = 0;
-    let totalActual = 0;
-    let completedOrders = 0;
-    let activeOrders = 0;
-    for (const o of this.state.productionOrders) {
-      totalPlanned += Number(o.planned_quantity) || 0;
-      if (o.status === "Completed") {
-        completedOrders++;
-        totalActual += Number(o.planned_quantity) || 0;
-      } else if (o.status === "In_Progress" || o.status === "Ready") {
-        activeOrders++;
-      }
-    }
-    const yieldRate = totalPlanned > 0 ? Number(((totalActual / totalPlanned) * 100).toFixed(2)) : 98.8;
-
-    let totalPass = 0;
-    let totalFail = 0;
-    for (const qi of this.state.qcInspections) {
-      totalPass += Number(qi.pass_quantity) || 0;
-      totalFail += Number(qi.fail_quantity) || 0;
-    }
-    const totalInsp = totalPass + totalFail;
-    const defectRate = totalInsp > 0 ? Number(((totalFail / totalInsp) * 100).toFixed(2)) : 1.2;
+    const invReport = this.getInventoryReport();
+    const procReport = this.getProcurementReport();
+    const prodReport = this.getProductionReport();
+    const qualReport = this.getQualityReport();
 
     return {
-      period: {
-        range: "30d",
-        start_date: null,
-        end_date: null,
-      },
+      period: { range: "30d", start_date: dateOnlyDaysAgo(30), end_date: dateOnlyDaysAgo(0) },
       inventory: {
-        total_materials: this.state.materials.length,
-        low_stock_count: lowStock,
-        out_of_stock_count: outOfStock,
-        transaction_count: 48,
-        net_quantity_movement: 1250,
+        total_materials: invReport.summary.total_materials,
+        low_stock_count: invReport.summary.low_stock_count,
+        out_of_stock_count: invReport.summary.out_of_stock_count,
+        transaction_count: invReport.summary.transaction_count,
+        net_quantity_movement: invReport.summary.net_movement_qty,
       },
       procurement: {
-        total_prs: this.state.prs.length,
-        pending_prs: pendingPRs,
-        total_pos: this.state.pos.length,
-        total_spend_commitment: totalSpend || 14250,
-        total_goods_receipts: this.state.pos.filter((p) => p.status === "Completed").length,
+        total_prs: procReport.summary.total_prs,
+        pending_prs: procReport.summary.pending_prs,
+        total_pos: procReport.summary.total_pos,
+        total_spend_commitment: procReport.summary.total_procurement_spend,
+        total_goods_receipts: procReport.summary.total_goods_receipts,
       },
       production: {
-        total_orders: this.state.productionOrders.length,
-        completed_orders: completedOrders,
-        active_orders: activeOrders,
-        total_planned_quantity: totalPlanned || 760,
-        total_actual_quantity: totalActual || 750,
-        yield_rate_percent: yieldRate || 98.8,
+        total_orders: prodReport.summary.total_orders,
+        completed_orders: prodReport.summary.completed_orders,
+        active_orders: prodReport.summary.active_orders,
+        total_planned_quantity: prodReport.summary.total_planned_quantity,
+        total_actual_quantity: prodReport.summary.total_actual_quantity,
+        yield_rate_percent: prodReport.summary.yield_rate_percent,
       },
       quality: {
-        total_inspections: this.state.qcInspections.length,
-        total_inspected_quantity: totalInsp || 750,
-        total_passed_quantity: totalPass || 741,
-        total_failed_quantity: totalFail || 9,
-        defect_rate_percent: defectRate,
-        quality_incident_count: this.state.qcInspections.filter((q) => (Number(q.fail_quantity) || 0) > 0).length,
+        total_inspections: qualReport.summary.total_inspections,
+        total_inspected_quantity: qualReport.summary.total_inspected_quantity,
+        total_passed_quantity: qualReport.summary.total_passed_quantity,
+        total_failed_quantity: qualReport.summary.total_failed_quantity,
+        defect_rate_percent: qualReport.summary.defect_rate_percent,
+        quality_incident_count: qualReport.summary.recent_incident_count,
       },
-      // Backward compatibility fields
-      yieldRate: yieldRate || 98.8,
-      totalSpend: totalSpend || 14250,
-      totalMovements: 48,
-      totalDefects: totalFail || 9,
-      topDefects: [
-        { reason: "Refrigerant leak at flare joint", count: 2 },
-        { reason: "Fan blade imbalance", count: 1 },
-      ],
-      spendBySupplier: [
-        { supplier: "Kobe Steel Copper Products Asia", spend: 7150 },
-        { supplier: "PT Daikin Compressor Indonesia", spend: 4200 },
-        { supplier: "Nippon Steel Indonesia", spend: 2900 },
-      ],
     };
   }
 
   getInventoryReport() {
-    const stockLevels = this.state.inventory.map((inv) => {
+    const stockLevels = this.getInventory().map((inv) => {
       let status: "OUT_OF_STOCK" | "LOW_STOCK" | "HEALTHY" = "HEALTHY";
-      if (inv.available_stock <= 0) {
-        status = "OUT_OF_STOCK";
-      } else if (inv.available_stock < inv.min_stock_threshold) {
-        status = "LOW_STOCK";
-      }
+      if (inv.available_stock <= 0) status = "OUT_OF_STOCK";
+      else if (inv.available_stock < inv.min_stock_threshold) status = "LOW_STOCK";
       return {
         id: inv.material_id,
         sku: inv.sku,
@@ -949,37 +1417,49 @@ export class MockDataStore {
         unit: inv.unit,
         available_stock: inv.available_stock,
         reserved_stock: inv.reserved_stock,
-        total_stock: inv.available_stock + inv.reserved_stock,
+        total_stock: roundQty(inv.available_stock + inv.reserved_stock),
         min_stock_threshold: inv.min_stock_threshold,
         status,
       };
     });
 
+    let receipts = 0;
+    let consumptions = 0;
+    let adjustments = 0;
+    let netMovement = 0;
+    for (const tx of this.state.transactions) {
+      const qty = Number(tx.quantity_change) || 0;
+      netMovement += qty;
+      if (tx.transaction_type === "Receipt") receipts += qty;
+      else if (tx.transaction_type === "Consumption") consumptions += Math.abs(qty);
+      else if (tx.transaction_type === "Adjustment") adjustments += qty;
+    }
+
     const lowStock = stockLevels.filter((s) => s.status === "LOW_STOCK").length;
     const outOfStock = stockLevels.filter((s) => s.status === "OUT_OF_STOCK").length;
 
     return {
-      period: { range: "30d", start_date: null, end_date: null },
+      period: { range: "30d", start_date: dateOnlyDaysAgo(30), end_date: dateOnlyDaysAgo(0) },
       summary: {
         total_materials: stockLevels.length,
         low_stock_count: lowStock,
         out_of_stock_count: outOfStock,
         healthy_stock_count: stockLevels.length - lowStock - outOfStock,
-        transaction_count: 48,
-        total_receipts_qty: 3500,
-        total_consumptions_qty: 2250,
-        total_adjustments_qty: 0,
-        net_movement_qty: 1250,
+        transaction_count: this.state.transactions.length,
+        total_receipts_qty: receipts,
+        total_consumptions_qty: consumptions,
+        total_adjustments_qty: adjustments,
+        net_movement_qty: netMovement,
       },
       stock_levels: stockLevels,
-      recent_transactions: (this.state.transactions || []).slice(0, 50),
+      recent_transactions: this.state.transactions.slice(0, 50),
     };
   }
 
   getProcurementReport() {
-    const prStatusCounts: Record<string, number> = { Draft: 0, Pending: 0, Approved: 0, Rejected: 0, Fulfilled: 0 };
+    const prStatusBreakdown: Record<string, number> = { Draft: 0, Pending: 0, Approved: 0, Rejected: 0, Fulfilled: 0 };
     for (const pr of this.state.prs) {
-      prStatusCounts[pr.status] = (prStatusCounts[pr.status] || 0) + 1;
+      prStatusBreakdown[pr.status] = (prStatusBreakdown[pr.status] || 0) + 1;
     }
 
     const supplierSpendMap: Record<string, { supplier_name: string; po_count: number; total_spend: number }> = {};
@@ -988,45 +1468,31 @@ export class MockDataStore {
     const posWithDetails = this.state.pos.map((po) => {
       const poTotal = po.items.reduce((acc, it) => acc + (Number(it.quantity) || 0) * (Number(it.unit_price) || 0), 0);
       totalSpend += poTotal;
-
       const supName = po.supplier_name || "Supplier";
       if (!supplierSpendMap[po.supplier_id]) {
         supplierSpendMap[po.supplier_id] = { supplier_name: supName, po_count: 0, total_spend: 0 };
       }
       supplierSpendMap[po.supplier_id].po_count += 1;
       supplierSpendMap[po.supplier_id].total_spend += poTotal;
-
-      return {
-        id: po.id,
-        supplier_id: po.supplier_id,
-        supplier_name: supName,
-        status: po.status,
-        issue_date: po.issue_date,
-        total_amount: poTotal,
-        item_count: po.items.length,
-      };
+      return { id: po.id, supplier_id: po.supplier_id, supplier_name: supName, status: po.status, issue_date: po.issue_date, total_amount: poTotal, item_count: po.items.length };
     });
 
     const supplierSpend = Object.values(supplierSpendMap).sort((a, b) => b.total_spend - a.total_spend);
 
     return {
-      period: { range: "30d", start_date: null, end_date: null },
+      period: { range: "30d", start_date: dateOnlyDaysAgo(30), end_date: dateOnlyDaysAgo(0) },
       summary: {
         total_prs: this.state.prs.length,
-        pending_prs: prStatusCounts["Pending"] || 0,
-        approved_prs: prStatusCounts["Approved"] || 0,
-        rejected_prs: prStatusCounts["Rejected"] || 0,
-        fulfilled_prs: prStatusCounts["Fulfilled"] || 0,
+        pending_prs: prStatusBreakdown["Pending"] || 0,
+        approved_prs: prStatusBreakdown["Approved"] || 0,
+        rejected_prs: prStatusBreakdown["Rejected"] || 0,
+        fulfilled_prs: prStatusBreakdown["Fulfilled"] || 0,
         total_pos: this.state.pos.length,
-        total_procurement_spend: totalSpend || 14250,
-        total_goods_receipts: this.state.pos.filter((p) => p.status === "Completed").length,
+        total_procurement_spend: totalSpend,
+        total_goods_receipts: this.state.goodsReceipts.length,
       },
-      pr_status_breakdown: prStatusCounts,
-      supplier_spend: supplierSpend.length > 0 ? supplierSpend : [
-        { supplier_name: "Kobe Steel Copper Products Asia", po_count: 1, total_spend: 7150 },
-        { supplier_name: "PT Daikin Compressor Indonesia", po_count: 1, total_spend: 4200 },
-        { supplier_name: "Nippon Steel Indonesia (Krakatau NS)", po_count: 1, total_spend: 2900 },
-      ],
+      pr_status_breakdown: prStatusBreakdown,
+      supplier_spend: supplierSpend,
       purchase_orders: posWithDetails.slice(0, 50),
     };
   }
@@ -1040,34 +1506,35 @@ export class MockDataStore {
       statusCounts[o.status] = (statusCounts[o.status] || 0) + 1;
       const planned = Number(o.planned_quantity) || 0;
       totalPlanned += planned;
-      const actual = o.status === "Completed" ? planned : 0;
-      totalActual += actual;
+      const rec = this.state.productionRecords.find((r) => r.prodo_id === o.id);
+      const actual = rec ? Number(rec.actual_quantity_produced) : o.actual_quantity ?? null;
+      if (actual !== null) totalActual += Number(actual);
       return {
         prodo_id: o.id,
         product_id: o.product_id,
-        product_sku: o.product_sku || "PRD-AC-001",
-        product_name: o.product_name || "Inverter AC Premium",
-        product_unit: "units",
+        product_sku: o.product_sku,
+        product_name: o.product_name,
+        product_unit: "unit",
         planned_quantity: planned,
         actual_quantity_produced: actual,
         status: o.status,
-        completion_date: o.status === "Completed" ? new Date().toISOString() : null,
+        completion_date: rec?.completion_date || null,
       };
     });
 
-    const yieldRate = totalPlanned > 0 ? Number(((totalActual / totalPlanned) * 100).toFixed(2)) : 98.8;
+    const yieldRate = totalPlanned > 0 ? Number(((totalActual / totalPlanned) * 100).toFixed(2)) : 0;
 
     return {
-      period: { range: "30d", start_date: null, end_date: null },
+      period: { range: "30d", start_date: dateOnlyDaysAgo(30), end_date: dateOnlyDaysAgo(0) },
       summary: {
         total_orders: orders.length,
         completed_orders: statusCounts["Completed"] || 0,
         active_orders: (statusCounts["Ready"] || 0) + (statusCounts["In_Progress"] || 0),
         planned_orders: statusCounts["Planned"] || 0,
         cancelled_orders: statusCounts["Cancelled"] || 0,
-        total_planned_quantity: totalPlanned || 760,
-        total_actual_quantity: totalActual || 750,
-        yield_rate_percent: yieldRate || 98.8,
+        total_planned_quantity: totalPlanned,
+        total_actual_quantity: totalActual,
+        yield_rate_percent: yieldRate,
       },
       status_breakdown: statusCounts,
       orders: orders.slice(0, 50),
@@ -1077,38 +1544,49 @@ export class MockDataStore {
   getQualityReport() {
     let totalPass = 0;
     let totalFail = 0;
+    const defectTotals: Record<string, { quantity: number; occurrences: number }> = {};
+
     const inspections = this.state.qcInspections.map((qi) => {
       const p = Number(qi.pass_quantity) || 0;
       const f = Number(qi.fail_quantity) || 0;
       totalPass += p;
       totalFail += f;
+      for (const d of qi.defects || []) {
+        if (!defectTotals[d.defect_reason]) defectTotals[d.defect_reason] = { quantity: 0, occurrences: 0 };
+        defectTotals[d.defect_reason].quantity += Number(d.quantity) || 0;
+        defectTotals[d.defect_reason].occurrences += 1;
+      }
       return {
         id: qi.id,
-        inspection_date: qi.inspection_date || new Date().toISOString(),
+        inspection_date: qi.inspection_date,
         pass_quantity: p,
         fail_quantity: f,
-        product_sku: "PRD-AC-001",
-        product_name: qi.product_name || "Inverter AC Premium",
-        inspector_name: qi.inspector_name || "QC Lead",
-        prodo_id: qi.production_record_id,
+        product_sku: qi.product_sku,
+        product_name: qi.product_name,
+        inspector_name: qi.inspector_name,
+        prodo_id: qi.prodo_id,
       };
     });
 
     const totalInspected = totalPass + totalFail;
-    const defectRate = totalInspected > 0 ? Number(((totalFail / totalInspected) * 100).toFixed(2)) : 1.2;
+    const defectRate = totalInspected > 0 ? Number(((totalFail / totalInspected) * 100).toFixed(2)) : 0;
 
-    const defectBreakdown = [
-      { reason: "Refrigerant leak at flare joint", quantity: 6, occurrences: 2, share_percent: 66.67 },
-      { reason: "Fan blade imbalance", quantity: 3, occurrences: 1, share_percent: 33.33 },
-    ];
+    const defectBreakdown = Object.entries(defectTotals)
+      .map(([reason, vals]) => ({
+        reason,
+        quantity: vals.quantity,
+        occurrences: vals.occurrences,
+        share_percent: totalFail > 0 ? Number(((vals.quantity / totalFail) * 100).toFixed(2)) : 0,
+      }))
+      .sort((a, b) => b.quantity - a.quantity);
 
     return {
-      period: { range: "30d", start_date: null, end_date: null },
+      period: { range: "30d", start_date: dateOnlyDaysAgo(30), end_date: dateOnlyDaysAgo(0) },
       summary: {
         total_inspections: inspections.length,
-        total_inspected_quantity: totalInspected || 750,
-        total_passed_quantity: totalPass || 741,
-        total_failed_quantity: totalFail || 9,
+        total_inspected_quantity: totalInspected,
+        total_passed_quantity: totalPass,
+        total_failed_quantity: totalFail,
         defect_rate_percent: defectRate,
         recent_incident_count: inspections.filter((i) => i.fail_quantity > 0).length,
       },
@@ -1117,8 +1595,152 @@ export class MockDataStore {
     };
   }
 
+  exportReportCsv(type: string): string {
+    if (type === "procurement") {
+      const lines = this.state.pos.map((po) => {
+        const spend = po.items.reduce((s, it) => s + it.quantity * it.unit_price, 0);
+        return `${po.issue_date},${po.id.toUpperCase()},"${po.supplier_name}",${po.status},${spend.toFixed(2)}`;
+      });
+      return ["Date,PO ID,Supplier,Status,Total USD", ...lines].join("\n");
+    }
+    if (type === "production") {
+      const lines = this.state.productionOrders.map((o) => `${o.id.toUpperCase()},${o.product_sku},"${o.product_name}",${o.planned_quantity},${o.actual_quantity ?? 0},${o.status}`);
+      return ["Order ID,SKU,Product,Planned Qty,Actual Qty,Status", ...lines].join("\n");
+    }
+    if (type === "quality") {
+      const lines = this.state.qcInspections.map((q) => `${q.inspection_date},${q.id.toUpperCase()},${q.product_sku},${q.pass_quantity},${q.fail_quantity}`);
+      return ["Date,Inspection ID,SKU,Passed,Failed", ...lines].join("\n");
+    }
+    const lines = this.state.inventory.slice(0, 50).map((i) => `${i.sku},"${i.name}",${i.hs_code || ""},${i.available_stock},${i.reserved_stock},${i.status}`);
+    return ["SKU,Material,HS Code,Available,Reserved,Status", ...lines].join("\n");
+  }
+
   getAuditLogs() {
     return this.state.auditLogs;
+  }
+
+  getProductionOrderTrace(prodoId: string) {
+    const order = this.state.productionOrders.find((o) => o.id === prodoId);
+    if (!order) return null;
+
+    const auditTimeline = this.state.auditLogs
+      .filter((a) => a.entity_id === prodoId)
+      .map((a) => ({ id: a.id, action_type: a.action_type, description: a.description, created_at: a.created_at, actor_name: a.user_name, actor_role: a.user_role }))
+      .reverse();
+
+    const stockMovements = this.state.transactions
+      .filter((tx) => tx.reference_id === prodoId)
+      .reverse();
+
+    const prodRecord = this.state.productionRecords.find((r) => r.prodo_id === prodoId) || null;
+    const inspection = prodRecord ? this.state.qcInspections.find((q) => q.production_record_id === prodRecord.id) || null : null;
+
+    const matIds = new Set(order.materials.map((m) => m.material_id));
+    const upstreamProcurement: any[] = [];
+    for (const gr of this.state.goodsReceipts) {
+      for (const item of gr.items) {
+        if (matIds.has(item.material_id)) {
+          upstreamProcurement.push({
+            material_id: item.material_id,
+            material_sku: item.material_sku,
+            material_name: item.material_name,
+            supplier_name: gr.supplier_name,
+            po_id: gr.po_id,
+            receipt_id: gr.id,
+            receipt_date: gr.receipt_date,
+            received_quantity: item.received_quantity,
+            unit: item.unit,
+          });
+        }
+      }
+    }
+
+    return {
+      order: {
+        id: order.id,
+        product_id: order.product_id,
+        product_sku: order.product_sku,
+        product_name: order.product_name,
+        product_unit: "unit",
+        planned_quantity: order.planned_quantity,
+        status: order.status,
+      },
+      audit_timeline: auditTimeline,
+      bom_requirements: order.materials,
+      stock_movements: stockMovements,
+      production_record: prodRecord,
+      quality_inspection: inspection
+        ? { id: inspection.id, inspector_id: inspection.inspector_id, inspector_name: inspection.inspector_name, pass_quantity: inspection.pass_quantity, fail_quantity: inspection.fail_quantity, inspection_date: inspection.inspection_date }
+        : null,
+      defects: inspection?.defects || [],
+      finished_goods: inspection?.finished_goods || null,
+      upstream_procurement: upstreamProcurement,
+    };
+  }
+
+  getMaterialTrace(materialId: string) {
+    const inv = this.state.inventory.find((i) => i.material_id === materialId);
+    if (!inv) return null;
+    const stockLedger = this.state.transactions.filter((tx) => tx.material_id === materialId);
+    const logs = this.state.auditLogs
+      .filter((a) => (a.entity_name === "MATERIAL" || a.entity_name === "INVENTORY") && a.entity_id === materialId)
+      .map((a) => ({ id: a.id, action_type: a.action_type, description: a.description, created_at: a.created_at, actor_name: a.user_name }));
+    return {
+      material: {
+        id: inv.material_id,
+        sku: inv.sku,
+        name: inv.name,
+        unit: inv.unit,
+        min_stock_threshold: inv.min_stock_threshold,
+        is_active: true,
+        available_stock: inv.available_stock,
+        reserved_stock: inv.reserved_stock,
+      },
+      stock_ledger: stockLedger,
+      audit_logs: logs,
+    };
+  }
+
+  getRoles() {
+    return SEED_ROLES;
+  }
+
+  getUsers() {
+    return this.state.users;
+  }
+
+  createUser(data: { name: string; email: string; role_id: string }) {
+    const role = SEED_ROLES.find((r) => r.id === data.role_id) || SEED_ROLES[0];
+    const user: MockUserAccount = {
+      id: `usr-${Date.now()}`,
+      name: data.name,
+      email: (data.email || "").toLowerCase(),
+      is_active: true,
+      role_id: role.id,
+      role_name: role.name,
+    };
+    this.state.users.unshift(user);
+    this.appendAudit("CREATE_USER", "USER", user.id, `Created system user ${user.email} (${user.role_name})`);
+    this.saveState();
+    return user;
+  }
+
+  updateUser(id: string, data: { name?: string; role_id?: string; is_active?: boolean }) {
+    const user = this.state.users.find((u) => u.id === id);
+    if (user) {
+      if (data.name !== undefined) user.name = data.name;
+      if (data.is_active !== undefined) user.is_active = data.is_active;
+      if (data.role_id) {
+        const role = SEED_ROLES.find((r) => r.id === data.role_id);
+        if (role) {
+          user.role_id = role.id;
+          user.role_name = role.name;
+        }
+      }
+      this.appendAudit("UPDATE_USER", "USER", user.id, `Updated user ${user.email}`);
+      this.saveState();
+    }
+    return user;
   }
 }
 

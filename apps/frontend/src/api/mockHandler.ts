@@ -10,7 +10,6 @@ export function handleMockRequest(url: string, method: string = "get", data?: an
   const [pathname, queryString] = path.split("?");
   const query = new URLSearchParams(queryString || "");
 
-  // Safely parse JSON data if passed as string (e.g. from Axios transformRequest or raw payload)
   let payload: any = data;
   if (typeof data === "string") {
     try {
@@ -106,6 +105,10 @@ export function handleMockRequest(url: string, method: string = "get", data?: an
   if (cancelMatch && normMethod === "post") {
     return mockStore.cancelProductionOrder(cancelMatch[1]);
   }
+  const prodDetailMatch = pathname.match(/^\/production\/([^/]+)$/);
+  if (prodDetailMatch && normMethod === "get") {
+    return mockStore.getOrderDetails(prodDetailMatch[1]);
+  }
 
   // 7. Quality
   if (pathname === "/quality") {
@@ -114,6 +117,10 @@ export function handleMockRequest(url: string, method: string = "get", data?: an
   }
   if (pathname === "/quality/pending" && normMethod === "get") {
     return mockStore.getPendingInspections();
+  }
+  const qcDetailMatch = pathname.match(/^\/quality\/([^/]+)$/);
+  if (qcDetailMatch && normMethod === "get") {
+    return mockStore.getInspectionDetails(qcDetailMatch[1]);
   }
 
   // 8. Dashboard & Reports
@@ -139,31 +146,34 @@ export function handleMockRequest(url: string, method: string = "get", data?: an
     return mockStore.getQualityReport();
   }
   if (pathname.startsWith("/reports/export")) {
-    return "Date,SKU,Material,HS Code,Quantity,Status\n2026-11-02,MAT-COP-001,Copper Tube,7411.10,12000,Normal";
+    return mockStore.exportReportCsv(query.get("type") || "inventory");
   }
 
-  // 9. Audit
+  // 9. Audit & Traceability
   if (pathname.startsWith("/audit/logs") && normMethod === "get") {
     return mockStore.getAuditLogs();
   }
+  const traceProdoMatch = pathname.match(/^\/audit\/trace\/([^/]+)$/);
+  if (traceProdoMatch && normMethod === "get") {
+    return mockStore.getProductionOrderTrace(traceProdoMatch[1]);
+  }
+  const traceMatMatch = pathname.match(/^\/audit\/material\/([^/]+)$/);
+  if (traceMatMatch && normMethod === "get") {
+    return mockStore.getMaterialTrace(traceMatMatch[1]);
+  }
 
-  // 10. Users & Roles (Mock fallback only when VITE_USE_MOCK=true)
+  // 10. Users & Roles
   if (pathname === "/users/roles" && normMethod === "get") {
-    return [
-      { id: "role-admin", name: "Admin", description: "System Administrator" },
-      { id: "role-manager", name: "Manager", description: "Operations Manager" },
-      { id: "role-purchasing", name: "Purchasing", description: "Purchasing Staff" },
-      { id: "role-warehouse", name: "Warehouse", description: "Warehouse Staff" },
-      { id: "role-production", name: "Production", description: "Production Staff" },
-      { id: "role-qc", name: "QC", description: "Quality Control" },
-    ];
+    return mockStore.getRoles();
   }
-  if (pathname === "/users" && normMethod === "get") {
-    return [
-      { id: "u-admin", name: "Admin User", email: "admin@mfg.com", is_active: true, role_id: "role-admin", role_name: "Admin" },
-    ];
+  if (pathname === "/users") {
+    if (normMethod === "get") return mockStore.getUsers();
+    if (normMethod === "post") return mockStore.createUser(payload);
+  }
+  const userMatch = pathname.match(/^\/users\/([^/]+)$/);
+  if (userMatch && normMethod === "patch") {
+    return mockStore.updateUser(userMatch[1], payload);
   }
 
-  // Fallback default
   return [];
 }
