@@ -16,7 +16,13 @@ test.describe("Authentication & RBAC Flows", () => {
     await expect(page.locator("input#password")).toBeVisible();
     await expect(page.getByRole("button", { name: "Access System" })).toBeVisible();
 
-    // Verify all demo role buttons exist
+    // Expand demo role dropdown and verify all demo role buttons appear
+    const demoToggle = page.getByRole("button", { name: /Demo Role Accounts/i });
+    await expect(demoToggle).toBeVisible();
+    await expect(demoToggle).toHaveAttribute("aria-expanded", "false");
+    await demoToggle.click();
+    await expect(demoToggle).toHaveAttribute("aria-expanded", "true");
+
     const demoRoles = ["Admin", "Manager", "Purchasing", "Warehouse", "Production", "Quality"];
     for (const role of demoRoles) {
       await expect(page.getByRole("button", { name: role, exact: true })).toBeVisible();
@@ -25,16 +31,19 @@ test.describe("Authentication & RBAC Flows", () => {
 
   test("quick-fill demo buttons populate email and password fields", async ({ page }) => {
     await page.goto("/login");
+    await page.getByRole("button", { name: /Demo Role Accounts/i }).click();
 
     // Click Purchasing quick-fill
     await page.getByRole("button", { name: "Purchasing", exact: true }).click();
     await expect(page.getByLabel("Work Email")).toHaveValue("purchasing@mfg.com");
     await expect(page.locator("input#password")).toHaveValue("demo123");
+    await expect(page.getByText(/Edit Procurement \(PR\/PO\) & Material Master/i)).toBeVisible();
 
     // Click Warehouse quick-fill
     await page.getByRole("button", { name: "Warehouse", exact: true }).click();
     await expect(page.getByLabel("Work Email")).toHaveValue("warehouse@mfg.com");
     await expect(page.locator("input#password")).toHaveValue("demo123");
+    await expect(page.getByText(/Edit Inventory Stock & Goods Receipts/i)).toBeVisible();
   });
 
   test("shows clear error banner when login credentials fail", async ({ page }) => {
@@ -88,6 +97,7 @@ test.describe("Authentication & RBAC Flows", () => {
     });
 
     await page.goto("/login");
+    await page.getByRole("button", { name: /Demo Role Accounts/i }).click();
     await page.getByRole("button", { name: "Purchasing", exact: true }).click();
     await page.getByRole("button", { name: "Access System" }).click();
 
@@ -140,42 +150,22 @@ test.describe("Authentication & RBAC Flows", () => {
     expect(token).toBeNull();
   });
 
-  test("clicking Sign In inside selected demo account card logs in directly", async ({ page }) => {
-    await page.route("http://localhost:3001/api/auth/login", async (route) => {
-      const body = route.request().postDataJSON();
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          token: "demo-qc-token",
-          user: {
-            id: "u-qc",
-            name: "QC User",
-            email: body.email,
-            role: "QC",
-          },
-        }),
-      });
-    });
-    await page.route("http://localhost:3001/api/dashboard/summary", async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          inventory: { low_stock_items: [] },
-          procurement: { pr_status_counts: {} },
-          production: { order_status_counts: {} },
-          quality: { pending_inspections_count: 0, recent_failed_inspections: [] },
-        }),
-      });
-    });
-
+  test("demo role dropdown toggles smoothly and displays role access summary without extra sign-in button", async ({ page }) => {
     await page.goto("/login");
-    await page.getByRole("button", { name: "Quality", exact: true }).click();
-    await expect(page.getByText("qc@mfg.com")).toBeVisible();
-    await page.getByRole("button", { name: "Sign In", exact: true }).click();
 
-    await expect(page).toHaveURL("/");
-    await expect(page.getByText("QC Access")).toBeVisible();
+    const toggle = page.getByRole("button", { name: /Demo Role Accounts/i });
+    await expect(page.getByRole("button", { name: "Quality", exact: true })).not.toBeVisible();
+
+    await toggle.click();
+    await expect(page.getByRole("button", { name: "Quality", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Quality", exact: true }).click();
+
+    await expect(page.getByText("Quality Access")).toBeVisible();
+    await expect(page.getByText(/Edit Quality Control inspections/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign In", exact: true })).toHaveCount(0);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("button", { name: "Quality", exact: true })).not.toBeVisible();
   });
 });

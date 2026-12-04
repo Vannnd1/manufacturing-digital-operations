@@ -2,37 +2,69 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../store/useAuthStore";
 import { apiClient } from "../api/client";
-import { Factory, LogIn, Eye, EyeOff } from "lucide-react";
+import { Factory, LogIn, Eye, EyeOff, ChevronDown } from "lucide-react";
 import { Button, Input, Label } from "../components/ui";
 
 const currentYear = new Date().getFullYear();
 const SHOW_DEMO_LOGIN = import.meta.env.VITE_ENABLE_DEMO_LOGIN !== "false";
 
 const DEMO_ACCOUNTS = [
-  { role: "Admin", email: "admin@mfg.com", pass: "admin123", scope: "Full platform, RBAC & audit access" },
-  { role: "Manager", email: "manager@mfg.com", pass: "demo123", scope: "PR approvals, operations & OEE overview" },
-  { role: "Purchasing", email: "purchasing@mfg.com", pass: "demo123", scope: "PR/PO creation, suppliers & material master" },
-  { role: "Warehouse", email: "warehouse@mfg.com", pass: "demo123", scope: "Goods receipts, stock & inventory ledger" },
-  { role: "Production", email: "production@mfg.com", pass: "demo123", scope: "Scheduling, BOM reserve & work orders" },
-  { role: "Quality", email: "qc@mfg.com", pass: "demo123", scope: "Quality control gate & lot inspections" },
+  {
+    role: "Admin",
+    email: "admin@mfg.com",
+    pass: "admin123",
+    scope: "Full access: Dashboard, Procurement, Stock, Materials, Manufacturing, QC, People, Reporting, Audit & Settings.",
+  },
+  {
+    role: "Manager",
+    email: "manager@mfg.com",
+    pass: "demo123",
+    scope: "Approve PRs, edit PO/Materials/Production/Reporting; view Stock, QC, People, Audit & Settings.",
+  },
+  {
+    role: "Purchasing",
+    email: "purchasing@mfg.com",
+    pass: "demo123",
+    scope: "Edit Procurement (PR/PO) & Material Master; view Dashboard, Inventory Stock & Reporting.",
+  },
+  {
+    role: "Warehouse",
+    email: "warehouse@mfg.com",
+    pass: "demo123",
+    scope: "Edit Inventory Stock & Goods Receipts (GR); view Dashboard, POs, Materials, Work Orders & Reporting.",
+  },
+  {
+    role: "Production",
+    email: "production@mfg.com",
+    pass: "demo123",
+    scope: "Edit Production Orders & Scheduling; view Dashboard, Stock, Materials, QC & Reporting.",
+  },
+  {
+    role: "Quality",
+    email: "qc@mfg.com",
+    pass: "demo123",
+    scope: "Edit Quality Control inspections; view Dashboard, Stock, Materials, Work Orders & Reporting.",
+  },
 ] as const;
 
 export function Login() {
   const [email, setEmail] = useState(SHOW_DEMO_LOGIN ? "admin@mfg.com" : "");
   const [password, setPassword] = useState(SHOW_DEMO_LOGIN ? "admin123" : "");
   const [showPassword, setShowPassword] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const setAuth = useAuthStore((state) => state.setAuth);
   const navigate = useNavigate();
 
-  const submitCredentials = async (rawEmail: string, rawPassword: string) => {
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
     setError("");
     setLoading(true);
 
     try {
-      const cleanEmail = (rawEmail || "").trim();
-      const cleanPassword = (rawPassword || "").trim();
+      const cleanEmail = (email || "").trim();
+      const cleanPassword = (password || "").trim();
       const { data } = await apiClient.post("/auth/login", { email: cleanEmail, password: cleanPassword });
       setAuth(data.token, data.user);
       navigate("/");
@@ -48,11 +80,6 @@ export function Login() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await submitCredentials(email, password);
   };
 
   const selectedDemo = DEMO_ACCOUNTS.find((d) => d.email.toLowerCase() === email.trim().toLowerCase());
@@ -123,57 +150,81 @@ export function Login() {
           </Button>
         </form>
 
-        {/* Demo Accounts Selector */}
+        {/* Demo Accounts Dropdown Selector */}
         {SHOW_DEMO_LOGIN && (
-          <div className="mt-6 pt-5 border-t border-slate-200 dark:border-stone-800 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-500 dark:text-stone-400 uppercase tracking-wider">
-                Demo Role Accounts
-              </span>
-              <span className="text-[11px] text-slate-400 dark:text-stone-500">
-                Click a role to fill
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {DEMO_ACCOUNTS.map((d) => (
-                <button
-                  key={d.role}
-                  type="button"
-                  onClick={() => {
-                    setEmail(d.email);
-                    setPassword(d.pass);
-                    setError("");
-                  }}
-                  className={`py-2 px-2 text-xs font-medium border text-center transition-colors rounded-lg cursor-pointer ${
-                    email.trim().toLowerCase() === d.email
-                      ? "brand-soft brand-border font-bold"
-                      : "bg-slate-50 dark:bg-stone-900 hover:bg-slate-100 dark:hover:bg-stone-800 border-slate-200 dark:border-stone-700 text-slate-700 dark:text-stone-200"
-                  }`}
-                >
-                  {d.role}
-                </button>
-              ))}
-            </div>
-            {selectedDemo && (
-              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-stone-900/70 border border-slate-200/80 dark:border-stone-800 text-xs">
-                <div className="min-w-0">
-                  <div className="font-mono font-semibold text-slate-800 dark:text-stone-200 truncate">
-                    {selectedDemo.email}
-                  </div>
-                  <div className="text-[11px] text-slate-500 dark:text-stone-400 truncate">
-                    {selectedDemo.scope}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => void submitCredentials(selectedDemo.email, selectedDemo.pass)}
-                  className="shrink-0 px-2.5 py-1 rounded-md brand-bg text-[11px] font-semibold cursor-pointer disabled:opacity-50"
-                >
-                  Sign In
-                </button>
+          <div className="mt-6 pt-5 border-t border-slate-200 dark:border-stone-800">
+            <button
+              type="button"
+              aria-expanded={demoOpen}
+              onClick={() => setDemoOpen((prev) => !prev)}
+              className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-stone-900 hover:bg-slate-100 dark:hover:bg-stone-800 border border-slate-200/90 dark:border-stone-700 text-xs transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-semibold text-slate-700 dark:text-stone-200">
+                  Demo Role Accounts
+                </span>
+                {selectedDemo && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold brand-soft border brand-border">
+                    {selectedDemo.role}
+                  </span>
+                )}
               </div>
-            )}
+              <ChevronDown
+                className={`w-4 h-4 text-slate-400 transition-transform duration-300 ease-out shrink-0 ${
+                  demoOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            <div
+              aria-hidden={!demoOpen}
+              className={`grid transition-all duration-300 ease-out ${
+                demoOpen
+                  ? "grid-rows-[1fr] opacity-100 mt-3 visible"
+                  : "grid-rows-[0fr] opacity-0 mt-0 invisible pointer-events-none"
+              }`}
+            >
+              <div className="overflow-hidden">
+                <div className="space-y-3 pt-0.5">
+                  <div className="grid grid-cols-3 gap-2">
+                    {DEMO_ACCOUNTS.map((d) => (
+                      <button
+                        key={d.role}
+                        type="button"
+                        tabIndex={demoOpen ? 0 : -1}
+                        onClick={() => {
+                          setEmail(d.email);
+                          setPassword(d.pass);
+                          setError("");
+                        }}
+                        className={`py-2 px-2 text-xs font-medium border text-center transition-colors rounded-lg cursor-pointer ${
+                          email.trim().toLowerCase() === d.email
+                            ? "brand-soft brand-border font-bold"
+                            : "bg-slate-50 dark:bg-stone-900 hover:bg-slate-100 dark:hover:bg-stone-800 border-slate-200 dark:border-stone-700 text-slate-700 dark:text-stone-200"
+                        }`}
+                      >
+                        {d.role}
+                      </button>
+                    ))}
+                  </div>
+                  {selectedDemo && (
+                    <div className="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-stone-900/70 border border-slate-200/80 dark:border-stone-800 text-xs space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-slate-800 dark:text-stone-100">
+                          {selectedDemo.role} Access
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-500 dark:text-stone-400">
+                          {selectedDemo.email}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-stone-400 leading-relaxed">
+                        {selectedDemo.scope}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
         )}
       </div>
