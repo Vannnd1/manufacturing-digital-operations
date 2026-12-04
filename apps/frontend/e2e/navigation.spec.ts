@@ -739,4 +739,151 @@ test.describe("Navigation & RBAC Operational Controls", () => {
     expect(boxWithoutScroll).not.toBeNull();
     expect(boxWithoutScroll!.x).toBe(boxWithScroll!.x);
   });
+
+  test("operational tables fit desktop viewport without horizontal clipping of status or actions", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(() => {
+      localStorage.setItem("token", "admin-token-123");
+      localStorage.setItem(
+        "user",
+        JSON.stringify({
+          id: "u-1",
+          name: "Lead Admin",
+          email: "admin@mfg.com",
+          role: "Admin",
+        })
+      );
+    });
+
+    await page.route("http://localhost:3001/api/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      const json = (body: unknown) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+
+      if (path === "/api/dashboard/summary") {
+        return json({
+          inventory: {
+            low_stock_items: [
+              {
+                id: "m-r32",
+                sku: "MAT-ELC-005",
+                name: "Refrigerant R32 (Difluoromethane, 10kg Cylinder)",
+                unit: "cylinder",
+                available_stock: 38,
+                min_stock_threshold: 50,
+              },
+            ],
+          },
+          procurement: { pr_status_counts: {}, po_status_counts: { Issued: 1 } },
+          production: { order_status_counts: { Planned: 1, In_Progress: 1, Completed: 1 } },
+          quality: { pending_inspections_count: 0, recent_failed_inspections: [] },
+        });
+      }
+      if (path === "/api/inventory") {
+        return json([
+          {
+            material_id: "m-r32",
+            sku: "MAT-ELC-005",
+            hs_code: "2903.39.90",
+            name: "Refrigerant R32 (Difluoromethane, 10kg Cylinder)",
+            unit: "cylinder",
+            available_stock: 38,
+            reserved_stock: 10,
+            min_stock_threshold: 50,
+            status: "Low Stock",
+          },
+        ]);
+      }
+      if (path === "/api/procurement/po") {
+        return json([
+          {
+            id: "po-long-01",
+            issue_date: "2026-06-01T09:00:00Z",
+            supplier_name: "PT Daikin Compressor & Refrigerant Indonesia",
+            status: "Issued",
+            items: [
+              {
+                material_name: "Refrigerant R32 (Difluoromethane, 10kg Cylinder)",
+                quantity: 120,
+                unit: "cylinder",
+                unit_price: 88,
+                received_quantity: 0,
+              },
+            ],
+          },
+        ]);
+      }
+      if (path === "/api/production") {
+        return json([
+          {
+            id: "824ce2e2-0000-0000-0000-000000000001",
+            product_sku: "PROD-AC-S10",
+            product_name: "AC Split Standard 1PK (CS-PN10WKJ)",
+            planned_quantity: 250,
+            actual_quantity: 250,
+            status: "Completed",
+          },
+          {
+            id: "4d9ba112-0000-0000-0000-000000000002",
+            product_sku: "PROD-AC-I15",
+            product_name: "AC Split Inverter 1.5PK (CS-XU13WKPJ)",
+            planned_quantity: 120,
+            actual_quantity: null,
+            status: "Planned",
+          },
+          {
+            id: "90a7f312-0000-0000-0000-000000000003",
+            product_sku: "PROD-AC-I10",
+            product_name: "AC Split Inverter 1PK (CS-XU10WKPJ)",
+            planned_quantity: 200,
+            actual_quantity: null,
+            status: "In_Progress",
+          },
+        ]);
+      }
+      return json([]);
+    });
+
+    const assertNoTableOverflow = async () => {
+      const overflowStats = await page.evaluate(() =>
+        Array.from(document.querySelectorAll("table")).map((table) => {
+          const container = table.parentElement;
+          return {
+            scrollWidth: container ? container.scrollWidth : table.scrollWidth,
+            clientWidth: container ? container.clientWidth : table.clientWidth,
+          };
+        })
+      );
+      expect(overflowStats.length).toBeGreaterThan(0);
+      for (const stat of overflowStats) {
+        expect(stat.scrollWidth).toBeLessThanOrEqual(stat.clientWidth);
+      }
+    };
+
+    // 1. Dashboard Critical Inventory Shortages
+    await page.goto("/");
+    await expect(page.getByText("Refrigerant R32 (Difluoromethane, 10kg Cylinder)")).toBeVisible();
+    await assertNoTableOverflow();
+
+    // 2. Inventory Stock
+    await page.goto("/inventory");
+    await expect(page.getByRole("table").getByText("MAT-ELC-005")).toBeVisible();
+    await assertNoTableOverflow();
+
+    // 3. Purchase Orders
+    await page.goto("/procurement?tab=po");
+    await expect(page.getByRole("table").getByText("PT Daikin Compressor & Refrigerant Indonesia")).toBeVisible();
+    await assertNoTableOverflow();
+
+    // 4. Work Orders
+    await page.goto("/production?tab=orders");
+    await expect(page.getByRole("table").getByText("AC Split Inverter 1PK (CS-XU10WKPJ)")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Complete Order" })).toBeVisible();
+    await assertNoTableOverflow();
+
+    // 5. People Roster
+    await page.goto("/staff");
+    await expect(page.getByRole("table").getByText("Staff Member")).toBeVisible();
+    await assertNoTableOverflow();
+  });
 });

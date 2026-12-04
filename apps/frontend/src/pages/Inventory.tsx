@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getInventory, adjustInventory } from "../api/inventory";
 import { Search, AlertTriangle, X, PackagePlus, ArrowRight, Layers, CheckCircle2, ShieldAlert, SlidersHorizontal } from "lucide-react";
-import { PageHeader, Card, Table, Th, Td, Button, Input, Label, Badge, StockLevelBar } from "../components/ui";
+import { PageHeader, Card, Table, Th, Td, Button, Input, Label, Badge, StockLevelBar, STICKY_ACTION_TH, STICKY_ACTION_TD } from "../components/ui";
 import { sanitizeNumberInput } from "../utils/number";
 import { useAuthStore } from "../store/useAuthStore";
 import { usePermissionsStore } from "../store/usePermissionsStore";
@@ -111,7 +111,7 @@ export function Inventory() {
   );
 
   return (
-    <div className="space-y-6 max-w-7xl">
+    <div className="space-y-6">
       {/* ── Page Header with Actions ── */}
       <PageHeader
         title="Inventory Stock"
@@ -336,12 +336,12 @@ export function Inventory() {
             <tr className="border-b border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/60 text-slate-600 dark:text-stone-300">
               <Th>SKU</Th>
               <Th>Material</Th>
-              <Th className="min-w-[160px]">Stock Level vs Reorder</Th>
+              <Th className="min-w-[130px]">Stock Level vs Reorder</Th>
               <Th className="text-right">Available</Th>
               <Th className="text-right">Reserved</Th>
-              <Th className="text-right">Min Threshold</Th>
+              <Th className="text-right">Min</Th>
               <Th>Status</Th>
-              {canManageStock && <Th className="text-right">Actions</Th>}
+              {canManageStock && <Th className={`text-right ${STICKY_ACTION_TH}`}>Actions</Th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100 dark:divide-stone-800/60">
@@ -354,7 +354,7 @@ export function Inventory() {
             ) : (
               filtered.map((m) => (
                 <tr key={m.material_id} className="hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors">
-                  <Td className="font-mono text-xs font-semibold text-slate-600 dark:text-stone-300">
+                  <Td className="font-mono text-xs font-semibold text-slate-600 dark:text-stone-300 whitespace-nowrap">
                     <div>{m.sku}</div>
                     {m.hs_code && (
                       <span className="inline-block mt-0.5 text-[10px] font-mono text-slate-500 dark:text-stone-300 bg-stone-100 dark:bg-stone-800/90 px-1.5 py-0.2 rounded border border-stone-200 dark:border-stone-700/80">
@@ -362,27 +362,27 @@ export function Inventory() {
                       </span>
                     )}
                   </Td>
-                  <Td className="font-medium text-slate-900 dark:text-stone-100">
-                    <div className="font-semibold text-xs text-slate-900 dark:text-stone-100">{m.name}</div>
+                  <Td className="font-medium text-slate-900 dark:text-stone-100 min-w-[150px] max-w-[260px]">
+                    <div className="font-semibold text-xs text-slate-900 dark:text-stone-100 leading-snug">{m.name}</div>
                   </Td>
-                  <Td>
+                  <Td className="min-w-[130px]">
                     <StockLevelBar 
                       current={Number(m.available_stock) || 0}
                       threshold={Number(m.min_stock_threshold) || 0}
                       unit={m.unit}
                     />
                   </Td>
-                  <Td className="text-right font-mono font-bold text-xs text-slate-900 dark:text-stone-100">
+                  <Td className="text-right font-mono font-bold text-xs text-slate-900 dark:text-stone-100 whitespace-nowrap">
                     <span>{m.available_stock}</span> 
                     <span className="text-slate-400 dark:text-stone-500 ml-1 font-normal font-sans text-[11px]">{m.unit}</span>
                   </Td>
-                  <Td className="text-right font-mono text-xs text-slate-500 dark:text-stone-400">
+                  <Td className="text-right font-mono text-xs text-slate-500 dark:text-stone-400 whitespace-nowrap">
                     {m.reserved_stock}
                   </Td>
-                  <Td className="text-right font-mono text-xs text-slate-400 dark:text-stone-500">
+                  <Td className="text-right font-mono text-xs text-slate-400 dark:text-stone-500 whitespace-nowrap">
                     {m.min_stock_threshold}
                   </Td>
-                  <Td>
+                  <Td className="whitespace-nowrap">
                     {m.status === "Low Stock" ? (
                       <Badge variant="warning">Low Stock</Badge>
                     ) : (
@@ -390,7 +390,7 @@ export function Inventory() {
                     )}
                   </Td>
                   {canManageStock && (
-                    <Td className="text-right space-x-1.5">
+                    <Td className={`text-right space-x-1.5 ${STICKY_ACTION_TD}`}>
                       <button 
                         type="button"
                         onClick={() => openAdjustForm(m, "Receipt")} 

@@ -79,18 +79,24 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
 Input.displayName = 'Input';
 
 // Table
+export const STICKY_ACTION_TH =
+  "sticky right-0 z-10 bg-slate-50 dark:bg-stone-900 shadow-[-8px_0_12px_-10px_rgba(15,23,42,0.16)] xl:static xl:bg-transparent xl:shadow-none whitespace-nowrap";
+
+export const STICKY_ACTION_TD =
+  "sticky right-0 z-10 bg-white dark:bg-[#18181B] shadow-[-8px_0_12px_-10px_rgba(15,23,42,0.14)] xl:static xl:bg-transparent xl:shadow-none whitespace-nowrap";
+
 export const Table = ({ children }: { children: React.ReactNode }) => (
   <div className="w-full overflow-x-auto">
-    <table className="w-full text-sm text-left whitespace-nowrap text-slate-800 dark:text-stone-200">{children}</table>
+    <table className="w-full text-sm text-left text-slate-800 dark:text-stone-200">{children}</table>
   </div>
 );
 
 export const Th = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => (
-  <th className={`px-5 py-3 font-medium text-slate-500 dark:text-stone-400 bg-slate-50 dark:bg-stone-900/80 border-b border-slate-200 dark:border-stone-800 uppercase tracking-wider text-xs ${className}`}>{children}</th>
+  <th className={`px-3.5 py-2.5 font-medium text-slate-500 dark:text-stone-400 bg-slate-50 dark:bg-stone-900/80 border-b border-slate-200 dark:border-stone-800 uppercase tracking-wider text-xs whitespace-nowrap ${className}`}>{children}</th>
 );
 
 export const Td = ({ children, className = '', ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) => (
-  <td className={`px-5 py-3 border-b border-slate-100 dark:border-stone-800/80 text-slate-700 dark:text-stone-300 ${className}`} {...props}>{children}</td>
+  <td className={`px-3.5 py-3 border-b border-slate-100 dark:border-stone-800/80 text-slate-700 dark:text-stone-300 align-middle ${className}`} {...props}>{children}</td>
 );
 
 // ── Industrial Visual Primitives ──────────────────────────

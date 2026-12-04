@@ -4,7 +4,7 @@ import { getSuppliers, getPRs, approvePR, getPOs, createPR, createPO, createGR }
 import { getMaterials } from "../api/inventory";
 import { useAuthStore } from "../store/useAuthStore";
 import { usePermissionsStore } from "../store/usePermissionsStore";
-import { PageHeader, Card, Table, Th, Td, Button, Badge, Input } from "../components/ui";
+import { PageHeader, Card, Table, Th, Td, Button, Badge, Input, STICKY_ACTION_TH, STICKY_ACTION_TD } from "../components/ui";
 import { sanitizeNumberInput } from "../utils/number";
 import { Plus, Trash2, X } from "lucide-react";
 
@@ -386,7 +386,7 @@ export function Procurement() {
   // ─── Render ───────────────────────────────────────────────────────────────
 
   return (
-    <div className="space-y-6 max-w-7xl">
+    <div className="space-y-6">
       {/* Page Header with Create PR action */}
       <PageHeader
         title="Procurement Management"
@@ -511,7 +511,7 @@ export function Procurement() {
                   <Th>Requester</Th>
                   <Th>Items</Th>
                   <Th>Status</Th>
-                  <Th className="text-right">Actions</Th>
+                  <Th className={`text-right ${STICKY_ACTION_TH}`}>Actions</Th>
                 </tr>
               </thead>
               <tbody>
@@ -533,16 +533,16 @@ export function Procurement() {
                         : "hover:bg-stone-50/80 dark:hover:bg-stone-800/40"
                     }`}
                   >
-                    <Td className="font-mono text-xs text-slate-500 dark:text-stone-400 font-medium">{pr.id.substring(0, 8)}…</Td>
-                    <Td className="text-slate-700 dark:text-stone-300">{new Date(pr.request_date).toLocaleDateString()}</Td>
-                    <Td className="font-medium text-slate-900 dark:text-stone-100">{pr.requester_name}</Td>
-                    <Td className="text-xs text-slate-600 dark:text-stone-400">
+                    <Td className="font-mono text-xs text-slate-500 dark:text-stone-400 font-medium whitespace-nowrap">{pr.id.substring(0, 8)}…</Td>
+                    <Td className="text-slate-700 dark:text-stone-300 whitespace-nowrap">{new Date(pr.request_date).toLocaleDateString()}</Td>
+                    <Td className="font-medium text-slate-900 dark:text-stone-100 min-w-[120px]">{pr.requester_name}</Td>
+                    <Td className="text-xs text-slate-600 dark:text-stone-400 min-w-[180px] max-w-[340px]">
                       {pr.items && pr.items.length > 0 ? (
                         <ul className="list-disc pl-3 space-y-0.5 max-h-32 overflow-y-auto">
                           {pr.items.map((it: any, idx: number) => (
                             <li key={idx}>
                               <span className="font-medium text-slate-700 dark:text-stone-200">{it.material_name}</span>
-                              <span className="text-slate-400 dark:text-stone-500 ml-1">({it.quantity} {it.unit})</span>
+                              <span className="text-slate-400 dark:text-stone-500 ml-1 whitespace-nowrap">({it.quantity} {it.unit})</span>
                             </li>
                           ))}
                         </ul>
@@ -550,7 +550,7 @@ export function Procurement() {
                         "-"
                       )}
                     </Td>
-                    <Td>
+                    <Td className="whitespace-nowrap">
                       <div className="flex flex-col items-start gap-1">
                         {getStatusBadge(pr.status)}
                         {prActionHint && (
@@ -560,7 +560,7 @@ export function Procurement() {
                         )}
                       </div>
                     </Td>
-                    <Td className="text-right space-x-2">
+                    <Td className={`text-right space-x-2 ${STICKY_ACTION_TD}`}>
                       {pr.status === "Pending" && (user?.role === "Admin" || user?.role === "Manager") && (
                         <div className="flex justify-end gap-2">
                           <Button onClick={() => handleApprovePR(pr.id, "Approved")} variant="success" className="py-1 px-3 text-xs">Approve</Button>
@@ -626,7 +626,7 @@ export function Procurement() {
                   <Th>Supplier</Th>
                   <Th>Items</Th>
                   <Th>Status</Th>
-                  <Th className="text-right">Actions</Th>
+                  <Th className={`text-right ${STICKY_ACTION_TH}`}>Actions</Th>
                 </tr>
               </thead>
               <tbody>
@@ -648,16 +648,16 @@ export function Procurement() {
                         : "hover:bg-stone-50/80 dark:hover:bg-stone-800/40"
                     }`}
                   >
-                    <Td className="font-mono text-xs text-slate-500 dark:text-stone-400 font-medium">{po.id.substring(0, 8)}…</Td>
-                    <Td className="text-slate-700 dark:text-stone-300">{new Date(po.issue_date).toLocaleDateString()}</Td>
-                    <Td className="font-medium text-slate-900 dark:text-stone-100">{po.supplier_name}</Td>
-                    <Td className="text-xs text-slate-600 dark:text-stone-400">
+                    <Td className="font-mono text-xs text-slate-500 dark:text-stone-400 font-medium whitespace-nowrap">{po.id.substring(0, 8)}…</Td>
+                    <Td className="text-slate-700 dark:text-stone-300 whitespace-nowrap">{new Date(po.issue_date).toLocaleDateString()}</Td>
+                    <Td className="font-medium text-slate-900 dark:text-stone-100 min-w-[140px] max-w-[220px]">{po.supplier_name}</Td>
+                    <Td className="text-xs text-slate-600 dark:text-stone-400 min-w-[180px] max-w-[340px]">
                       {po.items && po.items.length > 0 ? (
                         <ul className="list-disc pl-3 space-y-0.5 max-h-32 overflow-y-auto">
                           {po.items.map((it: any, idx: number) => (
                             <li key={idx}>
                               <span className="font-medium text-slate-700 dark:text-stone-200">{it.material_name}</span>
-                              <span className="text-slate-400 dark:text-stone-500 ml-1">
+                              <span className="text-slate-400 dark:text-stone-500 ml-1 whitespace-nowrap">
                                 ({it.quantity} {it.unit} @ ${it.unit_price}
                                 {Number(it.received_quantity) > 0 ? ` · rcvd ${it.received_quantity}/${it.quantity}` : ""})
                               </span>
@@ -668,7 +668,7 @@ export function Procurement() {
                         "-"
                       )}
                     </Td>
-                    <Td>
+                    <Td className="whitespace-nowrap">
                       <div className="flex flex-col items-start gap-1">
                         {getStatusBadge(po.status)}
                         {poActionHint && (
@@ -678,7 +678,7 @@ export function Procurement() {
                         )}
                       </div>
                     </Td>
-                    <Td className="text-right space-x-2">
+                    <Td className={`text-right space-x-2 ${STICKY_ACTION_TD}`}>
                       {(po.status === "Issued" || po.status === "Partially_Received") && (user?.role === "Admin" || user?.role === "Manager" || user?.role === "Warehouse") && (
                         <Button onClick={() => openReceivePO(po)} variant="secondary" className="py-1 px-3 text-xs">
                           {po.status === "Partially_Received" ? "Receive Remaining" : "Receive Goods"}

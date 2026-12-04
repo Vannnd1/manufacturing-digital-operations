@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getMaterials, createMaterial, updateMaterial } from "../api/inventory";
 import { Plus, Search, Edit, X, AlertTriangle, Layers, PackagePlus } from "lucide-react";
-import { PageHeader, Card, Table, Th, Td, Input, Label, Badge, Button } from "../components/ui";
+import { PageHeader, Card, Table, Th, Td, Input, Label, Badge, Button, STICKY_ACTION_TH, STICKY_ACTION_TD } from "../components/ui";
 import { sanitizeNumberInput } from "../utils/number";
 import { UnitSelect } from "../components/UnitSelect";
 import { isCanonicalUnit } from "../constants/uom";
@@ -113,7 +113,7 @@ export function Materials() {
   if (error) return <div className="p-4 bg-red-50 text-red-700 text-sm border-l-4 border-red-500">{error}</div>;
 
   return (
-    <div className="space-y-6 max-w-7xl">
+    <div className="space-y-6">
       {/* ── Page Header ── */}
       <PageHeader 
         title="Material Master" 
@@ -190,7 +190,7 @@ export function Materials() {
               <Th>HS Code</Th>
               <Th className="text-right">Min Stock</Th>
               <Th>Status</Th>
-              <Th className="text-right">Actions</Th>
+              <Th className={`text-right ${STICKY_ACTION_TH}`}>Actions</Th>
             </tr>
           </thead>
           <tbody>
@@ -199,23 +199,23 @@ export function Materials() {
             ) : (
               filteredMaterials.map(m => (
                 <tr key={m.id} className="hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors">
-                  <Td className="font-mono text-xs font-semibold text-slate-600 dark:text-stone-300">{m.sku}</Td>
-                  <Td className="font-medium text-slate-900 dark:text-stone-100">{m.name}</Td>
-                  <Td className="text-slate-500 dark:text-stone-400">{m.unit}</Td>
-                  <Td>
+                  <Td className="font-mono text-xs font-semibold text-slate-600 dark:text-stone-300 whitespace-nowrap">{m.sku}</Td>
+                  <Td className="font-medium text-slate-900 dark:text-stone-100 min-w-[160px] max-w-[300px]">{m.name}</Td>
+                  <Td className="text-slate-500 dark:text-stone-400 whitespace-nowrap">{m.unit}</Td>
+                  <Td className="whitespace-nowrap">
                     {m.hs_code ? (
                       <span className="font-mono text-xs text-slate-700 dark:text-stone-200 bg-slate-100 dark:bg-stone-800/90 border border-slate-200 dark:border-stone-700/80 px-2 py-0.5 rounded shadow-2xs">{m.hs_code}</span>
                     ) : (
                       <span className="text-xs text-stone-400 dark:text-stone-500 italic">—</span>
                     )}
                   </Td>
-                  <Td className="text-right font-medium text-slate-800 dark:text-stone-200">{m.min_stock_threshold}</Td>
-                  <Td>
+                  <Td className="text-right font-medium text-slate-800 dark:text-stone-200 whitespace-nowrap">{m.min_stock_threshold}</Td>
+                  <Td className="whitespace-nowrap">
                     <Badge variant={m.is_active ? 'success' : 'default'}>
                       {m.is_active ? 'Active' : 'Inactive'}
                     </Badge>
                   </Td>
-                  <Td className="text-right">
+                  <Td className={`text-right ${STICKY_ACTION_TD}`}>
                     {canEditMaterials ? (
                       <button onClick={() => openForm(m)} className="text-slate-400 dark:text-stone-500 hover:text-amber-600 dark:hover:text-amber-400 transition-colors p-1 cursor-pointer" title="Edit Material">
                         <Edit className="w-4 h-4" />

@@ -15,7 +15,7 @@ import {
   X,
   UserCheck
 } from "lucide-react";
-import { PageHeader, Card, Button, Input } from "../components/ui";
+import { PageHeader, Card, Button, Input, STICKY_ACTION_TH, STICKY_ACTION_TD } from "../components/ui";
 import { useStaffStore, type StaffMember } from "../store/useStaffStore";
 import { useAuthStore } from "../store/useAuthStore";
 import { usePermissionsStore } from "../store/usePermissionsStore";
@@ -400,23 +400,21 @@ export function Staff() {
       {viewMode === "table" && (
         <Card className="rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-2xs overflow-hidden">
           <div className="w-full overflow-x-auto">
-            <table className="w-full text-sm text-left whitespace-nowrap text-slate-800 dark:text-stone-200">
+            <table className="w-full text-sm text-left text-slate-800 dark:text-stone-200">
               <thead>
-                <tr className="border-b border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/60 text-slate-600 dark:text-stone-400 text-xs font-semibold uppercase tracking-wider">
-                  <th className="py-3 px-4">Employee ID</th>
-                  <th className="py-3 px-4">Staff Member</th>
-                  <th className="py-3 px-4">Department & Line</th>
-                  <th className="py-3 px-4">Assigned Work Center</th>
-                  <th className="py-3 px-4">Shift Schedule</th>
-                  <th className="py-3 px-4">Floor Status</th>
-                  <th className="py-3 px-4">Certifications & Competencies</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                <tr className="border-b border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/60 text-slate-600 dark:text-stone-400 text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
+                  <th className="py-2.5 px-3">Staff Member</th>
+                  <th className="py-2.5 px-3">Department & Work Center</th>
+                  <th className="py-2.5 px-3">Shift Schedule</th>
+                  <th className="py-2.5 px-3">Floor Status</th>
+                  <th className="py-2.5 px-3">Certifications & Competencies</th>
+                  <th className={`py-2.5 px-3 text-right ${STICKY_ACTION_TH}`}>Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100 dark:divide-stone-800/60 text-xs">
                 {filteredStaff.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="text-center py-12 text-slate-400 dark:text-stone-500 italic">
+                    <td colSpan={6} className="text-center py-12 text-slate-400 dark:text-stone-500 italic">
                       No personnel match the selected criteria.
                     </td>
                   </tr>
@@ -426,13 +424,8 @@ export function Staff() {
                       key={member.id}
                       className="hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors"
                     >
-                      {/* Employee ID */}
-                      <td className="py-3 px-4 font-mono font-bold text-slate-600 dark:text-stone-400">
-                        {member.employeeId}
-                      </td>
-
-                      {/* Staff Member (Avatar + Name + Role + Badge) */}
-                      <td className="py-3 px-4">
+                      {/* Staff Member (Avatar + Name + ID + Role + Badge) */}
+                      <td className="py-3 px-3 min-w-[195px] max-w-[250px]">
                         <div 
                           className="flex items-center gap-3 cursor-pointer group"
                           onClick={() => setViewingProfile(member)}
@@ -442,52 +435,50 @@ export function Staff() {
                           >
                             {member.initials}
                           </div>
-                          <div>
-                            <div className="flex items-center gap-1.5">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="font-bold text-slate-900 dark:text-stone-100 group-hover:text-blue-600 dark:group-hover:text-amber-400 transition-colors">
                                 {member.name}
                               </span>
                               {member.badge && (
-                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full brand-bg">
+                                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full brand-bg whitespace-nowrap">
                                   {member.badge}
                                 </span>
                               )}
                             </div>
-                            <p className="text-[11px] text-slate-500 dark:text-stone-400 font-medium">
-                              {member.role}
+                            <p className="text-[11px] text-slate-500 dark:text-stone-400 font-medium leading-snug">
+                              <span className="font-mono font-bold text-slate-600 dark:text-stone-300">{member.employeeId}</span> · {member.role}
                             </p>
                           </div>
                         </div>
                       </td>
 
-                      {/* Department */}
-                      <td className="py-3 px-4">
-                        <span className={`inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${getDeptColor(member.department)}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${getDeptDot(member.department)}`} />
-                          <span>{member.department}</span>
-                        </span>
-                      </td>
-
-                      {/* Work Center */}
-                      <td className="py-3 px-4">
-                        <div className="font-medium text-slate-800 dark:text-stone-200 text-xs">
-                          {member.workCenter}
+                      {/* Department & Work Center */}
+                      <td className="py-3 px-3 min-w-[185px] max-w-[245px]">
+                        <div className="space-y-1">
+                          <span className={`inline-flex items-center gap-1.5 text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap ${getDeptColor(member.department)}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${getDeptDot(member.department)}`} />
+                            <span>{member.department}</span>
+                          </span>
+                          <div className="font-medium text-slate-800 dark:text-stone-200 text-xs leading-snug">
+                            {member.workCenter}
+                          </div>
+                          <span className="text-[10px] text-slate-400 dark:text-stone-500 block">
+                            {member.location}
+                          </span>
                         </div>
-                        <span className="text-[10px] text-slate-400 dark:text-stone-500">
-                          {member.location}
-                        </span>
                       </td>
 
                       {/* Shift Schedule */}
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <div className="flex items-center gap-1.5 text-slate-700 dark:text-stone-300 font-medium">
-                          <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-stone-500" />
+                          <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-stone-500 shrink-0" />
                           <span>{member.shift}</span>
                         </div>
                       </td>
 
                       {/* Floor Status */}
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-3 whitespace-nowrap">
                         <div className="flex items-center gap-2">
                           <span
                             className={`w-2 h-2 rounded-full shrink-0 ${
@@ -510,14 +501,14 @@ export function Staff() {
                       </td>
 
                       {/* Certifications & Competencies */}
-                      <td className="py-3 px-4 max-w-xs">
+                      <td className="py-3 px-3 max-w-[220px]">
                         <div className="flex flex-wrap gap-1">
                           {member.certifications && member.certifications.slice(0, 1).map((cert) => (
                             <span
                               key={cert}
                               className="inline-flex items-center gap-1 text-[9px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800/80"
                             >
-                              <Award className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />
+                              <Award className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400 shrink-0" />
                               <span>{cert}</span>
                             </span>
                           ))}
@@ -538,7 +529,7 @@ export function Staff() {
                       </td>
 
                       {/* Actions */}
-                      <td className="py-3 px-4 text-right">
+                      <td className={`py-3 px-3 text-right ${STICKY_ACTION_TD}`}>
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"

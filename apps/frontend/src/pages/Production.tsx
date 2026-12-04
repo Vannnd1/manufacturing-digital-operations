@@ -31,7 +31,7 @@ import {
   Download,
   CheckCircle
 } from "lucide-react";
-import { PageHeader, Card, Button, Input, Label } from "../components/ui";
+import { PageHeader, Card, Button, Input, Label, STICKY_ACTION_TH, STICKY_ACTION_TD } from "../components/ui";
 import { sanitizeNumberInput } from "../utils/number";
 import { InteractiveGanttSchedule } from "../components/InteractiveGanttSchedule";
 
@@ -511,7 +511,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl">
+    <div className="space-y-6">
       
       {/* ── Page Header with Title, Description, and Actions ── */}
       <PageHeader
@@ -740,24 +740,23 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
           {loading && <div className="p-8 text-slate-500 animate-pulse text-xs">Loading production orders...</div>}
           <Card className="rounded-2xl border border-stone-200/80 dark:border-stone-800 shadow-2xs overflow-hidden">
             <div className="w-full overflow-x-auto">
-              <table className="w-full text-sm text-left whitespace-nowrap text-slate-800 dark:text-stone-200">
+              <table className="w-full text-sm text-left text-slate-800 dark:text-stone-200">
                 <thead>
-                  <tr className="border-b border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/60 text-slate-600 dark:text-stone-400 text-xs font-semibold uppercase tracking-wider">
-                    <th className="py-3 px-4">Order ID</th>
-                    <th className="py-3 px-4">Target Assembly / Product</th>
-                    <th className="py-3 px-4">Work Center & Line</th>
-                    <th className="py-3 px-4">Schedule (Real-Time)</th>
-                    <th className="py-3 px-4 text-right">Planned Qty</th>
-                    <th className="py-3 px-4 text-right">Actual Output</th>
-                    <th className="py-3 px-4">Progress</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                  <tr className="border-b border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/60 text-slate-600 dark:text-stone-400 text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
+                    <th className="py-2.5 px-3">Work Order</th>
+                    <th className="py-2.5 px-3">Work Center & Line</th>
+                    <th className="py-2.5 px-3">Schedule</th>
+                    <th className="py-2.5 px-3 text-right">Planned Qty</th>
+                    <th className="py-2.5 px-3 text-right">Actual Output</th>
+                    <th className="py-2.5 px-3">Progress</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className={`py-2.5 px-3 text-right ${STICKY_ACTION_TH}`}>Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100 dark:divide-stone-800/60 text-xs">
                   {filteredOrders.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="text-center py-12 text-slate-400 dark:text-stone-500 italic">
+                      <td colSpan={8} className="text-center py-12 text-slate-400 dark:text-stone-500 italic">
                         No production orders found matching the filter.
                       </td>
                     </tr>
@@ -767,42 +766,40 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                       const displayId = order.id.startsWith("mo-") ? order.id.toUpperCase() : order.id.slice(0, 8).toUpperCase();
                       return (
                         <tr key={order.id} className="hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors">
-                          {/* Order ID */}
-                          <td className="py-3.5 px-4 font-mono font-bold text-slate-700 dark:text-stone-300">
-                            <span className="px-2 py-0.5 rounded bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700">
-                              {displayId}
-                            </span>
-                          </td>
-
-                          {/* Product */}
-                          <td className="py-3.5 px-4">
-                            <div className="flex flex-col">
-                              <span className="font-bold text-xs text-slate-900 dark:text-stone-100">
+                          {/* Work Order (ID + Product / SKU) */}
+                          <td className="py-3 px-3 min-w-[190px] max-w-[260px]">
+                            <div className="flex flex-col gap-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold text-slate-700 dark:text-stone-300 bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 whitespace-nowrap">
+                                  {displayId}
+                                </span>
+                                <span className="font-mono text-[10px] text-slate-500 dark:text-stone-400 whitespace-nowrap">
+                                  {prodInfo.sku}
+                                </span>
+                              </div>
+                              <span className="font-bold text-xs text-slate-900 dark:text-stone-100 leading-snug">
                                 {prodInfo.name}
-                              </span>
-                              <span className="font-mono text-[10px] text-slate-500 dark:text-stone-400 mt-0.5">
-                                {prodInfo.sku}
                               </span>
                             </div>
                           </td>
 
                           {/* Station / Line */}
-                          <td className="py-3.5 px-4">
+                          <td className="py-3 px-3 min-w-[155px] max-w-[215px]">
                             <div className="flex flex-col">
-                              <span className="font-semibold text-xs text-slate-800 dark:text-stone-200">
+                              <span className="font-semibold text-xs text-slate-800 dark:text-stone-200 whitespace-nowrap">
                                 {prodInfo.workCenterCode}
                               </span>
-                              <span className="text-[11px] text-slate-500 dark:text-stone-400">
+                              <span className="text-[11px] text-slate-500 dark:text-stone-400 leading-snug">
                                 {prodInfo.workCenterName}
                               </span>
                             </div>
                           </td>
 
                           {/* Schedule (Real-Time) */}
-                          <td className="py-3.5 px-4">
+                          <td className="py-3 px-3 min-w-[135px]">
                             <div className="flex flex-col">
-                              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-stone-200">
-                                <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-stone-500" />
+                              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-stone-200 whitespace-nowrap">
+                                <Clock className="w-3.5 h-3.5 text-slate-400 dark:text-stone-500 shrink-0" />
                                 <span>{prodInfo.dateRange}</span>
                               </div>
                               <span className="text-[10px] font-medium text-slate-500 dark:text-stone-400 mt-0.5">
@@ -812,13 +809,13 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                           </td>
 
                           {/* Planned Qty */}
-                          <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-stone-100">
+                          <td className="py-3 px-3 text-right font-mono font-bold text-slate-900 dark:text-stone-100 whitespace-nowrap">
                             {Number(order.planned_quantity).toLocaleString()}{" "}
                             <span className="text-[10px] font-normal text-slate-400">units</span>
                           </td>
 
                           {/* Actual Qty */}
-                          <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-stone-100">
+                          <td className="py-3 px-3 text-right font-mono font-bold text-slate-900 dark:text-stone-100 whitespace-nowrap">
                             {order.actual_quantity !== null && order.actual_quantity !== undefined ? (
                               <span>
                                 {Number(order.actual_quantity).toLocaleString()}{" "}
@@ -830,7 +827,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                           </td>
 
                           {/* Progress */}
-                          <td className="py-3.5 px-4 min-w-[130px]">
+                          <td className="py-3 px-3 min-w-[96px]">
                             <div className="flex items-center justify-between text-[11px] font-mono font-bold mb-1 text-slate-700 dark:text-stone-300">
                               <span>{prodInfo.progress}%</span>
                               <span className="text-[10px] font-sans font-medium text-slate-400">
@@ -860,7 +857,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                           </td>
 
                           {/* Status */}
-                          <td className="py-3.5 px-4 whitespace-nowrap">
+                          <td className="py-3 px-3 whitespace-nowrap">
                             <div className="flex flex-col items-start gap-1">
                               <span
                                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
@@ -899,7 +896,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                           </td>
 
                           {/* Actions */}
-                          <td className="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
+                          <td className={`py-3 px-3 text-right space-x-1.5 ${STICKY_ACTION_TD}`}>
                             {order.status === "Planned" && canCreate && (
                               <Button
                                 onClick={() => openCheck(order)}

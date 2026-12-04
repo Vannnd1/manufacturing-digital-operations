@@ -556,7 +556,7 @@ export function AuditTrail() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl animate-in fade-in duration-150">
+    <div className="space-y-6 animate-in fade-in duration-150">
       <PageHeader
         title="Audit Trail & Traceability"
         description="Inspect immutable compliance logs, physical stock movements, and end-to-end manufacturing lot genealogy."

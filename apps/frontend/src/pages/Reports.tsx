@@ -139,7 +139,7 @@ export function Reports() {
   };
 
   return (
-    <div className="space-y-6 max-w-7xl">
+    <div className="space-y-6">
       {/* ── Page Header ── */}
       <PageHeader
         title="Operational Reporting & Insights"

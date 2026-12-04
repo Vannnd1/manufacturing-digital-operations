@@ -598,7 +598,7 @@ function MainLayout() {
 
         {/* ── Page Content Canvas (with clearance for floating dock on md screens) ── */}
         <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable] bg-[#FAF9F6] dark:bg-[#0F1013] p-4 md:p-8 md:pl-20 transition-colors duration-150">
-          <div className="max-w-7xl mx-auto space-y-4">
+          <div className="max-w-[1536px] mx-auto space-y-4">
             {/* Top Operational Bar (Below Dashboard Header): Breadcrumb Rollback (Left) + Live Telemetry Clock Pill (Right) */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
               {/* Navigation Breadcrumb */}

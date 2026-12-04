@@ -16,7 +16,7 @@ import {
   RefreshCw,
   AlertCircle
 } from "lucide-react";
-import { PageHeader, Card, CardHeader, Table, Th, Td, Badge, Button } from "../components/ui";
+import { PageHeader, Card, CardHeader, Table, Th, Td, Badge, Button, STICKY_ACTION_TH, STICKY_ACTION_TD } from "../components/ui";
 
 /**
  * Standardized numerical formatter for industrial metrics:
@@ -107,7 +107,7 @@ export function Dashboard() {
   // Loading Skeleton State — eliminates layout shift by mimicking the dashboard layout
   if (loading) {
     return (
-      <div className="space-y-6 max-w-7xl animate-pulse">
+      <div className="space-y-6 animate-pulse">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-2">
             <div className="h-7 w-64 bg-slate-200 rounded-none"></div>
@@ -139,7 +139,7 @@ export function Dashboard() {
   // Error State with Retry Action
   if (error) {
     return (
-      <div className="space-y-6 max-w-7xl">
+      <div className="space-y-6">
         <PageHeader 
           title="Operational Command Center" 
           description="Real-time manufacturing operations status, inventory deficit alerts, and critical quality gate events."
@@ -243,7 +243,7 @@ export function Dashboard() {
   ];
 
   return (
-    <div className="space-y-6 max-w-7xl">
+    <div className="space-y-6">
       {/* ── Top Header & Operational Actions Bar ── */}
       <PageHeader 
         title="Operational Command Center" 
@@ -514,21 +514,20 @@ export function Dashboard() {
               </div>
             } 
           />
-          <div className="flex-1 overflow-x-auto">
+          <div className="flex-1">
             <Table>
               <thead>
                 <tr>
                   <Th className="text-left">Material</Th>
-                  <Th className="text-right">Available</Th>
-                  <Th className="text-right">Min Threshold</Th>
+                  <Th className="text-right">Available / Min</Th>
                   <Th className="text-right">Deficit</Th>
-                  <Th className="text-right">Action</Th>
+                  <Th className={`text-right ${STICKY_ACTION_TH}`}>Action</Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {lowStockItems.length === 0 ? (
                   <tr>
-                    <Td colSpan={5} className="text-center py-10 text-slate-500 italic">
+                    <Td colSpan={4} className="text-center py-10 text-slate-500 italic">
                       Stock levels are healthy. No materials are currently below their safety threshold.
                     </Td>
                   </tr>
@@ -541,7 +540,7 @@ export function Dashboard() {
 
                     return (
                       <tr key={item.id} className="hover:bg-slate-50/60 transition-colors">
-                        <Td>
+                        <Td className="min-w-[150px]">
                           <div className="font-medium text-slate-900 leading-snug">{item.name}</div>
                           {item.sku && (
                             <div className="font-mono text-xs text-slate-500 mt-0.5 tracking-tight">
@@ -549,19 +548,15 @@ export function Dashboard() {
                             </div>
                           )}
                         </Td>
-                        <Td className="text-right tabular-nums">
+                        <Td className="text-right tabular-nums whitespace-nowrap">
                           <span className="font-bold text-amber-700">{formatNumber(available)}</span>
-                          <span className="text-slate-400 text-xs ml-1 font-mono">{unit}</span>
+                          <span className="text-slate-400 text-xs font-mono"> / {formatNumber(threshold)} {unit}</span>
                         </Td>
-                        <Td className="text-right tabular-nums text-slate-600 font-mono text-xs">
-                          {formatNumber(threshold)}
-                          <span className="text-slate-400 ml-1">{unit}</span>
-                        </Td>
-                        <Td className="text-right tabular-nums">
+                        <Td className="text-right tabular-nums whitespace-nowrap">
                           <span className="font-semibold text-red-600">{formatNumber(deficit)}</span>
                           <span className="text-slate-400 text-xs ml-1 font-mono">{unit}</span>
                         </Td>
-                        <Td className="text-right">
+                        <Td className={`text-right ${STICKY_ACTION_TD}`}>
                           <Link
                             to="/procurement"
                             className="inline-flex items-center text-xs font-semibold text-amber-700 hover:text-amber-900 hover:underline"
@@ -599,14 +594,14 @@ export function Dashboard() {
               </div>
             } 
           />
-          <div className="flex-1 overflow-x-auto">
+          <div className="flex-1">
             <Table>
               <thead>
                 <tr>
                   <Th className="text-left">Date</Th>
                   <Th className="text-left">Product</Th>
                   <Th className="text-right">Failed Qty</Th>
-                  <Th className="text-right">Action</Th>
+                  <Th className={`text-right ${STICKY_ACTION_TH}`}>Action</Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -624,7 +619,7 @@ export function Dashboard() {
                         <Td className="text-slate-500 font-mono text-xs whitespace-nowrap">
                           {item.inspection_date ? new Date(item.inspection_date).toLocaleDateString() : "—"}
                         </Td>
-                        <Td>
+                        <Td className="min-w-[140px]">
                           <div className="font-medium text-slate-900 leading-snug">{item.product_name}</div>
                           {item.product_sku && (
                             <div className="font-mono text-xs text-slate-500 mt-0.5 tracking-tight">
@@ -632,11 +627,11 @@ export function Dashboard() {
                             </div>
                           )}
                         </Td>
-                        <Td className="text-right tabular-nums">
+                        <Td className="text-right tabular-nums whitespace-nowrap">
                           <span className="font-bold text-red-600">{formatNumber(failQty)}</span>
                           <span className="text-slate-400 text-xs ml-1 font-mono">units</span>
                         </Td>
-                        <Td className="text-right">
+                        <Td className={`text-right ${STICKY_ACTION_TD}`}>
                           <Link
                             to="/quality"
                             className="inline-flex items-center text-xs font-semibold text-red-700 hover:text-red-900 hover:underline"
