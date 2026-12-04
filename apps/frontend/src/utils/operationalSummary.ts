@@ -1,5 +1,5 @@
 export interface OperationalAlertItem {
-  id: "stock" | "procurement" | "production" | "quality";
+  id: "stock" | "procurement" | "production" | "pending_qc" | "quality";
   to: "/inventory" | "/procurement" | "/production" | "/quality";
   moduleName: "Inventory & Stock" | "Procurement & POs" | "Production Orders" | "Quality Control";
   title: string;
@@ -10,6 +10,8 @@ export interface OperationalAlertItem {
 export interface OperationalSummaryCounts {
   procurement: number;
   stock: number;
+  productionActive: number;
+  qualityPending: number;
   manufacturing: number;
   alerts: OperationalAlertItem[];
 }
@@ -19,14 +21,22 @@ export interface OperationalSummaryCounts {
  */
 export function computeOperationalSummary(summary: any): OperationalSummaryCounts {
   if (!summary) {
-    return { procurement: 0, stock: 0, manufacturing: 0, alerts: [] };
+    return {
+      procurement: 0,
+      stock: 0,
+      productionActive: 0,
+      qualityPending: 0,
+      manufacturing: 0,
+      alerts: [],
+    };
   }
 
-  // Fallback support when running in explicit VITE_USE_MOCK=true mode
+  // Fallback support when running in explicit VITE_USE_MOCK=true mode with legacy KPI shape
   if (summary.kpis && !summary.inventory && !summary.procurement) {
     const stock = Number(summary.kpis.low_stock_alerts || 0);
     const procurement = Number(summary.kpis.pending_purchase_requisitions || 0);
-    const manufacturing = Number(summary.kpis.active_production_orders || 0);
+    const productionActive = Number(summary.kpis.active_production_orders || 0);
+    const qualityPending = 0;
     const alerts: OperationalAlertItem[] = [];
 
     if (stock > 0) {
@@ -49,18 +59,25 @@ export function computeOperationalSummary(summary: any): OperationalSummaryCount
         count: procurement,
       });
     }
-    if (manufacturing > 0) {
+    if (productionActive > 0) {
       alerts.push({
         id: "production",
         to: "/production",
         moduleName: "Production Orders",
-        title: `${manufacturing} active work ${manufacturing === 1 ? "order" : "orders"}`,
+        title: `${productionActive} active work ${productionActive === 1 ? "order" : "orders"}`,
         subtitle: "Production lines executing active orders",
-        count: manufacturing,
+        count: productionActive,
       });
     }
 
-    return { procurement, stock, manufacturing, alerts };
+    return {
+      procurement,
+      stock,
+      productionActive,
+      qualityPending,
+      manufacturing: productionActive,
+      alerts,
+    };
   }
 
   const lowStockItems: any[] = Array.isArray(summary.inventory?.low_stock_items)
@@ -77,7 +94,9 @@ export function computeOperationalSummary(summary: any): OperationalSummaryCount
   const prodoCounts = summary.production?.order_status_counts ?? {};
   const plannedOrders = Number(prodoCounts["Planned"] || 0);
   const activeFloorOrders = Number(prodoCounts["Ready"] || 0) + Number(prodoCounts["In_Progress"] || 0);
-  const manufacturing = plannedOrders + activeFloorOrders;
+  const productionActive = plannedOrders + activeFloorOrders;
+  const qualityPending = Number(summary.quality?.pending_inspections_count || 0);
+  const manufacturing = productionActive + qualityPending;
 
   const failedInspections: any[] = Array.isArray(summary.quality?.recent_failed_inspections)
     ? summary.quality.recent_failed_inspections
@@ -116,14 +135,25 @@ export function computeOperationalSummary(summary: any): OperationalSummaryCount
     });
   }
 
-  if (manufacturing > 0) {
+  if (productionActive > 0) {
     alerts.push({
       id: "production",
       to: "/production",
       moduleName: "Production Orders",
-      title: `${manufacturing} active work ${manufacturing === 1 ? "order" : "orders"}`,
+      title: `${productionActive} active work ${productionActive === 1 ? "order" : "orders"}`,
       subtitle: `${plannedOrders} planned · ${activeFloorOrders} ready / running`,
-      count: manufacturing,
+      count: productionActive,
+    });
+  }
+
+  if (qualityPending > 0) {
+    alerts.push({
+      id: "pending_qc",
+      to: "/quality",
+      moduleName: "Quality Control",
+      title: `${qualityPending} ${qualityPending === 1 ? "batch" : "batches"} awaiting QC inspection`,
+      subtitle: "Review completed output in Quality Control",
+      count: qualityPending,
     });
   }
 
@@ -138,5 +168,5 @@ export function computeOperationalSummary(summary: any): OperationalSummaryCount
     });
   }
 
-  return { procurement, stock, manufacturing, alerts };
+  return { procurement, stock, productionActive, qualityPending, manufacturing, alerts };
 }

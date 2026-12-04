@@ -135,6 +135,11 @@ function getOrderScheduleInfo(order: any, idx: number) {
 
 export function Production({ defaultTab = "scheduling" }: ProductionProps) {
   const { user } = useAuthStore();
+  const { canAccess, canEdit } = usePermissionsStore();
+  const canAccessProduction = canAccess(user?.role, "Production Orders");
+  const canAccessQuality = canAccess(user?.role, "Quality Control");
+  const canEditProduction = canEdit(user?.role, "Production Orders");
+  const canEditQuality = canEdit(user?.role, "Quality Control");
 
   // ── Sub-Page Navigation State ───────────────────────────────────────────
   const [activeSubPage, setActiveSubPage] = useState<"scheduling" | "orders" | "quality">(defaultTab);
@@ -221,8 +226,13 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
       });
   }, []);
 
-  // Fetch production orders
+  // Fetch production orders eagerly when user can access Production Orders
   useEffect(() => {
+    if (!canAccessProduction) {
+      setOrders([]);
+      setLoading(false);
+      return;
+    }
     const fetchOrders = async () => {
       try {
         setLoading(true);
@@ -234,22 +244,29 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
       }
     };
     fetchOrders();
-  }, [refresh]);
+  }, [refresh, canAccessProduction]);
 
-  // Fetch quality records
+  // Fetch quality records eagerly so Quality Control & Pending Inspections badges stay live
   useEffect(() => {
-    if (activeSubPage !== "quality") return;
+    if (!canAccessQuality) {
+      setPendingInspections([]);
+      setInspections([]);
+      setQualityLoading(false);
+      return;
+    }
     const fetchQuality = async () => {
       setQualityLoading(true);
       setQualityError("");
       try {
-        if (qualityTab === "Inspections") {
-          const res = await getInspections();
-          setInspections(Array.isArray(res) ? res : []);
+        const [pendingRes, inspectionsRes] = await Promise.allSettled([
+          getPendingInspections(),
+          getInspections(),
+        ]);
+        if (pendingRes.status === "fulfilled") {
+          setPendingInspections(Array.isArray(pendingRes.value) ? pendingRes.value : []);
         }
-        if (qualityTab === "Pending") {
-          const res = await getPendingInspections();
-          setPendingInspections(Array.isArray(res) ? res : []);
+        if (inspectionsRes.status === "fulfilled") {
+          setInspections(Array.isArray(inspectionsRes.value) ? inspectionsRes.value : []);
         }
       } catch (err: any) {
         console.warn("Quality records fetch notice:", err);
@@ -258,7 +275,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
       }
     };
     fetchQuality();
-  }, [activeSubPage, qualityTab, refresh]);
+  }, [refresh, canAccessQuality]);
 
   // ── Create Production Order Handlers ───────────────────────────────────
 
@@ -449,16 +466,17 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
   const inProductionCount = orders.filter(o => o.status === "Ready" || o.status === "In_Progress").length;
   const plannedCount = orders.filter(o => o.status === "Planned").length;
   const completedCount = orders.filter(o => o.status === "Completed").length;
+  const activeWorkOrdersCount = inProductionCount + plannedCount;
+  const failedInspectionsCount = inspections.filter(ins => Number(ins.fail_quantity) > 0).length;
 
   const filteredOrders = orders.filter(o => {
     if (filterStatus === "all") return true;
+    if (filterStatus === "needs_action") {
+      return o.status === "Planned" || o.status === "Ready" || o.status === "In_Progress";
+    }
     if (filterStatus === "in_production") return o.status === "Ready" || o.status === "In_Progress";
     return o.status.toLowerCase() === filterStatus.toLowerCase();
   });
-
-  const { canEdit } = usePermissionsStore();
-  const canEditProduction = canEdit(user?.role, "Production Orders");
-  const canEditQuality = canEdit(user?.role, "Quality Control");
 
   const canCreate = canEditProduction;
   const canInspect = canEditQuality;
@@ -511,50 +529,88 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
       />
 
       {/* ── Sub-Navigation Capsule Bar ── */}
-      <div className="flex items-center p-1 bg-stone-100 dark:bg-stone-900 rounded-full border border-stone-200/80 dark:border-stone-800 shadow-2xs w-fit">
-        <button
-          type="button"
-          onClick={() => setActiveSubPage("scheduling")}
-          className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-            activeSubPage === "scheduling"
-              ? "brand-bg shadow-xs font-bold"
-              : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
-          }`}
-        >
-          Scheduling
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSubPage("orders")}
-          className={`px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-            activeSubPage === "orders"
-              ? "brand-bg shadow-xs font-bold"
-              : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
-          }`}
-        >
-          <span>Work orders</span>
-          <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
-            activeSubPage === "orders" ? "brand-chip" : "bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-200"
-          }`}>
-            {orders.length}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSubPage("quality")}
-          className={`px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-            activeSubPage === "quality"
-              ? "brand-bg shadow-xs font-bold"
-              : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
-          }`}
-        >
-          <span>Quality control</span>
-          <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
-            activeSubPage === "quality" ? "brand-chip" : "bg-emerald-600 text-white"
-          }`}>
-            Gate
-          </span>
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center p-1 bg-stone-100 dark:bg-stone-900 rounded-full border border-stone-200/80 dark:border-stone-800 shadow-2xs w-fit">
+          <button
+            type="button"
+            onClick={() => setActiveSubPage("scheduling")}
+            className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+              activeSubPage === "scheduling"
+                ? "brand-bg shadow-xs font-bold"
+                : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            Scheduling
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSubPage("orders")}
+            className={`px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+              activeSubPage === "orders"
+                ? "brand-bg shadow-xs font-bold"
+                : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            <span>Work orders</span>
+            {activeWorkOrdersCount > 0 && (
+              <span
+                aria-label={`Work orders notifications: ${activeWorkOrdersCount}`}
+                className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
+                  activeSubPage === "orders" ? "brand-chip" : "brand-bg shadow-2xs"
+                }`}
+              >
+                {activeWorkOrdersCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSubPage("quality")}
+            className={`px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+              activeSubPage === "quality"
+                ? "brand-bg shadow-xs font-bold"
+                : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            <span>Quality control</span>
+            {pendingInspections.length > 0 ? (
+              <span
+                aria-label={`Quality control notifications: ${pendingInspections.length}`}
+                className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
+                  activeSubPage === "quality" ? "brand-chip" : "brand-bg shadow-2xs"
+                }`}
+              >
+                {pendingInspections.length}
+              </span>
+            ) : (
+              <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
+                activeSubPage === "quality" ? "brand-chip" : "bg-emerald-600 text-white"
+              }`}>
+                Gate
+              </span>
+            )}
+          </button>
+        </div>
+
+        {((canAccessProduction && activeWorkOrdersCount > 0) || (canAccessQuality && pendingInspections.length > 0)) && (
+          <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-stone-300 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 px-3 py-1.5 rounded-full">
+            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+            <span>
+              Needs attention:{" "}
+              {canAccessProduction && (
+                <strong className="font-semibold text-slate-900 dark:text-white">
+                  {activeWorkOrdersCount} Orders
+                </strong>
+              )}
+              {canAccessProduction && canAccessQuality && " · "}
+              {canAccessQuality && (
+                <strong className="font-semibold text-slate-900 dark:text-white">
+                  {pendingInspections.length} Pending QC
+                </strong>
+              )}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* ── Sub-Page 1: Scheduling (Interactive Visual Timeline Gantt Board) ── */}
@@ -636,19 +692,34 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
           </div>
 
           {/* Filter Pills */}
-          <div className="flex items-center gap-1.5 p-1 bg-stone-100 dark:bg-stone-900 rounded-full border border-stone-200/80 dark:border-stone-800 w-fit">
-            {(["all", "in_production", "planned", "completed"] as const).map(statusKey => (
+          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-stone-100 dark:bg-stone-900 rounded-full border border-stone-200/80 dark:border-stone-800 w-fit">
+            {[
+              { id: "all", label: "All", count: orders.length },
+              { id: "needs_action", label: "Needs action", count: activeWorkOrdersCount },
+              { id: "in_production", label: "In production", count: inProductionCount },
+              { id: "planned", label: "Planned", count: plannedCount },
+              { id: "completed", label: "Completed", count: completedCount },
+            ].map(pill => (
               <button
-                key={statusKey}
+                key={pill.id}
                 type="button"
-                onClick={() => setFilterStatus(statusKey)}
-                className={`px-3.5 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer capitalize ${
-                  filterStatus === statusKey
+                onClick={() => setFilterStatus(pill.id)}
+                className={`px-3.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  filterStatus === pill.id
                     ? "bg-slate-900 dark:bg-stone-800 text-white shadow-2xs font-bold"
                     : "text-slate-600 dark:text-stone-400 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
-                {statusKey.replace("_", " ")}
+                <span>{pill.label}</span>
+                <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
+                  filterStatus === pill.id
+                    ? "bg-white/20 text-white"
+                    : pill.id === "needs_action" && pill.count > 0
+                      ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
+                      : "bg-stone-200/80 dark:bg-stone-800 text-stone-600 dark:text-stone-300"
+                }`}>
+                  {pill.count}
+                </span>
               </button>
             ))}
           </div>
@@ -779,30 +850,41 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
 
                           {/* Status */}
                           <td className="py-3.5 px-4 whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
-                                order.status === "Completed"
-                                  ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80"
-                                  : order.status === "In_Progress"
-                                  ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/80"
-                                  : order.status === "Ready"
-                                  ? "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80"
-                                  : "bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-stone-700"
-                              }`}
-                            >
+                            <div className="flex flex-col items-start gap-1">
                               <span
-                                className={`w-1.5 h-1.5 rounded-full ${
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${
                                   order.status === "Completed"
-                                    ? "bg-emerald-500"
+                                    ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80"
                                     : order.status === "In_Progress"
-                                    ? "bg-blue-500 animate-pulse"
+                                    ? "bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/80"
                                     : order.status === "Ready"
-                                    ? "bg-amber-500"
-                                    : "bg-stone-400"
+                                    ? "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/80"
+                                    : "bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-stone-700"
                                 }`}
-                              />
-                              <span>{order.status === "In_Progress" ? "In Progress" : order.status}</span>
-                            </span>
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${
+                                    order.status === "Completed"
+                                      ? "bg-emerald-500"
+                                      : order.status === "In_Progress"
+                                      ? "bg-blue-500 animate-pulse"
+                                      : order.status === "Ready"
+                                      ? "bg-amber-500"
+                                      : "bg-stone-400"
+                                  }`}
+                                />
+                                <span>{order.status === "In_Progress" ? "In Progress" : order.status}</span>
+                              </span>
+                              {order.status !== "Completed" && (
+                                <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                                  {order.status === "Planned"
+                                    ? "Needs BOM check"
+                                    : order.status === "Ready"
+                                      ? "Ready to produce"
+                                      : "Needs output completion"}
+                                </span>
+                              )}
+                            </div>
                           </td>
 
                           {/* Actions */}
@@ -865,20 +947,36 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
             <button 
               type="button"
               onClick={() => setQualityTab("Pending")} 
-              className={`px-4 py-1.5 text-xs font-semibold rounded-full transition-all cursor-pointer ${
+              className={`px-4 py-1.5 text-xs font-semibold rounded-full flex items-center gap-1.5 transition-all cursor-pointer ${
                 qualityTab === "Pending" ? "bg-white dark:bg-stone-800 text-slate-900 dark:text-white shadow-xs font-bold" : "text-slate-500 dark:text-stone-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
-              Pending Inspections
+              <span>Pending Inspections</span>
+              {pendingInspections.length > 0 && (
+                <span
+                  aria-label={`Pending Inspections notifications: ${pendingInspections.length}`}
+                  className="text-[10px] font-bold rounded-full px-1.5 py-0.2 bg-amber-500 text-white"
+                >
+                  {pendingInspections.length}
+                </span>
+              )}
             </button>
             <button 
               type="button"
               onClick={() => setQualityTab("Inspections")} 
-              className={`px-4 py-1.5 text-xs font-semibold rounded-full transition-all cursor-pointer ${
+              className={`px-4 py-1.5 text-xs font-semibold flex items-center gap-1.5 rounded-full transition-all cursor-pointer ${
                 qualityTab === "Inspections" ? "bg-white dark:bg-stone-800 text-slate-900 dark:text-white shadow-xs font-bold" : "text-slate-500 dark:text-stone-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
-              Inspection Records
+              <span>Inspection Records</span>
+              <span className="text-[10px] font-bold rounded-full px-1.5 py-0.2 bg-stone-200 dark:bg-stone-700 text-stone-700 dark:text-stone-200">
+                {inspections.length}
+              </span>
+              {failedInspectionsCount > 0 && (
+                <span className="text-[10px] font-bold rounded-full px-1.5 py-0.2 bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-200/80 dark:border-red-800/70">
+                  {failedInspectionsCount} defect
+                </span>
+              )}
             </button>
           </div>
 

@@ -33,6 +33,8 @@ export function Procurement() {
   const canApprovePR = canEditModule && Boolean(!user || ["Admin", "Manager"].includes(user.role));
 
   const [activeTab, setActiveTab] = useState<"PR" | "PO" | "Supplier">("PR");
+  const [prFilter, setPrFilter] = useState<"all" | "action" | "Pending" | "Approved">("all");
+  const [poFilter, setPoFilter] = useState<"all" | "action" | "Completed">("all");
 
   const [prs, setPrs] = useState<any[]>([]);
   const [pos, setPos] = useState<any[]>([]);
@@ -74,22 +76,33 @@ export function Procurement() {
       .catch(() => {});
   }, []);
 
+  // ── Fetch all procurement sub-tab data eagerly so sub-tab notification counts stay in sync ──
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true);
       setError("");
       setActionError("");
       try {
-        if (activeTab === "PR") setPrs(await getPRs());
-        if (activeTab === "PO") setPos(await getPOs());
-        if (activeTab === "Supplier") setSuppliers(await getSuppliers());
+        const [prRes, poRes, supplierRes] = await Promise.allSettled([
+          getPRs(),
+          getPOs(),
+          getSuppliers(),
+        ]);
+        if (prRes.status === "fulfilled") setPrs(Array.isArray(prRes.value) ? prRes.value : []);
+        if (poRes.status === "fulfilled") setPos(Array.isArray(poRes.value) ? poRes.value : []);
+        if (supplierRes.status === "fulfilled") {
+          setSuppliers(Array.isArray(supplierRes.value) ? supplierRes.value : []);
+        }
+        if (prRes.status === "rejected" && poRes.status === "rejected") {
+          console.warn("Procurement data notice:", prRes.reason, poRes.reason);
+        }
       } catch (err: any) {
         console.warn("Procurement data notice:", err);
       }
       setLoading(false);
     };
     fetchData();
-  }, [activeTab, refresh]);
+  }, [refresh]);
 
   const handleApprovePR = async (id: string, status: "Approved" | "Rejected") => {
     if (!canApprovePR) return;
@@ -339,6 +352,26 @@ export function Procurement() {
     }
   };
 
+  const pendingPrCount = prs.filter((pr) => pr.status === "Pending").length;
+  const approvedPrCount = prs.filter((pr) => pr.status === "Approved").length;
+  const openPrCount = pendingPrCount + approvedPrCount;
+  const openPoCount = pos.filter(
+    (po) => po.status === "Issued" || po.status === "Partially_Received"
+  ).length;
+  const completedPoCount = pos.filter((po) => po.status === "Completed").length;
+
+  const filteredPrs = prs.filter((pr) => {
+    if (prFilter === "action") return pr.status === "Pending" || pr.status === "Approved";
+    if (prFilter === "Pending" || prFilter === "Approved") return pr.status === prFilter;
+    return true;
+  });
+
+  const filteredPos = pos.filter((po) => {
+    if (poFilter === "action") return po.status === "Issued" || po.status === "Partially_Received";
+    if (poFilter === "Completed") return po.status === "Completed";
+    return true;
+  });
+
   // ─── Render ───────────────────────────────────────────────────────────────
 
   return (
@@ -368,24 +401,51 @@ export function Procurement() {
       />
 
       {/* Sub-Navigation Pill Tabs */}
-      <div className="flex items-center gap-1.5 p-1 bg-stone-100 dark:bg-stone-900 rounded-full border border-stone-200/80 dark:border-stone-800 w-fit shadow-2xs">
-        {[
-          { id: "PR" as const, label: "Purchase Requests" },
-          { id: "PO" as const, label: "Purchase Orders" },
-          { id: "Supplier" as const, label: "Suppliers" },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-1.5 text-xs font-semibold rounded-full transition-all cursor-pointer ${
-              activeTab === tab.id
-                ? "brand-bg shadow-xs font-bold"
-                : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 p-1 bg-stone-100 dark:bg-stone-900 rounded-full border border-stone-200/80 dark:border-stone-800 w-fit shadow-2xs">
+          {[
+            { id: "PR" as const, label: "Purchase Requests", count: openPrCount },
+            { id: "PO" as const, label: "Purchase Orders", count: openPoCount },
+            { id: "Supplier" as const, label: "Suppliers", count: 0 },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-4 py-1.5 text-xs font-semibold rounded-full flex items-center gap-1.5 transition-all cursor-pointer ${
+                activeTab === tab.id
+                  ? "brand-bg shadow-xs font-bold"
+                  : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
+              }`}
+            >
+              <span>{tab.label}</span>
+              {tab.count > 0 && (
+                <span
+                  aria-label={`${tab.label} notifications: ${tab.count}`}
+                  className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
+                    activeTab === tab.id ? "brand-chip" : "brand-bg shadow-2xs"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+        {(openPrCount > 0 || openPoCount > 0) && (
+          <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-stone-300 bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 px-3 py-1.5 rounded-full">
+            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+            <span>
+              Needs attention:{" "}
+              <strong className="font-semibold text-slate-900 dark:text-white">
+                {openPrCount} PR
+              </strong>{" "}
+              &middot;{" "}
+              <strong className="font-semibold text-slate-900 dark:text-white">
+                {openPoCount} PO
+              </strong>
+            </span>
+          </div>
+        )}
       </div>
 
       {loading && <div className="p-8 text-slate-500 animate-pulse">Loading procurement data...</div>}
@@ -399,115 +459,228 @@ export function Procurement() {
 
       {/* PR table */}
       {!loading && !error && activeTab === "PR" && (
-        <Card>
-          <Table>
-            <thead>
-              <tr>
-                <Th>PR ID</Th>
-                <Th>Date</Th>
-                <Th>Requester</Th>
-                <Th>Items</Th>
-                <Th>Status</Th>
-                <Th className="text-right">Actions</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {prs.length === 0 ? (
-                <tr><Td colSpan={6} className="text-center py-8 text-slate-500 dark:text-stone-400 italic">No Purchase Requests found.</Td></tr>
-              ) : prs.map(pr => (
-                <tr key={pr.id} className="hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors">
-                  <Td className="font-mono text-xs text-slate-500 dark:text-stone-400 font-medium">{pr.id.substring(0, 8)}…</Td>
-                  <Td className="text-slate-700 dark:text-stone-300">{new Date(pr.request_date).toLocaleDateString()}</Td>
-                  <Td className="font-medium text-slate-900 dark:text-stone-100">{pr.requester_name}</Td>
-                  <Td className="text-xs text-slate-600 dark:text-stone-400">
-                    {pr.items && pr.items.length > 0 ? (
-                      <ul className="list-disc pl-3 space-y-0.5 max-h-32 overflow-y-auto">
-                        {pr.items.map((it: any, idx: number) => (
-                          <li key={idx}>
-                            <span className="font-medium text-slate-700 dark:text-stone-200">{it.material_name}</span>
-                            <span className="text-slate-400 dark:text-stone-500 ml-1">({it.quantity} {it.unit})</span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      "-"
-                    )}
-                  </Td>
-                  <Td>{getStatusBadge(pr.status)}</Td>
-                  <Td className="text-right space-x-2">
-                    {pr.status === "Pending" && (user?.role === "Admin" || user?.role === "Manager") && (
-                      <div className="flex justify-end gap-2">
-                        <Button onClick={() => handleApprovePR(pr.id, "Approved")} variant="success" className="py-1 px-3 text-xs">Approve</Button>
-                        <Button onClick={() => handleApprovePR(pr.id, "Rejected")} variant="danger" className="py-1 px-3 text-xs">Reject</Button>
-                      </div>
-                    )}
-                    {pr.status === "Approved" && (user?.role === "Admin" || user?.role === "Manager" || user?.role === "Purchasing") && (
-                      <div className="flex justify-end">
-                        <Button onClick={() => openCreatePO(pr)} variant="primary" className="py-1 px-3 text-xs">
-                          Create PO
-                        </Button>
-                      </div>
-                    )}
-                  </Td>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-stone-100 dark:bg-stone-900 rounded-full border border-stone-200/80 dark:border-stone-800 w-fit">
+            {[
+              { id: "all" as const, label: "All", count: prs.length },
+              { id: "action" as const, label: "Needs action", count: openPrCount },
+              { id: "Pending" as const, label: "Pending approval", count: pendingPrCount },
+              { id: "Approved" as const, label: "Ready for PO", count: approvedPrCount },
+            ].map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setPrFilter(pill.id)}
+                className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  prFilter === pill.id
+                    ? "bg-slate-900 dark:bg-stone-800 text-white shadow-2xs font-bold"
+                    : "text-slate-600 dark:text-stone-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                <span>{pill.label}</span>
+                <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
+                  prFilter === pill.id
+                    ? "bg-white/20 text-white"
+                    : pill.id === "action" && pill.count > 0
+                      ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
+                      : "bg-stone-200/80 dark:bg-stone-800 text-stone-600 dark:text-stone-300"
+                }`}>
+                  {pill.count}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <Card>
+            <Table>
+              <thead>
+                <tr>
+                  <Th>PR ID</Th>
+                  <Th>Date</Th>
+                  <Th>Requester</Th>
+                  <Th>Items</Th>
+                  <Th>Status</Th>
+                  <Th className="text-right">Actions</Th>
                 </tr>
-              ))}
-            </tbody>
-          </Table>
-        </Card>
+              </thead>
+              <tbody>
+                {filteredPrs.length === 0 ? (
+                  <tr><Td colSpan={6} className="text-center py-8 text-slate-500 dark:text-stone-400 italic">No Purchase Requests found.</Td></tr>
+                ) : filteredPrs.map(pr => {
+                  const prActionHint =
+                    pr.status === "Pending"
+                      ? "Needs approval"
+                      : pr.status === "Approved"
+                        ? "Ready for PO"
+                        : null;
+                  return (
+                  <tr
+                    key={pr.id}
+                    className={`transition-colors ${
+                      prActionHint
+                        ? "bg-amber-50/40 dark:bg-amber-950/15 hover:bg-amber-50/70 dark:hover:bg-amber-950/25"
+                        : "hover:bg-stone-50/80 dark:hover:bg-stone-800/40"
+                    }`}
+                  >
+                    <Td className="font-mono text-xs text-slate-500 dark:text-stone-400 font-medium">{pr.id.substring(0, 8)}…</Td>
+                    <Td className="text-slate-700 dark:text-stone-300">{new Date(pr.request_date).toLocaleDateString()}</Td>
+                    <Td className="font-medium text-slate-900 dark:text-stone-100">{pr.requester_name}</Td>
+                    <Td className="text-xs text-slate-600 dark:text-stone-400">
+                      {pr.items && pr.items.length > 0 ? (
+                        <ul className="list-disc pl-3 space-y-0.5 max-h-32 overflow-y-auto">
+                          {pr.items.map((it: any, idx: number) => (
+                            <li key={idx}>
+                              <span className="font-medium text-slate-700 dark:text-stone-200">{it.material_name}</span>
+                              <span className="text-slate-400 dark:text-stone-500 ml-1">({it.quantity} {it.unit})</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        "-"
+                      )}
+                    </Td>
+                    <Td>
+                      <div className="flex flex-col items-start gap-1">
+                        {getStatusBadge(pr.status)}
+                        {prActionHint && (
+                          <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                            {prActionHint}
+                          </span>
+                        )}
+                      </div>
+                    </Td>
+                    <Td className="text-right space-x-2">
+                      {pr.status === "Pending" && (user?.role === "Admin" || user?.role === "Manager") && (
+                        <div className="flex justify-end gap-2">
+                          <Button onClick={() => handleApprovePR(pr.id, "Approved")} variant="success" className="py-1 px-3 text-xs">Approve</Button>
+                          <Button onClick={() => handleApprovePR(pr.id, "Rejected")} variant="danger" className="py-1 px-3 text-xs">Reject</Button>
+                        </div>
+                      )}
+                      {pr.status === "Approved" && (user?.role === "Admin" || user?.role === "Manager" || user?.role === "Purchasing") && (
+                        <div className="flex justify-end">
+                          <Button onClick={() => openCreatePO(pr)} variant="primary" className="py-1 px-3 text-xs">
+                            Create PO
+                          </Button>
+                        </div>
+                      )}
+                    </Td>
+                  </tr>
+                  );
+                })}
+              </tbody>
+            </Table>
+          </Card>
+        </div>
       )}
 
       {/* PO table */}
       {!loading && !error && activeTab === "PO" && (
-        <Card>
-          <Table>
-            <thead>
-              <tr>
-                <Th>PO ID</Th>
-                <Th>Issue Date</Th>
-                <Th>Supplier</Th>
-                <Th>Items</Th>
-                <Th>Status</Th>
-                <Th className="text-right">Actions</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {pos.length === 0 ? (
-                <tr><Td colSpan={6} className="text-center py-8 text-slate-500 dark:text-stone-400 italic">No Purchase Orders found.</Td></tr>
-              ) : pos.map(po => (
-                <tr key={po.id} className="hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors">
-                  <Td className="font-mono text-xs text-slate-500 dark:text-stone-400 font-medium">{po.id.substring(0, 8)}…</Td>
-                  <Td className="text-slate-700 dark:text-stone-300">{new Date(po.issue_date).toLocaleDateString()}</Td>
-                  <Td className="font-medium text-slate-900 dark:text-stone-100">{po.supplier_name}</Td>
-                  <Td className="text-xs text-slate-600 dark:text-stone-400">
-                    {po.items && po.items.length > 0 ? (
-                      <ul className="list-disc pl-3 space-y-0.5 max-h-32 overflow-y-auto">
-                        {po.items.map((it: any, idx: number) => (
-                          <li key={idx}>
-                            <span className="font-medium text-slate-700 dark:text-stone-200">{it.material_name}</span>
-                            <span className="text-slate-400 dark:text-stone-500 ml-1">
-                              ({it.quantity} {it.unit} @ ${it.unit_price}
-                              {Number(it.received_quantity) > 0 ? ` · rcvd ${it.received_quantity}/${it.quantity}` : ""})
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      "-"
-                    )}
-                  </Td>
-                  <Td>{getStatusBadge(po.status)}</Td>
-                  <Td className="text-right space-x-2">
-                    {(po.status === "Issued" || po.status === "Partially_Received") && (user?.role === "Admin" || user?.role === "Manager" || user?.role === "Warehouse") && (
-                      <Button onClick={() => openReceivePO(po)} variant="secondary" className="py-1 px-3 text-xs">
-                        {po.status === "Partially_Received" ? "Receive Remaining" : "Receive Goods"}
-                      </Button>
-                    )}
-                  </Td>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-stone-100 dark:bg-stone-900 rounded-full border border-stone-200/80 dark:border-stone-800 w-fit">
+            {[
+              { id: "all" as const, label: "All", count: pos.length },
+              { id: "action" as const, label: "Needs receiving", count: openPoCount },
+              { id: "Completed" as const, label: "Completed", count: completedPoCount },
+            ].map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setPoFilter(pill.id)}
+                className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  poFilter === pill.id
+                    ? "bg-slate-900 dark:bg-stone-800 text-white shadow-2xs font-bold"
+                    : "text-slate-600 dark:text-stone-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                <span>{pill.label}</span>
+                <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
+                  poFilter === pill.id
+                    ? "bg-white/20 text-white"
+                    : pill.id === "action" && pill.count > 0
+                      ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
+                      : "bg-stone-200/80 dark:bg-stone-800 text-stone-600 dark:text-stone-300"
+                }`}>
+                  {pill.count}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <Card>
+            <Table>
+              <thead>
+                <tr>
+                  <Th>PO ID</Th>
+                  <Th>Issue Date</Th>
+                  <Th>Supplier</Th>
+                  <Th>Items</Th>
+                  <Th>Status</Th>
+                  <Th className="text-right">Actions</Th>
                 </tr>
-              ))}
-            </tbody>
-          </Table>
-        </Card>
+              </thead>
+              <tbody>
+                {filteredPos.length === 0 ? (
+                  <tr><Td colSpan={6} className="text-center py-8 text-slate-500 dark:text-stone-400 italic">No Purchase Orders found.</Td></tr>
+                ) : filteredPos.map(po => {
+                  const poActionHint =
+                    po.status === "Issued"
+                      ? "Awaiting receipt"
+                      : po.status === "Partially_Received"
+                        ? "Remaining delivery"
+                        : null;
+                  return (
+                  <tr
+                    key={po.id}
+                    className={`transition-colors ${
+                      poActionHint
+                        ? "bg-amber-50/40 dark:bg-amber-950/15 hover:bg-amber-50/70 dark:hover:bg-amber-950/25"
+                        : "hover:bg-stone-50/80 dark:hover:bg-stone-800/40"
+                    }`}
+                  >
+                    <Td className="font-mono text-xs text-slate-500 dark:text-stone-400 font-medium">{po.id.substring(0, 8)}…</Td>
+                    <Td className="text-slate-700 dark:text-stone-300">{new Date(po.issue_date).toLocaleDateString()}</Td>
+                    <Td className="font-medium text-slate-900 dark:text-stone-100">{po.supplier_name}</Td>
+                    <Td className="text-xs text-slate-600 dark:text-stone-400">
+                      {po.items && po.items.length > 0 ? (
+                        <ul className="list-disc pl-3 space-y-0.5 max-h-32 overflow-y-auto">
+                          {po.items.map((it: any, idx: number) => (
+                            <li key={idx}>
+                              <span className="font-medium text-slate-700 dark:text-stone-200">{it.material_name}</span>
+                              <span className="text-slate-400 dark:text-stone-500 ml-1">
+                                ({it.quantity} {it.unit} @ ${it.unit_price}
+                                {Number(it.received_quantity) > 0 ? ` · rcvd ${it.received_quantity}/${it.quantity}` : ""})
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        "-"
+                      )}
+                    </Td>
+                    <Td>
+                      <div className="flex flex-col items-start gap-1">
+                        {getStatusBadge(po.status)}
+                        {poActionHint && (
+                          <span className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                            {poActionHint}
+                          </span>
+                        )}
+                      </div>
+                    </Td>
+                    <Td className="text-right space-x-2">
+                      {(po.status === "Issued" || po.status === "Partially_Received") && (user?.role === "Admin" || user?.role === "Manager" || user?.role === "Warehouse") && (
+                        <Button onClick={() => openReceivePO(po)} variant="secondary" className="py-1 px-3 text-xs">
+                          {po.status === "Partially_Received" ? "Receive Remaining" : "Receive Goods"}
+                        </Button>
+                      )}
+                    </Td>
+                  </tr>
+                  );
+                })}
+              </tbody>
+            </Table>
+          </Card>
+        </div>
       )}
 
       {/* Suppliers table */}

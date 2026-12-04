@@ -426,4 +426,213 @@ test.describe("Navigation & RBAC Operational Controls", () => {
     await page.getByRole("button", { name: "Orders", exact: true }).click();
     await expect(page.getByText("Work Order").first()).toBeVisible();
   });
+
+  test("procurement and manufacturing sub-tabs show live notification badges matching top navbar", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("token", "admin-token-123");
+      localStorage.setItem(
+        "user",
+        JSON.stringify({
+          id: "u-1",
+          name: "Lead Admin",
+          email: "admin@mfg.com",
+          role: "Admin",
+        })
+      );
+    });
+
+    await page.route("http://localhost:3001/api/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      const json = (body: unknown) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(body),
+        });
+
+      if (path === "/api/dashboard/summary") {
+        return json({
+          inventory: { low_stock_items: [] },
+          procurement: {
+            pr_status_counts: { Pending: 1, Approved: 1, Fulfilled: 1 },
+            po_status_counts: { Issued: 1, Partially_Received: 1, Completed: 1 },
+          },
+          production: {
+            order_status_counts: { Planned: 1, Ready: 1, In_Progress: 1, Completed: 2 },
+          },
+          quality: {
+            pending_inspections_count: 2,
+            recent_failed_inspections: [],
+          },
+        });
+      }
+      if (path === "/api/procurement/pr") {
+        return json([
+          {
+            id: "pr-pending-01",
+            request_date: "2026-06-01T08:00:00Z",
+            requester_name: "Andi",
+            status: "Pending",
+            items: [{ material_name: "Copper Tube", quantity: 50, unit: "m" }],
+          },
+          {
+            id: "pr-approved-02",
+            request_date: "2026-06-02T08:00:00Z",
+            requester_name: "Budi",
+            status: "Approved",
+            items: [{ material_name: "Refrigerant R32", quantity: 10, unit: "cyl" }],
+          },
+          {
+            id: "pr-done-03",
+            request_date: "2026-05-29T08:00:00Z",
+            requester_name: "Citra",
+            status: "Fulfilled",
+            items: [],
+          },
+        ]);
+      }
+      if (path === "/api/procurement/po") {
+        return json([
+          {
+            id: "po-issued-01",
+            issue_date: "2026-06-01T09:00:00Z",
+            supplier_name: "PT Metal Nusantara",
+            status: "Issued",
+            items: [{ material_name: "Copper Tube", quantity: 50, unit: "m", unit_price: 12, received_quantity: 0 }],
+          },
+          {
+            id: "po-partial-02",
+            issue_date: "2026-06-02T09:00:00Z",
+            supplier_name: "PT Chemcool",
+            status: "Partially_Received",
+            items: [{ material_name: "Refrigerant R32", quantity: 10, unit: "cyl", unit_price: 45, received_quantity: 4 }],
+          },
+          {
+            id: "po-done-03",
+            issue_date: "2026-05-25T09:00:00Z",
+            supplier_name: "PT Coiltech",
+            status: "Completed",
+            items: [],
+          },
+        ]);
+      }
+      if (path === "/api/production") {
+        return json([
+          { id: "mo-plan-1", product_sku: "AC-100", product_name: "Inverter Unit 1PK", planned_quantity: 40, actual_quantity: null, status: "Planned" },
+          { id: "mo-ready-2", product_sku: "AC-200", product_name: "Inverter Unit 1.5PK", planned_quantity: 30, actual_quantity: null, status: "Ready" },
+          { id: "mo-run-3", product_sku: "AC-300", product_name: "Split Pro 2PK", planned_quantity: 25, actual_quantity: null, status: "In_Progress" },
+          { id: "mo-done-4", product_sku: "AC-400", product_name: "Legacy Model A", planned_quantity: 20, actual_quantity: 20, status: "Completed" },
+          { id: "mo-done-5", product_sku: "AC-500", product_name: "Legacy Model B", planned_quantity: 15, actual_quantity: 15, status: "Completed" },
+        ]);
+      }
+      if (path === "/api/quality/pending") {
+        return json([
+          { id: "rec-01", product_name: "Inverter Unit 1PK", product_sku: "AC-100", completion_date: "2026-06-03T10:00:00Z", actual_quantity_produced: 40 },
+          { id: "rec-02", product_name: "Split Pro 2PK", product_sku: "AC-300", completion_date: "2026-06-03T11:00:00Z", actual_quantity_produced: 25 },
+        ]);
+      }
+      if (path === "/api/quality") {
+        return json([
+          { id: "qc-1", pass_quantity: 38, fail_quantity: 2, defect_reason: "Minor dent", inspection_date: "2026-06-02T14:00:00Z" },
+          { id: "qc-2", pass_quantity: 20, fail_quantity: 0, defect_reason: "", inspection_date: "2026-06-01T14:00:00Z" },
+        ]);
+      }
+      return json([]);
+    });
+
+    await page.goto("/procurement");
+    await expect(page.getByRole("link", { name: "Procurement 4", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Manufacturing 5", exact: true })).toBeVisible();
+
+    await expect(page.getByLabel("Purchase Requests notifications: 2")).toBeVisible();
+    await expect(page.getByLabel("Purchase Orders notifications: 2")).toBeVisible();
+    await expect(page.getByText(/Needs attention:.*2 PR.*2 PO/i)).toBeVisible();
+    await expect(page.getByRole("table").getByText("Needs approval")).toBeVisible();
+    await expect(page.getByRole("table").getByText("Ready for PO")).toBeVisible();
+
+    await page.getByRole("button", { name: /Needs action/i }).click();
+    await expect(page.getByText("Citra")).not.toBeVisible();
+    await expect(page.getByText("Andi")).toBeVisible();
+
+    await page.getByRole("button", { name: /Purchase Orders/i }).click();
+    await expect(page.getByRole("table").getByText("Awaiting receipt")).toBeVisible();
+    await expect(page.getByRole("table").getByText("Remaining delivery")).toBeVisible();
+    await page.getByRole("button", { name: /Needs receiving/i }).click();
+    await expect(page.getByText("PT Coiltech")).not.toBeVisible();
+    await expect(page.getByText("PT Metal Nusantara")).toBeVisible();
+
+    await page.getByRole("link", { name: "Manufacturing 5", exact: true }).click();
+    await expect(page).toHaveURL("/production");
+
+    // Eager counts visible immediately on default Scheduling tab
+    await expect(page.getByLabel("Work orders notifications: 3")).toBeVisible();
+    await expect(page.getByLabel("Quality control notifications: 2")).toBeVisible();
+    await expect(page.getByText(/Needs attention:.*3 Orders.*2 Pending QC/i)).toBeVisible();
+
+    await page.getByRole("button", { name: /Work orders/i }).click();
+    await expect(page.getByRole("table").getByText("Needs BOM check")).toBeVisible();
+    await expect(page.getByRole("table").getByText("Ready to produce")).toBeVisible();
+    await expect(page.getByRole("table").getByText("Needs output completion")).toBeVisible();
+    await page.getByRole("button", { name: /Needs action/i }).click();
+    await expect(page.getByText("Legacy Model A")).not.toBeVisible();
+    await expect(page.getByText("Inverter Unit 1PK")).toBeVisible();
+
+    await page.getByRole("button", { name: /Quality control/i }).click();
+    await expect(page.getByLabel("Pending Inspections notifications: 2")).toBeVisible();
+    await expect(page.getByText("1 defect")).toBeVisible();
+  });
+
+  test("procurement and manufacturing sub-tabs hide notification badges when queues are empty", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("token", "admin-token-123");
+      localStorage.setItem(
+        "user",
+        JSON.stringify({
+          id: "u-1",
+          name: "Lead Admin",
+          email: "admin@mfg.com",
+          role: "Admin",
+        })
+      );
+    });
+
+    await page.route("http://localhost:3001/api/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      const json = (body: unknown) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(body),
+        });
+
+      if (path === "/api/dashboard/summary") {
+        return json({
+          inventory: { low_stock_items: [] },
+          procurement: { pr_status_counts: { Fulfilled: 1 }, po_status_counts: { Completed: 1 } },
+          production: { order_status_counts: { Completed: 2 } },
+          quality: { pending_inspections_count: 0, recent_failed_inspections: [] },
+        });
+      }
+      if (path === "/api/procurement/pr") {
+        return json([{ id: "pr-done", request_date: "2026-06-01T08:00:00Z", requester_name: "Citra", status: "Fulfilled", items: [] }]);
+      }
+      if (path === "/api/procurement/po") {
+        return json([{ id: "po-done", issue_date: "2026-06-01T08:00:00Z", supplier_name: "PT Coiltech", status: "Completed", items: [] }]);
+      }
+      if (path === "/api/production") {
+        return json([{ id: "mo-done", product_sku: "AC-400", product_name: "Legacy Model A", planned_quantity: 20, actual_quantity: 20, status: "Completed" }]);
+      }
+      return json([]);
+    });
+
+    await page.goto("/procurement");
+    await expect(page.getByRole("link", { name: "Procurement", exact: true })).toBeVisible();
+    await expect(page.locator("[aria-label*='notifications:']")).toHaveCount(0);
+    await expect(page.getByText(/Needs attention:/i)).toHaveCount(0);
+
+    await page.getByRole("link", { name: "Manufacturing", exact: true }).click();
+    await expect(page).toHaveURL("/production");
+    await expect(page.locator("[aria-label*='notifications:']")).toHaveCount(0);
+    await expect(page.getByText("Gate", { exact: true })).toBeVisible();
+  });
 });

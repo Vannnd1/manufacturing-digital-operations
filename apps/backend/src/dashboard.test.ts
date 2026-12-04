@@ -6,13 +6,16 @@ jest.mock("./db", () => {
   const mDb: any = jest.fn((table: string) => {
     const chain = {
       join: jest.fn().mockReturnThis(),
+      leftJoin: jest.fn().mockReturnThis(),
       whereRaw: jest.fn().mockReturnThis(),
+      whereNull: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
       select: jest.fn().mockReturnThis(),
       count: jest.fn().mockReturnThis(),
       groupBy: jest.fn().mockReturnThis(),
       orderBy: jest.fn().mockReturnThis(),
       limit: jest.fn().mockReturnThis(),
+      first: jest.fn().mockResolvedValue({ count: 2 }),
     };
 
     if (table === "inventory") {
@@ -54,6 +57,7 @@ describe("Dashboard API", () => {
     expect(res.body.procurement.pr_status_counts["Pending"]).toBe(3);
     expect(res.body.procurement.po_status_counts["Completed"]).toBe(5);
     expect(res.body.production.order_status_counts["Planned"]).toBe(4);
+    expect(res.body.quality.pending_inspections_count).toBe(2);
     expect(res.body.quality.recent_failed_inspections).toHaveLength(1);
   });
 

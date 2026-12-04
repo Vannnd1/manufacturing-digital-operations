@@ -1360,7 +1360,10 @@ export class MockDataStore {
       inventory: { low_stock_items: lowStockItems },
       procurement: { pr_status_counts: prStatusCounts, po_status_counts: poStatusCounts },
       production: { order_status_counts: orderStatusCounts },
-      quality: { recent_failed_inspections: recentFailedInspections },
+      quality: {
+        pending_inspections_count: this.getPendingInspections().length,
+        recent_failed_inspections: recentFailedInspections,
+      },
     };
   }
 

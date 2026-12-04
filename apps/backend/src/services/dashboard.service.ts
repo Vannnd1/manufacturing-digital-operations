@@ -2,12 +2,13 @@ import db from "../db";
 
 export class DashboardService {
   static async getSummary() {
-    const [lowStockItems, prStatus, poStatus, prodoStatus, recentFailedInspections] = await Promise.all([
+    const [lowStockItems, prStatus, poStatus, prodoStatus, recentFailedInspections, pendingInspectionCount] = await Promise.all([
       this.getLowStockItems(),
       this.getPRStatusCounts(),
       this.getPOStatusCounts(),
       this.getProdoStatusCounts(),
-      this.getRecentFailedInspections()
+      this.getRecentFailedInspections(),
+      this.getPendingInspectionCount()
     ]);
 
     return {
@@ -22,6 +23,7 @@ export class DashboardService {
         order_status_counts: prodoStatus
       },
       quality: {
+        pending_inspections_count: pendingInspectionCount,
         recent_failed_inspections: recentFailedInspections
       }
     };
@@ -74,6 +76,15 @@ export class DashboardService {
       )
       .orderBy("quality_inspections.inspection_date", "desc")
       .limit(5);
+  }
+
+  private static async getPendingInspectionCount(): Promise<number> {
+    const row = await db("production_records")
+      .leftJoin("quality_inspections", "production_records.id", "quality_inspections.production_record_id")
+      .whereNull("quality_inspections.id")
+      .count("* as count")
+      .first();
+    return Number(row?.count || 0);
   }
 
   private static mapCounts(dbResults: any[]) {

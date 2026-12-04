@@ -60,6 +60,10 @@ const ALERT_BADGE_STYLES: Record<
     wrapper: "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border-blue-200/60 dark:border-blue-800/60",
     Icon: Target,
   },
+  pending_qc: {
+    wrapper: "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200/60 dark:border-emerald-800/60",
+    Icon: ShieldCheck,
+  },
   quality: {
     wrapper: "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200/60 dark:border-rose-800/60",
     Icon: ShieldCheck,
@@ -411,19 +415,24 @@ function MainLayout() {
                   )}
                 </Link>
               )}
-              {(canAccess(user?.role, "Production Orders") || canAccess(user?.role, "Quality Control")) && (
-                <Link
-                  to={canAccess(user?.role, "Production Orders") ? "/production" : "/quality"}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${navPillClass(location.pathname === "/production" || location.pathname === "/quality")}`}
-                >
-                  <span>Manufacturing</span>
-                  {opSummary.manufacturing > 0 && (
-                    <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/production" || location.pathname === "/quality" ? "brand-chip" : "brand-bg"}`}>
-                      {opSummary.manufacturing}
-                    </span>
-                  )}
-                </Link>
-              )}
+              {(canAccess(user?.role, "Production Orders") || canAccess(user?.role, "Quality Control")) && (() => {
+                const mfgBadgeCount =
+                  (canAccess(user?.role, "Production Orders") ? opSummary.productionActive : 0) +
+                  (canAccess(user?.role, "Quality Control") ? opSummary.qualityPending : 0);
+                return (
+                  <Link
+                    to={canAccess(user?.role, "Production Orders") ? "/production" : "/quality"}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${navPillClass(location.pathname === "/production" || location.pathname === "/quality")}`}
+                  >
+                    <span>Manufacturing</span>
+                    {mfgBadgeCount > 0 && (
+                      <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/production" || location.pathname === "/quality" ? "brand-chip" : "brand-bg"}`}>
+                        {mfgBadgeCount}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })()}
               {canAccess(user?.role, "Staff & Shifts") && (
                 <Link
                   to="/staff"
