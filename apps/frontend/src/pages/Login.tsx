@@ -1,15 +1,21 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../store/useAuthStore";
-import { apiClient, IS_MOCK_MODE } from "../api/client";
+import { apiClient } from "../api/client";
 import { Factory, LogIn, Eye, EyeOff } from "lucide-react";
 import { Button, Input, Label } from "../components/ui";
 
 const currentYear = new Date().getFullYear();
-const SHOW_DEMO_LOGIN =
-  import.meta.env.DEV ||
-  IS_MOCK_MODE ||
-  import.meta.env.VITE_ENABLE_DEMO_LOGIN === "true";
+const SHOW_DEMO_LOGIN = import.meta.env.VITE_ENABLE_DEMO_LOGIN !== "false";
+
+const DEMO_ACCOUNTS = [
+  { role: "Admin", email: "admin@mfg.com", pass: "admin123", scope: "Full platform, RBAC & audit access" },
+  { role: "Manager", email: "manager@mfg.com", pass: "demo123", scope: "PR approvals, operations & OEE overview" },
+  { role: "Purchasing", email: "purchasing@mfg.com", pass: "demo123", scope: "PR/PO creation, suppliers & material master" },
+  { role: "Warehouse", email: "warehouse@mfg.com", pass: "demo123", scope: "Goods receipts, stock & inventory ledger" },
+  { role: "Production", email: "production@mfg.com", pass: "demo123", scope: "Scheduling, BOM reserve & work orders" },
+  { role: "Quality", email: "qc@mfg.com", pass: "demo123", scope: "Quality control gate & lot inspections" },
+] as const;
 
 export function Login() {
   const [email, setEmail] = useState(SHOW_DEMO_LOGIN ? "admin@mfg.com" : "");
@@ -20,14 +26,13 @@ export function Login() {
   const setAuth = useAuthStore((state) => state.setAuth);
   const navigate = useNavigate();
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitCredentials = async (rawEmail: string, rawPassword: string) => {
     setError("");
     setLoading(true);
 
     try {
-      const cleanEmail = (email || "").trim();
-      const cleanPassword = (password || "").trim();
+      const cleanEmail = (rawEmail || "").trim();
+      const cleanPassword = (rawPassword || "").trim();
       const { data } = await apiClient.post("/auth/login", { email: cleanEmail, password: cleanPassword });
       setAuth(data.token, data.user);
       navigate("/");
@@ -45,9 +50,16 @@ export function Login() {
     }
   };
 
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitCredentials(email, password);
+  };
+
+  const selectedDemo = DEMO_ACCOUNTS.find((d) => d.email.toLowerCase() === email.trim().toLowerCase());
+
   return (
     <div className="min-h-screen bg-[var(--color-sidebar)] flex flex-col items-center justify-center p-4 relative overflow-hidden">
-      <div className="w-full max-w-md bg-white border border-slate-200 shadow-2xl p-10 z-10 rounded-sm">
+      <div className="w-full max-w-md bg-white border border-slate-200 shadow-2xl p-8 sm:p-10 z-10 rounded-2xl">
         <div className="flex items-center justify-center mb-8">
           <div className="brand-bg p-3 rounded-sm shadow-sm transition-colors">
             <Factory className="w-8 h-8" />
@@ -111,21 +123,19 @@ export function Login() {
           </Button>
         </form>
 
-        {/* Quick Fill Demo Roles (only shown in local dev or explicit demo/mock builds) */}
+        {/* Demo Accounts Selector */}
         {SHOW_DEMO_LOGIN && (
-          <div className="mt-6 pt-5 border-t border-slate-200">
-            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2.5">
-              Quick Fill Demo Roles:
+          <div className="mt-6 pt-5 border-t border-slate-200 dark:border-stone-800 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-500 dark:text-stone-400 uppercase tracking-wider">
+                Demo Role Accounts
+              </span>
+              <span className="text-[11px] text-slate-400 dark:text-stone-500">
+                Click a role to fill
+              </span>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              {[
-                { role: "Admin", email: "admin@mfg.com", pass: "admin123" },
-                { role: "Manager", email: "manager@mfg.com", pass: "demo123" },
-                { role: "Purchasing", email: "purchasing@mfg.com", pass: "demo123" },
-                { role: "Warehouse", email: "warehouse@mfg.com", pass: "demo123" },
-                { role: "Production", email: "production@mfg.com", pass: "demo123" },
-                { role: "Quality", email: "qc@mfg.com", pass: "demo123" },
-              ].map((d) => (
+              {DEMO_ACCOUNTS.map((d) => (
                 <button
                   key={d.role}
                   type="button"
@@ -134,16 +144,36 @@ export function Login() {
                     setPassword(d.pass);
                     setError("");
                   }}
-                  className={`py-1.5 px-2 text-xs font-medium border text-center transition-colors rounded-none cursor-pointer ${
-                    email === d.email
+                  className={`py-2 px-2 text-xs font-medium border text-center transition-colors rounded-lg cursor-pointer ${
+                    email.trim().toLowerCase() === d.email
                       ? "brand-soft brand-border font-bold"
-                      : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700"
+                      : "bg-slate-50 dark:bg-stone-900 hover:bg-slate-100 dark:hover:bg-stone-800 border-slate-200 dark:border-stone-700 text-slate-700 dark:text-stone-200"
                   }`}
                 >
                   {d.role}
                 </button>
               ))}
             </div>
+            {selectedDemo && (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-stone-900/70 border border-slate-200/80 dark:border-stone-800 text-xs">
+                <div className="min-w-0">
+                  <div className="font-mono font-semibold text-slate-800 dark:text-stone-200 truncate">
+                    {selectedDemo.email}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-stone-400 truncate">
+                    {selectedDemo.scope}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void submitCredentials(selectedDemo.email, selectedDemo.pass)}
+                  className="shrink-0 px-2.5 py-1 rounded-md brand-bg text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  Sign In
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

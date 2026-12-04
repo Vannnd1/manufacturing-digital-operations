@@ -139,4 +139,43 @@ test.describe("Authentication & RBAC Flows", () => {
     const token = await page.evaluate(() => localStorage.getItem("token"));
     expect(token).toBeNull();
   });
+
+  test("clicking Sign In inside selected demo account card logs in directly", async ({ page }) => {
+    await page.route("http://localhost:3001/api/auth/login", async (route) => {
+      const body = route.request().postDataJSON();
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          token: "demo-qc-token",
+          user: {
+            id: "u-qc",
+            name: "QC User",
+            email: body.email,
+            role: "QC",
+          },
+        }),
+      });
+    });
+    await page.route("http://localhost:3001/api/dashboard/summary", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          inventory: { low_stock_items: [] },
+          procurement: { pr_status_counts: {} },
+          production: { order_status_counts: {} },
+          quality: { pending_inspections_count: 0, recent_failed_inspections: [] },
+        }),
+      });
+    });
+
+    await page.goto("/login");
+    await page.getByRole("button", { name: "Quality", exact: true }).click();
+    await expect(page.getByText("qc@mfg.com")).toBeVisible();
+    await page.getByRole("button", { name: "Sign In", exact: true }).click();
+
+    await expect(page).toHaveURL("/");
+    await expect(page.getByText("QC Access")).toBeVisible();
+  });
 });

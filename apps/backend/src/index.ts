@@ -32,8 +32,9 @@ async function runDemoBootstrapIfEligible(): Promise<void> {
     const explicit = process.env.SEED_DEMO_DATA === "true";
 
     if (!explicit) {
-      const [demoAdmin, demoMat, poRow, prodoRow] = await Promise.all([
+      const [demoAdmin, demoManager, demoMat, poRow, prodoRow] = await Promise.all([
         db("users").where({ email: "admin@mfg.com" }).first(),
+        db("users").where({ email: "manager@mfg.com" }).first(),
         db("materials").where({ sku: "MAT-COP-001" }).first(),
         db("purchase_orders").count("id as count").first(),
         db("production_orders").count("id as count").first(),
@@ -42,6 +43,10 @@ async function runDemoBootstrapIfEligible(): Promise<void> {
       if (!demoAdmin || !demoMat) {
         setDemoSeedStatus("skipped_non_demo");
         return;
+      }
+      if (!demoManager) {
+        await seedRolesAndAdmin(db);
+        await seedTestUsers(db);
       }
       if (Number(poRow?.count || 0) > 0 && Number(prodoRow?.count || 0) > 0) {
         setDemoSeedStatus("already_populated");
