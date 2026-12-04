@@ -683,4 +683,60 @@ test.describe("Navigation & RBAC Operational Controls", () => {
     await expect(page.getByRole("button", { name: "Quality control", exact: true })).toBeVisible();
     await expect(page.getByText("Gate", { exact: true })).toHaveCount(0);
   });
+
+  test("page content stays horizontally aligned when vertical scrollbar appears", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await page.addInitScript(() => {
+      localStorage.setItem("token", "admin-token-123");
+      localStorage.setItem(
+        "user",
+        JSON.stringify({
+          id: "u-1",
+          name: "Lead Admin",
+          email: "admin@mfg.com",
+          role: "Admin",
+        })
+      );
+    });
+
+    const manyPrs = Array.from({ length: 30 }, (_, idx) => ({
+      id: `pr-row-${idx + 1}`,
+      request_date: "2026-06-01T08:00:00Z",
+      requester_name: `Requester ${idx + 1}`,
+      status: idx === 0 ? "Pending" : "Fulfilled",
+      items: [{ material_name: "Copper Tube", quantity: 10, unit: "m" }],
+    }));
+
+    await page.route("http://localhost:3001/api/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      const json = (body: unknown) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+
+      if (path === "/api/dashboard/summary") {
+        return json({
+          inventory: { low_stock_items: [] },
+          procurement: { pr_status_counts: { Pending: 1, Fulfilled: 29 }, po_status_counts: {} },
+          production: { order_status_counts: {} },
+          quality: { pending_inspections_count: 0, recent_failed_inspections: [] },
+        });
+      }
+      if (path === "/api/procurement/pr") return json(manyPrs);
+      return json([]);
+    });
+
+    await page.goto("/procurement");
+    await expect(page.getByText("Requester 30")).toBeVisible();
+
+    const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
+    const boxWithScroll = await breadcrumb.boundingBox();
+
+    // Filter down to 1 PR so vertical scrollbar disappears cleanly
+    await page.getByRole("button", { name: /Needs action/i }).click();
+    await expect(page.getByText("Requester 30")).not.toBeVisible();
+
+    const boxWithoutScroll = await breadcrumb.boundingBox();
+    expect(boxWithScroll).not.toBeNull();
+    expect(boxWithoutScroll).not.toBeNull();
+    expect(boxWithoutScroll!.x).toBe(boxWithScroll!.x);
+  });
 });
