@@ -203,6 +203,7 @@ jest.mock("./db", () => {
         });
         return builder;
       },
+      forUpdate: () => builder,
       orderBy: (_col: string, _dir?: string) => builder,
       limit: (n: number) => {
         limitVal = n;

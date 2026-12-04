@@ -23,6 +23,7 @@ jest.mock("./db", () => {
       if (table === "materials") return { where: jest.fn().mockReturnThis(), first: jest.fn().mockResolvedValue({ id: "mat-1", is_active: true }) };
       if (table === "inventory") return { 
         where: jest.fn().mockReturnThis(), 
+        forUpdate: jest.fn().mockReturnThis(),
         first: jest.fn().mockResolvedValue({ available_stock: 50 }),
         update: jest.fn().mockResolvedValue([1]),
       };
@@ -68,5 +69,31 @@ describe("Inventory API", () => {
       .set("Authorization", `Bearer ${unauthorizedToken}`)
       .send({ material_id: "e5a8f09f-4318-4c6e-b39f-b9f123456789", quantity_change: 100, type: "Receipt" });
     expect(res.status).toBe(403);
+  });
+
+  it("should acquire row lock (forUpdate) on inventory row during mutation", async () => {
+    const forUpdateSpy = jest.fn().mockReturnThis();
+    (db.transaction as jest.Mock).mockImplementationOnce(async (cb: any) => {
+      const trx = jest.fn((table: string) => {
+        if (table === "materials") return { where: jest.fn().mockReturnThis(), first: jest.fn().mockResolvedValue({ id: "mat-1", is_active: true }) };
+        if (table === "inventory") return {
+          where: jest.fn().mockReturnThis(),
+          forUpdate: forUpdateSpy,
+          first: jest.fn().mockResolvedValue({ available_stock: 50, reserved_stock: 0 }),
+          update: jest.fn().mockResolvedValue([1]),
+        };
+        if (table === "inventory_transactions") return { insert: jest.fn().mockReturnThis(), returning: jest.fn().mockResolvedValue([{ id: "tx-lock" }]) };
+        if (table === "audit_logs") return { insert: jest.fn().mockResolvedValue([1]) };
+        return {};
+      });
+      return await cb(trx);
+    });
+
+    const res = await request(app)
+      .post("/api/inventory/transaction")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ material_id: "e5a8f09f-4318-4c6e-b39f-b9f123456789", quantity_change: 25, type: "Receipt" });
+    expect(res.status).toBe(201);
+    expect(forUpdateSpy).toHaveBeenCalledTimes(1);
   });
 });

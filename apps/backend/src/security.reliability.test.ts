@@ -73,16 +73,32 @@ const createInitialState = () => ({
 jest.mock("./db", () => {
   const createBuilder = (table: string) => {
     let whereClause: any = {};
+    const whereInClauses: Array<{ field: string; values: any[] }> = [];
     let selectedLimit: number | undefined;
+
+    const matchesFilters = (item: any) => {
+      for (const key of Object.keys(whereClause)) {
+        if (item[key] !== whereClause[key]) return false;
+      }
+      for (const inClause of whereInClauses) {
+        if (!inClause.values.includes(item[inClause.field])) return false;
+      }
+      return true;
+    };
 
     const builder: any = {
       where: jest.fn((w: any) => {
         if (typeof w === "object") whereClause = { ...whereClause, ...w };
         return builder;
       }),
+      whereIn: jest.fn((field: string, values: any[]) => {
+        whereInClauses.push({ field, values });
+        return builder;
+      }),
       leftJoin: jest.fn().mockReturnThis(),
       join: jest.fn().mockReturnThis(),
       select: jest.fn().mockReturnThis(),
+      forUpdate: jest.fn(() => builder),
       orderBy: jest.fn().mockReturnThis(),
       limit: jest.fn((l: number) => {
         selectedLimit = l;
@@ -90,12 +106,7 @@ jest.mock("./db", () => {
       }),
       offset: jest.fn().mockReturnThis(),
       first: jest.fn(async () => {
-        const rows = ((dbState as any)[table] || []).filter((item: any) => {
-          for (const key of Object.keys(whereClause)) {
-            if (item[key] !== whereClause[key]) return false;
-          }
-          return true;
-        });
+        const rows = ((dbState as any)[table] || []).filter(matchesFilters);
         return rows[0] || null;
       }),
       insert: jest.fn((records: any) => {
@@ -113,12 +124,7 @@ jest.mock("./db", () => {
         return resPromise;
       }),
       update: jest.fn((updateData: any) => {
-        const rows = ((dbState as any)[table] || []).filter((item: any) => {
-          for (const key of Object.keys(whereClause)) {
-            if (item[key] !== whereClause[key]) return false;
-          }
-          return true;
-        });
+        const rows = ((dbState as any)[table] || []).filter(matchesFilters);
         rows.forEach((r: any) => Object.assign(r, updateData));
         const resPromise: any = Promise.resolve(rows);
         resPromise.returning = () => Promise.resolve(rows);
@@ -126,12 +132,7 @@ jest.mock("./db", () => {
       }),
       then: (resolve: any, reject: any) => {
         try {
-          let rows = ((dbState as any)[table] || []).filter((item: any) => {
-            for (const key of Object.keys(whereClause)) {
-              if (item[key] !== whereClause[key]) return false;
-            }
-            return true;
-          });
+          let rows = ((dbState as any)[table] || []).filter(matchesFilters);
           if (selectedLimit !== undefined) {
             rows = rows.slice(0, selectedLimit);
           }

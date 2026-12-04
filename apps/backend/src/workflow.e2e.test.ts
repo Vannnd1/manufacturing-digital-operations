@@ -149,6 +149,8 @@ const createQueryBuilder = (tableName: string) => {
       return builder;
     },
 
+    forUpdate: () => builder,
+
     orderBy: (field: string, dir: "asc" | "desc" = "asc") => {
       orderField = field;
       orderDir = dir;

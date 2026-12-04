@@ -1,4 +1,5 @@
 import db from "../db";
+import { lockForUpdate } from "../utils/dbLock";
 import { InventoryService } from "./inventory.service";
 
 export class ProductionService {
@@ -100,11 +101,13 @@ export class ProductionService {
 
   static async reserveMaterials(userId: string, prodoId: string) {
     return await db.transaction(async (trx) => {
-      const prodo = await trx("production_orders").where({ id: prodoId }).first();
+      const prodo = await lockForUpdate(trx("production_orders").where({ id: prodoId })).first();
       if (!prodo) throw new Error("NOT_FOUND");
       if (prodo.status !== "Planned") throw new Error("INVALID_STATUS");
 
-      const materials = await trx("production_order_materials").where({ prodo_id: prodoId });
+      const materials = [...(await trx("production_order_materials").where({ prodo_id: prodoId }))].sort(
+        (a: any, b: any) => String(a.material_id).localeCompare(String(b.material_id))
+      );
 
       for (const mat of materials) {
         // Reserve logic uses InventoryService which requires atomic operation
@@ -137,12 +140,14 @@ export class ProductionService {
 
   static async recordProduction(userId: string, prodoId: string, actualQuantity: number) {
     return await db.transaction(async (trx) => {
-      const prodo = await trx("production_orders").where({ id: prodoId }).first();
+      const prodo = await lockForUpdate(trx("production_orders").where({ id: prodoId })).first();
       if (!prodo) throw new Error("NOT_FOUND");
       if (prodo.status !== "Ready" && prodo.status !== "In_Progress") throw new Error("INVALID_STATUS");
 
-      // Consuming reserved materials
-      const reservations = await trx("material_reservations").where({ prodo_id: prodoId });
+      // Consuming reserved materials in deterministic material_id order
+      const reservations = [...(await trx("material_reservations").where({ prodo_id: prodoId }))].sort(
+        (a: any, b: any) => String(a.material_id).localeCompare(String(b.material_id))
+      );
 
       for (const res of reservations) {
         // We only consume once when production completes. In a real system, partial consumption exists. 
@@ -180,7 +185,7 @@ export class ProductionService {
 
   static async cancelOrder(userId: string, prodoId: string) {
     return await db.transaction(async (trx) => {
-      const prodo = await trx("production_orders").where({ id: prodoId }).first();
+      const prodo = await lockForUpdate(trx("production_orders").where({ id: prodoId })).first();
       if (!prodo) throw new Error("NOT_FOUND");
       if (prodo.status === "Completed" || prodo.status === "Cancelled") {
         throw new Error("CANNOT_CANCEL");
@@ -188,7 +193,9 @@ export class ProductionService {
 
       // If status is Ready or In_Progress, release reserved materials back to available stock
       if (prodo.status === "Ready" || prodo.status === "In_Progress") {
-        const reservations = await trx("material_reservations").where({ prodo_id: prodoId });
+        const reservations = [...(await trx("material_reservations").where({ prodo_id: prodoId }))].sort(
+          (a: any, b: any) => String(a.material_id).localeCompare(String(b.material_id))
+        );
         for (const res of reservations) {
           await InventoryService.recordTransaction(
             res.material_id,

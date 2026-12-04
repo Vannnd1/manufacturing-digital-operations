@@ -1,4 +1,5 @@
 import db from "../db";
+import { lockForUpdate } from "../utils/dbLock";
 
 export class InventoryService {
   static async getInventory() {
@@ -48,7 +49,7 @@ export class InventoryService {
         throw new Error("MATERIAL_NOT_FOUND");
       }
 
-      let inv = await trx("inventory").where({ material_id: materialId }).first();
+      let inv = await lockForUpdate(trx("inventory").where({ material_id: materialId })).first();
       if (!inv) {
         if (type === "Receipt" || type === "Adjustment") {
           const [newInv] = await trx("inventory")
