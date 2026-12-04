@@ -1,7 +1,13 @@
 import type { Knex } from "knex";
 
 export async function up(knex: Knex): Promise<void> {
-  // 1. Cleanly update any legacy vehicle or dummy product names in database to authentic Panasonic-inspired industrial equipment
+  // Keep schema migrations free of unsolicited demo data on clean company databases.
+  // Set SEED_DEMO_CATALOG=true only when intentionally migrating legacy portfolio DBs.
+  if (process.env.SEED_DEMO_CATALOG !== "true") {
+    return;
+  }
+
+  // 1. Cleanly update any legacy vehicle or dummy product names in database to industrial equipment
   await knex("products")
     .where("name", "ilike", "%sepeda%")
     .update({

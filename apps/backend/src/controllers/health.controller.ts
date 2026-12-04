@@ -69,16 +69,24 @@ export function getDiagnostics(_req: Request, res: Response): void {
 }
 
 /**
- * Migration & Master Catalog Synchronization Endpoint.
- * Executes pending Knex migrations to ensure schema and master catalogs (e.g. Panasonic 28 materials with HS Codes)
- * are synchronized in cloud environments like Render/Neon.
+ * Migration Synchronization Endpoint (Admin-only, disabled in production).
  */
 export async function syncCatalog(_req: Request, res: Response): Promise<void> {
+  if (process.env.NODE_ENV === "production") {
+    res.status(403).json({
+      status: "forbidden",
+      error: "Catalog migration endpoint is disabled in production environments.",
+      code: "FORBIDDEN",
+      timestamp: new Date().toISOString(),
+    });
+    return;
+  }
+
   try {
     const [batchNo, log] = await db.migrate.latest();
     res.status(200).json({
       status: "ok",
-      message: "Database schema and Panasonic master catalog successfully synchronized",
+      message: "Database migrations executed successfully",
       batchNo,
       migrations: log,
       timestamp: new Date().toISOString(),
@@ -86,7 +94,7 @@ export async function syncCatalog(_req: Request, res: Response): Promise<void> {
   } catch (err: any) {
     res.status(500).json({
       status: "error",
-      message: err.message || "Failed to synchronize migrations",
+      message: err.message || "Failed to execute migrations",
       timestamp: new Date().toISOString(),
     });
   }

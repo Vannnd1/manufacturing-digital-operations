@@ -10,6 +10,12 @@ import crypto from "crypto";
 // ---------------------------------------------------------------------------
 
 export async function up(knex: Knex): Promise<void> {
+  // Never auto-purge transactional tables or seed demo catalogs during standard migrations.
+  // Fresh databases should use `npm run seed` for optional demo data, or set SEED_DEMO_CATALOG=true explicitly.
+  if (process.env.SEED_DEMO_CATALOG !== "true") {
+    return;
+  }
+
   // 1. Check if legacy dummy items or non-Panasonic materials exist in materials table
   const legacyDummy = await knex("materials")
     .whereIn("sku", ["MTL-003", "MAT-LOW-01", "MTL-DUMMY-2897", "MTL-002", "MTL-001", "MAT-LOW-02", "\">", "brb"])

@@ -4,6 +4,7 @@ import app from "./app";
 import { isValidRequestId } from "./middleware/requestCorrelation";
 import { redactSensitiveData, logger } from "./utils/logger";
 import { validateStartupConfig, getSafeConfigSummary, config } from "./config/env";
+import { syncCatalog } from "./controllers/health.controller";
 import * as dbModule from "./db";
 
 const validAdminToken = jwt.sign(
@@ -72,6 +73,39 @@ describe("Phase 17 — Observability & Production Readiness", () => {
       expect(res.body.memoryMb).toHaveProperty("rss");
       expect(res.body.memoryMb).toHaveProperty("heapUsed");
       expect(res.body).toHaveProperty("databasePool");
+    });
+
+    it("GET /api/health/sync-catalog should not be exposed publicly", async () => {
+      const res = await request(app).get("/api/health/sync-catalog");
+      expect(res.status).toBe(404);
+    });
+
+    it("POST /api/health/sync-catalog should require Admin auth and reject production", async () => {
+      const unauth = await request(app).post("/api/health/sync-catalog");
+      expect(unauth.status).toBe(401);
+
+      const nonAdminToken = jwt.sign(
+        { userId: "wh-uuid", username: "warehouse", role: "Warehouse" },
+        config.jwtSecret,
+        { expiresIn: "1h" }
+      );
+      const forbidden = await request(app)
+        .post("/api/health/sync-catalog")
+        .set("Authorization", `Bearer ${nonAdminToken}`);
+      expect(forbidden.status).toBe(403);
+
+      const prevEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = "production";
+      try {
+        const mockRes: any = {
+          status: jest.fn().mockReturnThis(),
+          json: jest.fn().mockReturnThis(),
+        };
+        await syncCatalog({} as any, mockRes);
+        expect(mockRes.status).toHaveBeenCalledWith(403);
+      } finally {
+        process.env.NODE_ENV = prevEnv;
+      }
     });
   });
 
@@ -277,5 +311,9 @@ describe("Phase 17 — Observability & Production Readiness", () => {
 
       spy.mockRestore();
     });
+  });
+
+  afterAll(async () => {
+    await dbModule.closeDatabaseConnection();
   });
 });
