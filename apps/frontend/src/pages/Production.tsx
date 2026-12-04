@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { 
   getProductionOrders, 
   createProductionOrder, 
@@ -140,14 +141,30 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
   const canAccessQuality = canAccess(user?.role, "Quality Control");
   const canEditProduction = canEdit(user?.role, "Production Orders");
   const canEditQuality = canEdit(user?.role, "Quality Control");
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  // ── Sub-Page Navigation State ───────────────────────────────────────────
-  const [activeSubPage, setActiveSubPage] = useState<"scheduling" | "orders" | "quality">(defaultTab);
+  // ── Sub-Page Navigation State (synchronized with route & URL query) ────
+  const activeSubPage: "scheduling" | "orders" | "quality" = (() => {
+    if (location.pathname === "/quality" || defaultTab === "quality") return "quality";
+    const tabParam = searchParams.get("tab");
+    if (tabParam === "orders") return "orders";
+    if (tabParam === "quality") return "quality";
+    return "scheduling";
+  })();
 
-  // Keep in sync if defaultTab prop changes (e.g. route change between /production and /quality)
-  useEffect(() => {
-    setActiveSubPage(defaultTab);
-  }, [defaultTab]);
+  const setActiveSubPage = (subPage: "scheduling" | "orders" | "quality") => {
+    if (subPage === "quality") {
+      navigate(canAccessQuality ? "/quality" : "/production?tab=quality");
+      return;
+    }
+    if (subPage === "orders") {
+      navigate("/production?tab=orders");
+      return;
+    }
+    navigate("/production");
+  };
 
   // ── Production Orders State ────────────────────────────────────────────
   const [orders, setOrders] = useState<any[]>([]);

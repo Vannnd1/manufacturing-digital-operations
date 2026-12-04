@@ -114,7 +114,7 @@ export function Inventory() {
     <div className="space-y-6 max-w-7xl">
       {/* ── Page Header with Actions ── */}
       <PageHeader
-        title="Inventory Management"
+        title="Inventory Stock"
         description="Monitor stock thresholds, warehouse ledger movements, and replenishment allocations."
         action={
           canManageStock && lowStockItems.length > 0 ? (

@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import { getSuppliers, getPRs, approvePR, getPOs, createPR, createPO, createGR } from "../api/procurement";
 import { getMaterials } from "../api/inventory";
 import { useAuthStore } from "../store/useAuthStore";
@@ -32,7 +33,17 @@ export function Procurement() {
   const canReceiveGoods = Boolean(!user || ["Admin", "Manager", "Warehouse"].includes(user.role));
   const canApprovePR = canEditModule && Boolean(!user || ["Admin", "Manager"].includes(user.role));
 
-  const [activeTab, setActiveTab] = useState<"PR" | "PO" | "Supplier">("PR");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const activeTab: "PR" | "PO" | "Supplier" =
+    tabParam === "po" ? "PO" : tabParam === "suppliers" ? "Supplier" : "PR";
+
+  const setActiveTab = (tab: "PR" | "PO" | "Supplier") => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === "PR") next.delete("tab");
+    else next.set("tab", tab === "PO" ? "po" : "suppliers");
+    setSearchParams(next, { replace: true });
+  };
   const [prFilter, setPrFilter] = useState<"all" | "action" | "Pending" | "Approved">("all");
   const [poFilter, setPoFilter] = useState<"all" | "action" | "Completed">("all");
 

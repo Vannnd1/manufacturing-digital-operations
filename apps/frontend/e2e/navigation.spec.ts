@@ -204,64 +204,111 @@ test.describe("Navigation & RBAC Operational Controls", () => {
       );
     });
 
-    // Mock responses for routed pages
-    await page.route("http://localhost:3001/api/dashboard/summary", async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
+    // Mock responses for all routed pages
+    await page.route("http://localhost:3001/api/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      const json = (body: unknown) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+
+      if (path === "/api/dashboard/summary") {
+        return json({
           inventory: { low_stock_items: [] },
           procurement: { pr_status_counts: {} },
           production: { order_status_counts: {} },
-          quality: { recent_failed_inspections: [] },
-        }),
-      });
-    });
-    await page.route("http://localhost:3001/api/materials*", async (route) => {
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([]) });
-    });
-    await page.route("http://localhost:3001/api/inventory*", async (route) => {
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([]) });
-    });
-    await page.route(
-      (url) => url.port === "3001" && url.pathname.startsWith("/api/reports"),
-      async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({
-            inventory_turnover: { total_movements: 0, receipts: 0, issues: 0, adjustments: 0 },
-            procurement: { total_spend: 0, po_count: 0 },
-            production: { total_orders: 0, completed_orders: 0, planned_quantity: 0, actual_yield: 0, overall_yield_rate: 0 },
-            quality: { total_inspected: 0, passed_quantity: 0, failed_quantity: 0, overall_defect_rate: 0 },
-          }),
+          quality: { pending_inspections_count: 0, recent_failed_inspections: [] },
         });
       }
-    );
+      if (path.startsWith("/api/reports")) {
+        return json({
+          inventory_turnover: { total_movements: 0, receipts: 0, issues: 0, adjustments: 0 },
+          procurement: { total_spend: 0, po_count: 0 },
+          production: { total_orders: 0, completed_orders: 0, planned_quantity: 0, actual_yield: 0, overall_yield_rate: 0 },
+          quality: { total_inspected: 0, passed_quantity: 0, failed_quantity: 0, overall_defect_rate: 0 },
+        });
+      }
+      if (path.startsWith("/api/inventory/transactions")) {
+        return json({ data: [], total: 0 });
+      }
+      if (path.startsWith("/api/audit")) {
+        return json({ logs: [] });
+      }
+      return json([]);
+    });
 
     await page.goto("/");
 
-    // Navigate to Stock / Inventory
+    const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
+    await expect(breadcrumb).toHaveText("Operations/Dashboard");
+
+    // Navigate to Procurement & verify sub-tab URL + breadcrumb sync
+    await page.getByRole("link", { name: "Procurement" }).click();
+    await expect(page).toHaveURL("/procurement");
+    await expect(breadcrumb).toHaveText("Operations/Procurement/Purchase Requests");
+    await page.getByRole("button", { name: /Purchase Orders/i }).click();
+    await expect(page).toHaveURL("/procurement?tab=po");
+    await expect(breadcrumb).toHaveText("Operations/Procurement/Purchase Orders");
+    await page.getByRole("button", { name: /Suppliers/i }).click();
+    await expect(page).toHaveURL("/procurement?tab=suppliers");
+    await expect(breadcrumb).toHaveText("Operations/Procurement/Suppliers");
+
+    // Navigate to Stock -> Inventory Stock -> Material Master -> rollback via Stock
     await page.getByRole("link", { name: "Stock" }).click();
     await expect(page).toHaveURL("/inventory");
-    await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByText("Inventory Management")).toBeVisible();
+    await expect(breadcrumb).toHaveText("Operations/Stock/Inventory Stock");
+    await page.getByRole("link", { name: /Material Master/i }).click();
+    await expect(page).toHaveURL("/materials");
+    await expect(breadcrumb).toHaveText("Operations/Stock/Material Master");
+    await breadcrumb.getByRole("link", { name: "Stock" }).click();
+    await expect(page).toHaveURL("/inventory");
+    await expect(breadcrumb).toHaveText("Operations/Stock/Inventory Stock");
 
-    // Navigate to Reporting
+    // Navigate to Manufacturing & verify Scheduling -> Work Orders -> Quality Control
+    await page.getByRole("link", { name: "Manufacturing" }).click();
+    await expect(page).toHaveURL("/production");
+    await expect(breadcrumb).toHaveText("Operations/Manufacturing/Scheduling");
+    await page.getByRole("button", { name: /Work orders/i }).click();
+    await expect(page).toHaveURL("/production?tab=orders");
+    await expect(breadcrumb).toHaveText("Operations/Manufacturing/Work Orders");
+    await page.getByRole("button", { name: /Quality control/i }).click();
+    await expect(page).toHaveURL("/quality");
+    await expect(breadcrumb).toHaveText("Operations/Manufacturing/Quality Control");
+    await breadcrumb.getByRole("link", { name: "Manufacturing" }).click();
+    await expect(page).toHaveURL("/production");
+    await expect(breadcrumb).toHaveText("Operations/Manufacturing/Scheduling");
+
+    // Navigate to People, Reporting, Audit -> match navbar labels without duplication
+    await page.getByRole("link", { name: /People/i }).click();
+    await expect(page).toHaveURL("/staff");
+    await expect(breadcrumb).toHaveText("Operations/People");
+
     await page.getByRole("link", { name: "Reporting" }).click();
     await expect(page).toHaveURL("/reports");
-    await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByText("Reports & Insights")).toBeVisible();
+    await expect(breadcrumb).toHaveText("Operations/Reporting");
 
-    // Verify direction breadcrumb can be clicked to go back
-    const breadcrumb = page.getByRole("navigation", { name: "Breadcrumb" });
+    await page.getByRole("link", { name: "Audit" }).click();
+    await expect(page).toHaveURL("/audit");
+    await expect(breadcrumb).toHaveText("Operations/Audit");
+
+    // Verify Support & Settings breadcrumbs are concise and consistent
+    await page.getByRole("link", { name: "Support" }).click();
+    await expect(page).toHaveURL("/support");
+    await expect(breadcrumb).toHaveText("Operations/Support");
+    await expect(page.getByText("Floor Operations Support")).toHaveCount(0);
+
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(page).toHaveURL("/settings");
+    await expect(breadcrumb).toHaveText("Operations/Settings");
+
+    // Legacy /orders link redirects cleanly to Work Orders tab
+    await page.goto("/orders");
+    await expect(page).toHaveURL("/production?tab=orders");
+    await expect(breadcrumb).toHaveText("Operations/Manufacturing/Work Orders");
+
+    // Verify breadcrumb root returns to Operations Dashboard
     await expect(breadcrumb.getByRole("link", { name: "Operations" })).toBeVisible();
     await breadcrumb.getByRole("link", { name: "Operations" }).click();
     await expect(page).toHaveURL("/");
-
-    // Navigate to inventory, then test rollback via breadcrumb alur '/'
-    await page.getByRole("link", { name: "Stock" }).click();
-    await expect(page).toHaveURL("/inventory");
-    await breadcrumb.getByRole("link", { name: "Operations" }).click();
-    await expect(page).toHaveURL("/");
+    await expect(breadcrumb).toHaveText("Operations/Dashboard");
   });
 
   test("live operational telemetry clock pill is visible below top header across pages", async ({ page }) => {

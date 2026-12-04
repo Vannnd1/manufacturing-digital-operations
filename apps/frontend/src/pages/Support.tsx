@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../store/useAuthStore";
 import {
   Search,
@@ -563,13 +563,6 @@ export function Support() {
       {/* ── Top Header & Shift Indicator ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
         <div>
-          <div className="flex items-center gap-1.5 text-xs text-stone-500 dark:text-stone-400 mb-1">
-            <Link to="/" className="hover:text-slate-900 dark:hover:text-white transition-colors">
-              Main Facility
-            </Link>
-            <span>&rsaquo;</span>
-            <span className="font-semibold text-slate-900 dark:text-white">Floor Operations Support</span>
-          </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             Operations & Technical Support Center
           </h1>
@@ -909,7 +902,7 @@ export function Support() {
                           <span
                             onClick={(e) => {
                               e.stopPropagation();
-                              navigate("/orders");
+                              navigate("/production?tab=orders");
                             }}
                             className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-100 hover:bg-blue-200 text-blue-900 dark:bg-blue-950 dark:text-blue-300 cursor-pointer transition-colors"
                             title="Click to open this Work Order in Orders"
@@ -1493,7 +1486,7 @@ export function Support() {
                         type="button"
                         onClick={() => {
                           setSelectedTicket(null);
-                          navigate("/orders");
+                          navigate("/production?tab=orders");
                         }}
                         className="font-mono text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-bold"
                       >

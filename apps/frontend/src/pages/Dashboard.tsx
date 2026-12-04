@@ -454,7 +454,7 @@ export function Dashboard() {
             </div>
           </div>
           <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-100 mt-auto group-hover:bg-blue-50/20 transition-colors">
-            <Link to="/production" className="text-xs font-semibold text-blue-700 uppercase tracking-wider hover:text-blue-800 flex justify-between items-center">
+            <Link to="/production?tab=orders" className="text-xs font-semibold text-blue-700 uppercase tracking-wider hover:text-blue-800 flex justify-between items-center">
               <span>Manage Orders</span> <span>&rarr;</span>
             </Link>
           </div>

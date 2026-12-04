@@ -1,6 +1,6 @@
 export interface OperationalAlertItem {
   id: "stock" | "procurement" | "production" | "pending_qc" | "quality";
-  to: "/inventory" | "/procurement" | "/production" | "/quality";
+  to: string;
   moduleName: "Inventory & Stock" | "Procurement & POs" | "Production Orders" | "Quality Control";
   title: string;
   subtitle: string;
@@ -62,7 +62,7 @@ export function computeOperationalSummary(summary: any): OperationalSummaryCount
     if (productionActive > 0) {
       alerts.push({
         id: "production",
-        to: "/production",
+        to: "/production?tab=orders",
         moduleName: "Production Orders",
         title: `${productionActive} active work ${productionActive === 1 ? "order" : "orders"}`,
         subtitle: "Production lines executing active orders",
@@ -127,7 +127,7 @@ export function computeOperationalSummary(summary: any): OperationalSummaryCount
     if (openPOs > 0) parts.push(`${openPOs} open PO`);
     alerts.push({
       id: "procurement",
-      to: "/procurement",
+      to: openPRs === 0 && openPOs > 0 ? "/procurement?tab=po" : "/procurement",
       moduleName: "Procurement & POs",
       title: `${procurement} open procurement ${procurement === 1 ? "item" : "items"}`,
       subtitle: parts.join(" · ") || "Approval or goods receipt needed",
@@ -138,7 +138,7 @@ export function computeOperationalSummary(summary: any): OperationalSummaryCount
   if (productionActive > 0) {
     alerts.push({
       id: "production",
-      to: "/production",
+      to: "/production?tab=orders",
       moduleName: "Production Orders",
       title: `${productionActive} active work ${productionActive === 1 ? "order" : "orders"}`,
       subtitle: `${plannedOrders} planned · ${activeFloorOrders} ready / running`,

@@ -63,17 +63,19 @@ export function SearchModal({ isOpen, onClose }: SearchModalProps) {
   }, [isOpen, onClose]);
 
   const quickLinks = [
-    { label: "Dashboard", path: "/", desc: "Operational KPIs, floor status, and real-time ledger", icon: Layers, tag: "Page", keywords: "home overview telemetry status real-time operations" },
-    { label: "Material Master", path: "/materials", desc: "SKU catalog, safety thresholds, and units", icon: Box, tag: "Catalog", keywords: "sku inventory materials threshold uom parts components" },
-    { label: "Inventory Management", path: "/inventory", desc: "Current stock, allocated units, and warehouse ledger", icon: Archive, tag: "Stock", keywords: "stock warehouse levels adjust bin ledger reorder storage" },
-    { label: "Procurement", path: "/procurement", desc: "Purchase requests, supplier orders, and goods receipts", icon: ShoppingCart, tag: "Purchasing", keywords: "po pr purchasing supplier vendor purchase request goods receipt rfq orders" },
-    { label: "Production Orders", path: "/production", desc: "Assembly work orders, batch tracking, and yield", icon: Target, tag: "Manufacturing", keywords: "manufacturing work orders wo assembly batch execution schedule run routing" },
-    { label: "Quality Control", path: "/quality", desc: "Batch inspection, defect rates, and pass records", icon: ShieldCheck, tag: "Quality", keywords: "qc quality inspection defects tolerance pass fail gate compliance" },
-    { label: "People & Staff", path: "/staff", desc: "Shop floor operators, shift attendance, and staff directory", icon: Users, tag: "Personnel", keywords: "staff roster shift attendance operators workers employee team directory" },
-    { label: "Reports & Insights", path: "/reports", desc: "Yield meters, defect analytics, and spend commitment", icon: BarChart3, tag: "Analytics", keywords: "reports analytics oee insights spend commitment metrics graphs" },
-    { label: "Audit & Traceability", path: "/audit", desc: "Chain-of-custody, system audit logs, and genealogy", icon: History, tag: "Audit", keywords: "audit logs traceability history genealogy timeline compliance ledger" },
-    { label: "System Settings", path: "/settings", desc: "Permissions matrix, roles, company profile, and appearance", icon: Settings, tag: "Admin", keywords: "settings permissions matrix role admin company preferences theme configuration" },
-    { label: "Support & Help Center", path: "/support", desc: "Operational SOPs, shop floor guide, and contacts", icon: LifeBuoy, tag: "Support", keywords: "support help sops procedures guidelines contacts hotline faq" },
+    { label: "Dashboard", path: "/", desc: "Operational KPIs, floor status, and real-time ledger", icon: Layers, tag: "Dashboard", keywords: "home overview telemetry status real-time operations" },
+    { label: "Inventory Stock", path: "/inventory", desc: "Current stock, allocated units, and warehouse ledger", icon: Archive, tag: "Stock", keywords: "stock warehouse levels adjust bin ledger reorder storage inventory management" },
+    { label: "Material Master", path: "/materials", desc: "SKU catalog, safety thresholds, and units", icon: Box, tag: "Stock", keywords: "sku inventory materials threshold uom parts components" },
+    { label: "Procurement · Purchase Requests", path: "/procurement", desc: "Purchase requests, approvals, and supplier sourcing", icon: ShoppingCart, tag: "Procurement", keywords: "po pr purchasing supplier vendor purchase request goods receipt rfq orders" },
+    { label: "Procurement · Purchase Orders", path: "/procurement?tab=po", desc: "Issued supplier purchase orders and goods receiving", icon: ShoppingCart, tag: "Procurement", keywords: "po purchase orders receiving delivery supplier" },
+    { label: "Manufacturing · Scheduling", path: "/production", desc: "Gantt timeline, machine capacity, and shift sequencing", icon: Target, tag: "Manufacturing", keywords: "manufacturing schedule gantt timeline shift capacity" },
+    { label: "Manufacturing · Work Orders", path: "/production?tab=orders", desc: "Assembly work orders, batch tracking, and yield", icon: Target, tag: "Manufacturing", keywords: "manufacturing work orders wo assembly batch execution production orders" },
+    { label: "Manufacturing · Quality Control", path: "/quality", desc: "Batch inspection, defect rates, and pass records", icon: ShieldCheck, tag: "Manufacturing", keywords: "qc quality inspection defects tolerance pass fail gate compliance" },
+    { label: "People", path: "/staff", desc: "Shop floor operators, shift attendance, and staff directory", icon: Users, tag: "People", keywords: "staff roster shift attendance operators workers employee team directory" },
+    { label: "Reporting", path: "/reports", desc: "Yield meters, defect analytics, and spend commitment", icon: BarChart3, tag: "Reporting", keywords: "reports analytics oee insights spend commitment metrics graphs" },
+    { label: "Audit", path: "/audit", desc: "Chain-of-custody, system audit logs, and genealogy", icon: History, tag: "Audit", keywords: "audit logs traceability history genealogy timeline compliance ledger" },
+    { label: "Settings", path: "/settings", desc: "Permissions matrix, roles, company profile, and appearance", icon: Settings, tag: "Settings", keywords: "settings permissions matrix role admin company preferences theme configuration" },
+    { label: "Support", path: "/support", desc: "Operational SOPs, shop floor guide, and contacts", icon: LifeBuoy, tag: "Support", keywords: "support help sops procedures guidelines contacts hotline faq" },
   ].filter((item) => canAccess(user?.role, getModuleForPath(item.path)));
 
   const filtered = quickLinks.filter((item) => {
@@ -245,7 +247,7 @@ export function QuickCreateModal({ isOpen, onClose }: QuickCreateModalProps) {
       desc: "Schedule assembly batch order on the machining center",
       icon: Target,
       color: "bg-emerald-50 text-emerald-700 border-emerald-200",
-      path: "/production",
+      path: "/production?tab=orders",
       module: "Production Orders"
     },
     {

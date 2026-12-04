@@ -208,47 +208,57 @@ function MainLayout() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [notificationsOpen]);
 
-  const currentPage = (() => {
-    if (location.pathname === "/") return "Dashboard";
-    if (location.pathname === "/procurement") return "Procurement";
-    if (location.pathname === "/inventory") return "Inventory Management";
-    if (location.pathname === "/materials") return "Material Master";
-    if (location.pathname === "/production") return "Production Orders";
-    if (location.pathname === "/quality") return "Quality Control";
-    if (location.pathname === "/staff") return "People & Staff";
-    if (location.pathname === "/reports") return "Reports & Insights";
-    if (location.pathname === "/audit") return "Audit & Traceability";
-    if (location.pathname === "/support") return "Support & Help Center";
-    if (location.pathname === "/settings") return "Settings";
-    return "Operations";
-  })();
+  const breadcrumb = (() => {
+    const tab = new URLSearchParams(location.search).get("tab");
+    const pathname = location.pathname;
 
-  const domainInfo = (() => {
-    if (location.pathname === "/support") {
-      return { name: "Support", path: "/support" };
+    if (pathname === "/") return { domain: null, current: "Dashboard" };
+    if (pathname === "/procurement") {
+      const subLabel =
+        tab === "po"
+          ? "Purchase Orders"
+          : tab === "suppliers"
+            ? "Suppliers"
+            : "Purchase Requests";
+      return {
+        domain: { name: "Procurement", path: "/procurement", isLink: Boolean(tab && tab !== "pr") },
+        current: subLabel,
+      };
     }
-    if (location.pathname === "/production" || location.pathname === "/quality") {
-      return { name: "Manufacturing", path: "/production" };
+    if (pathname === "/inventory" || pathname === "/materials") {
+      const stockHome = canAccess(user?.role, "Inventory & Stock") ? "/inventory" : "/materials";
+      return {
+        domain: {
+          name: "Stock",
+          path: stockHome,
+          isLink: pathname === "/materials" && stockHome !== "/materials",
+        },
+        current: pathname === "/materials" ? "Material Master" : "Inventory Stock",
+      };
     }
-    if (location.pathname === "/inventory" || location.pathname === "/materials") {
-      return { name: "Stock & Materials", path: "/inventory" };
+    if (pathname === "/production" || pathname === "/quality") {
+      const mfgHome = canAccess(user?.role, "Production Orders") ? "/production" : "/quality";
+      const subLabel =
+        pathname === "/quality" || tab === "quality"
+          ? "Quality Control"
+          : tab === "orders"
+            ? "Work Orders"
+            : "Scheduling";
+      return {
+        domain: {
+          name: "Manufacturing",
+          path: mfgHome,
+          isLink: subLabel !== "Scheduling" && `${pathname}${tab ? `?tab=${tab}` : ""}` !== mfgHome,
+        },
+        current: subLabel,
+      };
     }
-    if (location.pathname === "/procurement") {
-      return { name: "Procurement", path: "/procurement" };
-    }
-    if (location.pathname === "/staff") {
-      return { name: "People & Staff", path: "/staff" };
-    }
-    if (location.pathname === "/reports") {
-      return { name: "Reporting", path: "/reports" };
-    }
-    if (location.pathname === "/audit") {
-      return { name: "Audit & Traceability", path: "/audit" };
-    }
-    if (location.pathname === "/settings") {
-      return { name: "System Settings", path: "/settings" };
-    }
-    return null;
+    if (pathname === "/staff") return { domain: null, current: "People" };
+    if (pathname === "/reports") return { domain: null, current: "Reporting" };
+    if (pathname === "/audit") return { domain: null, current: "Audit" };
+    if (pathname === "/support") return { domain: null, current: "Support" };
+    if (pathname === "/settings") return { domain: null, current: "Settings" };
+    return { domain: null, current: "Dashboard" };
   })();
 
   const navPillClass = (isActive: boolean) =>
@@ -591,32 +601,38 @@ function MainLayout() {
           <div className="max-w-7xl mx-auto space-y-4">
             {/* Top Operational Bar (Below Dashboard Header): Breadcrumb Rollback (Left) + Live Telemetry Clock Pill (Right) */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
-              {/* Breadcrumb Alur Navigasi (Rollback ke page sebelumnya via alur '/') */}
+              {/* Navigation Breadcrumb */}
               <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs font-medium">
                 <Link
                   to="/"
                   className="text-stone-400 dark:text-stone-500 brand-hover-text hover:underline transition-colors cursor-pointer"
-                  title="Rollback ke Operations (Dashboard)"
+                  title="Back to Dashboard"
                 >
                   Operations
                 </Link>
                 <span className="text-stone-300 dark:text-stone-700 select-none">/</span>
 
-                {domainInfo && domainInfo.name !== currentPage && (
+                {breadcrumb.domain && breadcrumb.domain.name !== breadcrumb.current && (
                   <>
-                    <Link
-                      to={domainInfo.path}
-                      className="text-stone-500 dark:text-stone-400 brand-hover-text hover:underline font-semibold transition-colors cursor-pointer"
-                      title={`Rollback ke ${domainInfo.name}`}
-                    >
-                      {domainInfo.name}
-                    </Link>
+                    {breadcrumb.domain.isLink ? (
+                      <Link
+                        to={breadcrumb.domain.path}
+                        className="text-stone-500 dark:text-stone-400 brand-hover-text hover:underline font-semibold transition-colors cursor-pointer"
+                        title={`Back to ${breadcrumb.domain.name}`}
+                      >
+                        {breadcrumb.domain.name}
+                      </Link>
+                    ) : (
+                      <span className="text-stone-500 dark:text-stone-400 font-semibold">
+                        {breadcrumb.domain.name}
+                      </span>
+                    )}
                     <span className="text-stone-300 dark:text-stone-700 select-none">/</span>
                   </>
                 )}
 
                 <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white tracking-tight">
-                  {currentPage}
+                  {breadcrumb.current}
                 </span>
               </nav>
 
@@ -631,12 +647,14 @@ function MainLayout() {
                 <Route path="/inventory" element={<ModuleGuard moduleName="Inventory & Stock"><Inventory /></ModuleGuard>} />
                 <Route path="/procurement" element={<ModuleGuard moduleName="Procurement & POs"><Procurement /></ModuleGuard>} />
                 <Route path="/production" element={<ModuleGuard moduleName="Production Orders"><Production /></ModuleGuard>} />
+                <Route path="/orders" element={<Navigate to="/production?tab=orders" replace />} />
                 <Route path="/quality" element={<ModuleGuard moduleName="Quality Control"><Quality /></ModuleGuard>} />
                 <Route path="/staff" element={<ModuleGuard moduleName="Staff & Shifts"><Staff /></ModuleGuard>} />
                 <Route path="/reports" element={<ModuleGuard moduleName="Reporting & OEE"><Reports /></ModuleGuard>} />
                 <Route path="/audit" element={<ModuleGuard moduleName="Audit & Traceability"><AuditTrail /></ModuleGuard>} />
                 <Route path="/support" element={<Support />} />
                 <Route path="/settings" element={<ModuleGuard moduleName="System Settings"><SettingsPage /></ModuleGuard>} />
+                <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </ErrorBoundary>
           </div>
