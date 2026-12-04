@@ -21,22 +21,26 @@ try {
 const PORT = Number(process.env.PORT) || 3001;
 let server: any = null;
 
-// 2. Bootstrap database migrations and start HTTP server
+// 2. Bootstrap database migrations, optional seeds, and start HTTP server
 async function bootstrap() {
   try {
     const [batchNo, log] = await db.migrate.latest();
     if (log && log.length > 0) {
       logger.info("database_migrations_applied", { batchNo, migrations: log });
     }
+  } catch (err: any) {
+    logger.error("database_migration_failed", { errorMessage: err.message });
+  }
 
-    if (process.env.SEED_DEMO_DATA === "true") {
+  if (process.env.SEED_DEMO_DATA === "true") {
+    try {
       await seedRolesAndAdmin(db);
       await seedTestUsers(db);
       await seedDemoMasterData(db);
       logger.info("database_demo_seeds_verified");
+    } catch (err: any) {
+      logger.error("database_demo_seed_failed", { errorMessage: err.message });
     }
-  } catch (err: any) {
-    logger.error("database_migration_failed", { errorMessage: err.message });
   }
 
   server = app.listen(PORT, () => {

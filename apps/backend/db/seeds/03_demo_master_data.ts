@@ -22,14 +22,12 @@ function dateOnlyDaysAgo(days: number): string {
 }
 
 export async function seed(knex: Knex): Promise<void> {
-  const [prRow, poRow, prodoRow] = await Promise.all([
-    knex("purchase_requests").count("id as count").first(),
+  const [poRow, prodoRow] = await Promise.all([
     knex("purchase_orders").count("id as count").first(),
     knex("production_orders").count("id as count").first(),
   ]);
   const hasOperationalData =
-    Number(prRow?.count || 0) > 0 ||
-    Number(poRow?.count || 0) > 0 ||
+    Number(poRow?.count || 0) > 0 &&
     Number(prodoRow?.count || 0) > 0;
   if (hasOperationalData) {
     console.log("Operational workflow data already exists — skipping seed (use seed:reset for fresh state).");
@@ -153,10 +151,25 @@ export async function seed(knex: Knex): Promise<void> {
           created_at: openingDate,
         });
       } else if (existingInv) {
-        stockState.set(mat.id, {
-          avail: Number(existingInv.available_stock),
-          reserved: Number(existingInv.reserved_stock),
-        });
+        const avail = Number(existingInv.available_stock);
+        const res = Number(existingInv.reserved_stock);
+        if (avail < def.initStock) {
+          const topUp = def.initStock - avail;
+          await trx("inventory")
+            .where({ material_id: mat.id })
+            .update({ available_stock: def.initStock });
+          await trx("inventory_transactions").insert({
+            id: crypto.randomUUID(),
+            material_id: mat.id,
+            transaction_type: "Receipt",
+            quantity_change: topUp,
+            reference_id: "OPENING-BALANCE",
+            created_at: openingDate,
+          });
+          stockState.set(mat.id, { avail: def.initStock, reserved: res });
+        } else {
+          stockState.set(mat.id, { avail, reserved: res });
+        }
       } else {
         stockState.set(mat.id, { avail: def.initStock, reserved: 0 });
         await trx("inventory").insert({
