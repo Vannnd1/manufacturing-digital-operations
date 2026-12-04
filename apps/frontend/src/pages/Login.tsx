@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../store/useAuthStore";
-import { apiClient } from "../api/client";
+import { apiClient, IS_MOCK_MODE } from "../api/client";
 import { Factory, LogIn, Eye, EyeOff } from "lucide-react";
 import { Button, Input, Label } from "../components/ui";
 
 const currentYear = new Date().getFullYear();
 const SHOW_DEMO_LOGIN =
   import.meta.env.DEV ||
-  import.meta.env.VITE_USE_MOCK === "true" ||
+  IS_MOCK_MODE ||
   import.meta.env.VITE_ENABLE_DEMO_LOGIN === "true";
 
 export function Login() {

@@ -2,9 +2,16 @@ import axios, { type InternalAxiosRequestConfig, type AxiosResponse } from "axio
 import { useAuthStore } from "../store/useAuthStore";
 import { handleMockRequest } from "./mockHandler";
 
-// Mock mode must be opted into explicitly via VITE_USE_MOCK=true.
-// Production or company deployments must never silently substitute database data with mock records.
-export const IS_MOCK_MODE = import.meta.env.VITE_USE_MOCK === "true";
+// Use built-in standalone simulation when VITE_USE_MOCK=true, or when hosted as a
+// standalone static frontend on *.vercel.app without a configured VITE_API_URL backend.
+const isStaticVercelWithoutBackend =
+  typeof window !== "undefined" &&
+  window.location.hostname.endsWith(".vercel.app") &&
+  !import.meta.env.VITE_API_URL &&
+  import.meta.env.VITE_USE_MOCK !== "false";
+
+export const IS_MOCK_MODE =
+  import.meta.env.VITE_USE_MOCK === "true" || isStaticVercelWithoutBackend;
 
 function resolveApiBaseUrl(): string {
   if (import.meta.env.VITE_API_URL) {
