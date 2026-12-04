@@ -386,6 +386,17 @@ html[data-accent="mono"].dark .brand-toggle-thumb-active {
   color: var(--color-brand-accent-text);
 }
 
+/* Permanently dark surfaces (floating dock, dark toast) need light contrast for Mono accent */
+html[data-accent="mono"] .brand-dark-surface .brand-icon {
+  color: #F4F4F5;
+}
+
+html[data-accent="mono"] .brand-dark-surface .brand-hover-bg:hover:not(:disabled),
+html[data-accent="mono"] .brand-dark-surface .brand-bg {
+  background-color: #F4F4F5;
+  color: #18181B;
+}
+
 
 
 

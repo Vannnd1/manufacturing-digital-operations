@@ -49,7 +49,14 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 });
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const method = (response.config?.method || "get").toLowerCase();
+    const url = response.config?.url || "";
+    if (method !== "get" && !url.includes("/auth/") && typeof window !== "undefined") {
+      window.dispatchEvent(new Event("mfg-operations-updated"));
+    }
+    return response;
+  },
   async (error) => {
     const url = error.config?.url || "";
     const isAuthEndpoint = url.includes("/auth/login") || url.includes("/auth/seed-demo-users");

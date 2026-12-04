@@ -98,6 +98,13 @@ test.describe("Brand Accent Colour System", () => {
     await expect(page.locator("html")).toHaveAttribute("data-accent", "mono");
     await expect(page.getByText("Primary CTA", { exact: true })).toHaveCSS("background-color", "rgb(244, 244, 245)");
     await expect(page.getByText("Primary CTA", { exact: true })).toHaveCSS("color", "rgb(24, 24, 27)");
+
+    // Switch back to Light Mode with Mono accent: Quick Action (+) inside dark dock must stay crisp light (#F4F4F5), never #18181B black-on-black
+    await page.getByText("Light", { exact: true }).click();
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+    await expect(page.locator("html")).toHaveAttribute("data-accent", "mono");
+    const quickActionBtn = page.getByRole("complementary", { name: "Quick Utility Dock" }).getByLabel("Quick Action");
+    await expect(quickActionBtn).toHaveCSS("color", "rgb(244, 244, 245)");
   });
 
   test("migrates retired coral accent in localStorage cleanly to cyan", async ({ page }) => {

@@ -26,14 +26,45 @@ import {
   Sun,
   LifeBuoy,
   Settings,
-  Factory
+  Factory,
+  ShoppingCart,
+  CheckCircle2
 } from "lucide-react";
 import { SearchModal, QuickCreateModal, SupportModal, SettingsModal } from "./components/QuickModals";
 import { LiveTelemetryPill } from "./components/LiveTelemetryPill";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ModuleGuard } from "./components/ModuleGuard";
 import { usePermissionsStore } from "./store/usePermissionsStore";
+import { useStaffStore } from "./store/useStaffStore";
 import { normalizeAccentColor } from "./constants/accent";
+import { getDashboardSummary } from "./api/dashboard";
+import {
+  computeOperationalSummary,
+  type OperationalAlertItem,
+  type OperationalSummaryCounts,
+} from "./utils/operationalSummary";
+
+const ALERT_BADGE_STYLES: Record<
+  OperationalAlertItem["id"],
+  { wrapper: string; Icon: typeof AlertTriangle }
+> = {
+  stock: {
+    wrapper: "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-200/60 dark:border-amber-800/60",
+    Icon: AlertTriangle,
+  },
+  procurement: {
+    wrapper: "bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 border-sky-200/60 dark:border-sky-800/60",
+    Icon: ShoppingCart,
+  },
+  production: {
+    wrapper: "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border-blue-200/60 dark:border-blue-800/60",
+    Icon: Target,
+  },
+  quality: {
+    wrapper: "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200/60 dark:border-rose-800/60",
+    Icon: ShieldCheck,
+  },
+};
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const token = useAuthStore((state) => state.token);
@@ -48,13 +79,47 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 function MainLayout() {
   const { user, logout } = useAuthStore();
   const { canAccess } = usePermissionsStore();
+  const staffCount = useStaffStore((s) => s.staff.length);
   const location = useLocation();
 
   const notifRef = useRef<HTMLDivElement>(null);
 
-  // Operational Notification Center State
+  // Operational Notification Center State & Live Nav Summary
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(3);
+  const [opSummary, setOpSummary] = useState<OperationalSummaryCounts>(() =>
+    computeOperationalSummary(null)
+  );
+  const [dismissedAlertSig, setDismissedAlertSig] = useState("");
+
+  useEffect(() => {
+    let ignore = false;
+    const loadSummary = async () => {
+      try {
+        const data = await getDashboardSummary();
+        if (!ignore) {
+          setOpSummary(computeOperationalSummary(data));
+        }
+      } catch {
+        // Keep zeroed counts if summary is temporarily unavailable
+      }
+    };
+    loadSummary();
+
+    const handleRefresh = () => {
+      loadSummary();
+    };
+    window.addEventListener("mfg-operations-updated", handleRefresh);
+    return () => {
+      ignore = true;
+      window.removeEventListener("mfg-operations-updated", handleRefresh);
+    };
+  }, [location.pathname]);
+
+  const visibleAlerts = opSummary.alerts.filter((item) =>
+    canAccess(user?.role, item.moduleName)
+  );
+  const alertSignature = visibleAlerts.map((item) => `${item.id}:${item.count}`).join("|");
+  const unreadCount = alertSignature && alertSignature !== dismissedAlertSig ? visibleAlerts.length : 0;
 
   // Quick Utilities Modals State
   const [searchModalOpen, setSearchModalOpen] = useState(false);
@@ -193,7 +258,7 @@ function MainLayout() {
       {/* ── Floating Dark Capsule Dock ── */}
       <aside
         aria-label="Quick Utility Dock"
-        className="hidden md:flex fixed left-3.5 top-28 z-40 flex-col items-center py-3 px-1.5 bg-[#18181B] text-stone-300 rounded-full border border-stone-800/90 shadow-2xl shadow-black/40 gap-3 animate-in fade-in duration-200"
+        className="brand-dark-surface hidden md:flex fixed left-3.5 top-28 z-40 flex-col items-center py-3 px-1.5 bg-[#18181B] text-stone-300 rounded-full border border-stone-800/90 shadow-2xl shadow-black/40 gap-3 animate-in fade-in duration-200"
       >
         {/* 1. Quick Search */}
         <button
@@ -326,9 +391,11 @@ function MainLayout() {
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${navPillClass(location.pathname === "/procurement")}`}
                 >
                   <span>Procurement</span>
-                  <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/procurement" ? "brand-chip" : "brand-bg"}`}>
-                    4
-                  </span>
+                  {opSummary.procurement > 0 && (
+                    <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/procurement" ? "brand-chip" : "brand-bg"}`}>
+                      {opSummary.procurement}
+                    </span>
+                  )}
                 </Link>
               )}
               {(canAccess(user?.role, "Inventory & Stock") || canAccess(user?.role, "Materials Master")) && (
@@ -337,9 +404,11 @@ function MainLayout() {
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${navPillClass(location.pathname === "/inventory" || location.pathname === "/materials")}`}
                 >
                   <span>Stock</span>
-                  <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/inventory" || location.pathname === "/materials" ? "brand-chip" : "brand-bg"}`}>
-                    6
-                  </span>
+                  {opSummary.stock > 0 && (
+                    <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/inventory" || location.pathname === "/materials" ? "brand-chip" : "brand-bg"}`}>
+                      {opSummary.stock}
+                    </span>
+                  )}
                 </Link>
               )}
               {(canAccess(user?.role, "Production Orders") || canAccess(user?.role, "Quality Control")) && (
@@ -348,9 +417,11 @@ function MainLayout() {
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${navPillClass(location.pathname === "/production" || location.pathname === "/quality")}`}
                 >
                   <span>Manufacturing</span>
-                  <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/production" || location.pathname === "/quality" ? "brand-chip" : "brand-bg"}`}>
-                    1
-                  </span>
+                  {opSummary.manufacturing > 0 && (
+                    <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/production" || location.pathname === "/quality" ? "brand-chip" : "brand-bg"}`}>
+                      {opSummary.manufacturing}
+                    </span>
+                  )}
                 </Link>
               )}
               {canAccess(user?.role, "Staff & Shifts") && (
@@ -359,9 +430,11 @@ function MainLayout() {
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${navPillClass(location.pathname === "/staff")}`}
                 >
                   <span>People</span>
-                  <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/staff" ? "brand-chip" : "bg-stone-500 text-white"}`}>
-                    22
-                  </span>
+                  {staffCount > 0 && (
+                    <span className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${location.pathname === "/staff" ? "brand-chip" : "bg-stone-500 text-white"}`}>
+                      {staffCount}
+                    </span>
+                  )}
                 </Link>
               )}
               {canAccess(user?.role, "Reporting & OEE") && (
@@ -427,7 +500,7 @@ function MainLayout() {
                     </div>
                     {unreadCount > 0 && (
                       <button
-                        onClick={() => setUnreadCount(0)}
+                        onClick={() => setDismissedAlertSig(alertSignature)}
                         className="text-xs brand-text hover:underline font-medium transition-colors cursor-pointer"
                       >
                         Mark all read
@@ -436,65 +509,43 @@ function MainLayout() {
                   </div>
 
                   <div className="divide-y divide-stone-100 dark:divide-stone-800 max-h-80 overflow-y-auto">
-                    <Link
-                      to="/inventory"
-                      onClick={() => setNotificationsOpen(false)}
-                      className="p-3 hover:bg-stone-50 dark:hover:bg-stone-900/60 transition-colors flex items-start gap-3 text-left"
-                    >
-                      <div className="p-1.5 bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 rounded-lg shrink-0 mt-0.5 border border-amber-200/60 dark:border-amber-800/60">
-                        <AlertTriangle className="w-4 h-4" />
-                      </div>
-                      <div className="flex-1 min-w-0">
+                    {visibleAlerts.length === 0 ? (
+                      <div className="p-6 text-center space-y-1.5">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-500 mx-auto" />
                         <p className="text-xs font-semibold text-slate-800 dark:text-stone-200">
-                          Materials below reorder threshold
+                          All caught up
                         </p>
-                        <p className="text-[11px] text-slate-500 dark:text-stone-400 truncate">
-                          Warehouse replenishment needed
+                        <p className="text-[11px] text-slate-500 dark:text-stone-400">
+                          No active operational alerts right now.
                         </p>
-                        <span className="text-[10px] text-slate-400 dark:text-stone-500 font-mono mt-1 block">15 min ago</span>
                       </div>
-                      <ChevronRight className="w-4 h-4 text-stone-400 dark:text-stone-600 self-center shrink-0" />
-                    </Link>
-
-                    <Link
-                      to="/production"
-                      onClick={() => setNotificationsOpen(false)}
-                      className="p-3 hover:bg-stone-50 dark:hover:bg-stone-900/60 transition-colors flex items-start gap-3 text-left"
-                    >
-                      <div className="p-1.5 bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 rounded-lg shrink-0 mt-0.5 border border-blue-200/60 dark:border-blue-800/60">
-                        <Target className="w-4 h-4" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-semibold text-slate-800 dark:text-stone-200">
-                          Work orders active on shop floor
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-stone-400 truncate">
-                          Production lines executing planned orders
-                        </p>
-                        <span className="text-[10px] text-slate-400 dark:text-stone-500 font-mono mt-1 block">42 min ago</span>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-stone-400 dark:text-stone-600 self-center shrink-0" />
-                    </Link>
-
-                    <Link
-                      to="/quality"
-                      onClick={() => setNotificationsOpen(false)}
-                      className="p-3 hover:bg-stone-50 dark:hover:bg-stone-900/60 transition-colors flex items-start gap-3 text-left"
-                    >
-                      <div className="p-1.5 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-lg shrink-0 mt-0.5 border border-emerald-200/60 dark:border-emerald-800/60">
-                        <ShieldCheck className="w-4 h-4" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-semibold text-slate-800 dark:text-stone-200">
-                          Quality inspections logged
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-stone-400 truncate">
-                          Batch released with digital genealogy stamp
-                        </p>
-                        <span className="text-[10px] text-slate-400 dark:text-stone-500 font-mono mt-1 block">1 hr ago</span>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-stone-400 dark:text-stone-600 self-center shrink-0" />
-                    </Link>
+                    ) : (
+                      visibleAlerts.map((alert) => {
+                        const style = ALERT_BADGE_STYLES[alert.id];
+                        const AlertIcon = style.Icon;
+                        return (
+                          <Link
+                            key={alert.id}
+                            to={alert.to}
+                            onClick={() => setNotificationsOpen(false)}
+                            className="p-3 hover:bg-stone-50 dark:hover:bg-stone-900/60 transition-colors flex items-start gap-3 text-left"
+                          >
+                            <div className={`p-1.5 rounded-lg shrink-0 mt-0.5 border ${style.wrapper}`}>
+                              <AlertIcon className="w-4 h-4" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-semibold text-slate-800 dark:text-stone-200">
+                                {alert.title}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-stone-400 truncate">
+                                {alert.subtitle}
+                              </p>
+                            </div>
+                            <ChevronRight className="w-4 h-4 text-stone-400 dark:text-stone-600 self-center shrink-0" />
+                          </Link>
+                        );
+                      })
+                    )}
                   </div>
                 </div>
               )}
@@ -593,7 +644,7 @@ function MainLayout() {
 
       {/* ── Theme Mode Indicator Toast ── */}
       {themeToast && (
-        <div className="fixed top-20 right-8 z-50 bg-[#18181B] text-white text-xs px-4 py-2.5 rounded-full shadow-2xl border border-stone-700/80 flex items-center gap-2.5 animate-in slide-in-from-top-2 duration-200">
+        <div className="brand-dark-surface fixed top-20 right-8 z-50 bg-[#18181B] text-white text-xs px-4 py-2.5 rounded-full shadow-2xl border border-stone-700/80 flex items-center gap-2.5 animate-in slide-in-from-top-2 duration-200">
           {themeMode === "dark" ? (
             <Sun className="w-3.5 h-3.5 brand-icon shrink-0" />
           ) : (

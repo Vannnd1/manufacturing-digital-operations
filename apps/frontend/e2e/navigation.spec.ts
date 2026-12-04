@@ -30,14 +30,74 @@ test.describe("Navigation & RBAC Operational Controls", () => {
 
     await page.goto("/");
 
-    // Verify all core nav items exist for Admin in the top pill bar
+    // Verify all core nav items exist for Admin in the top pill bar and zero counts hide fake badges
     await expect(page.getByRole("link", { name: "Dashboard" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Procurement" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Stock" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Manufacturing" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Procurement", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Stock", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Manufacturing", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "People" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Reporting" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Audit" })).toBeVisible();
+
+    // Bell dropdown reflects honest empty state when no active operational alerts exist
+    await page.getByRole("button", { name: "Operational Notifications" }).click();
+    await expect(page.getByText("All caught up")).toBeVisible();
+  });
+
+  test("navbar counters and operational alerts reflect live summary metrics", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("token", "admin-token-123");
+      localStorage.setItem(
+        "user",
+        JSON.stringify({
+          id: "u-1",
+          name: "Lead Admin",
+          email: "admin@mfg.com",
+          role: "Admin",
+        })
+      );
+    });
+
+    await page.route("http://localhost:3001/api/dashboard/summary", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          inventory: {
+            low_stock_items: [
+              { id: "m-1", name: "Copper Tube" },
+              { id: "m-2", name: "R32 Gas" },
+            ],
+          },
+          procurement: {
+            pr_status_counts: { Pending: 1, Approved: 1, Fulfilled: 4 },
+            po_status_counts: { Issued: 1, Completed: 2 },
+          },
+          production: {
+            order_status_counts: { Planned: 1, In_Progress: 2, Completed: 5 },
+          },
+          quality: {
+            recent_failed_inspections: [{ id: "qc-1", fail_quantity: 2 }],
+          },
+        }),
+      });
+    });
+
+    await page.goto("/");
+
+    await expect(page.getByRole("link", { name: "Procurement 3", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Stock 2", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Manufacturing 3", exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "Operational Notifications" }).click();
+    await expect(page.getByText("4 new")).toBeVisible();
+    await expect(page.getByText("2 materials below reorder threshold")).toBeVisible();
+    await expect(page.getByText("3 open procurement items")).toBeVisible();
+    await expect(page.getByText("3 active work orders")).toBeVisible();
+    await expect(page.getByText("1 quality inspection with defects")).toBeVisible();
+
+    await page.getByRole("button", { name: "Mark all read" }).click();
+    await expect(page.getByText("4 new")).not.toBeVisible();
   });
 
   test("warehouse role is prevented from seeing restricted Audit item", async ({ page }) => {
