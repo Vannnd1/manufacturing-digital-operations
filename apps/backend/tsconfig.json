@@ -8,6 +8,6 @@
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src/**/*", "knexfile.ts"],
+  "include": ["src/**/*", "db/seeds/**/*", "knexfile.ts"],
   "exclude": ["src/**/*.test.ts", "node_modules"]
 }

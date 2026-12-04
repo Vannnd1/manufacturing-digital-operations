@@ -22,9 +22,17 @@ function dateOnlyDaysAgo(days: number): string {
 }
 
 export async function seed(knex: Knex): Promise<void> {
-  const existingMatCount = await knex("materials").count("id as count").first();
-  if (existingMatCount && Number(existingMatCount.count) > 0) {
-    console.log("Operational demo data already exists — skipping seed (use seed:reset for fresh state).");
+  const [prRow, poRow, prodoRow] = await Promise.all([
+    knex("purchase_requests").count("id as count").first(),
+    knex("purchase_orders").count("id as count").first(),
+    knex("production_orders").count("id as count").first(),
+  ]);
+  const hasOperationalData =
+    Number(prRow?.count || 0) > 0 ||
+    Number(poRow?.count || 0) > 0 ||
+    Number(prodoRow?.count || 0) > 0;
+  if (hasOperationalData) {
+    console.log("Operational workflow data already exists — skipping seed (use seed:reset for fresh state).");
     return;
   }
 
@@ -40,7 +48,7 @@ export async function seed(knex: Knex): Promise<void> {
 
     const actor = (user: any) => user?.id ?? adminUser?.id ?? null;
 
-    // ── 1. Suppliers ─────────────────────────────────────────────────────────
+    // ── 1. Suppliers (idempotent if catalog already migrated) ─────────────────
     const supplierDefs = [
       { name: "Nippon Steel Indonesia (Krakatau NS)", contact_info: "orders@krakatau-ns.example", is_active: true },
       { name: "Sumitomo Electric Wiring Systems", contact_info: "supply@sumitomo-wiring.example", is_active: true },
@@ -49,11 +57,21 @@ export async function seed(knex: Knex): Promise<void> {
       { name: "PT Daikin Compressor Indonesia", contact_info: "procurement@daikin-comp-id.example", is_active: true },
       { name: "Murata Manufacturing (Component Supply)", contact_info: "components@murata-supply.example", is_active: true },
     ];
-    const suppliers = supplierDefs.map((s) => ({ id: crypto.randomUUID(), ...s }));
-    await trx("suppliers").insert(suppliers);
+    const suppliers: any[] = [];
+    for (const def of supplierDefs) {
+      const existingSup = await trx("suppliers").where({ name: def.name }).first();
+      if (existingSup) {
+        suppliers.push(existingSup);
+      } else {
+        const [inserted] = await trx("suppliers")
+          .insert({ id: crypto.randomUUID(), ...def })
+          .returning("*");
+        suppliers.push(inserted);
+      }
+    }
     const bySup = Object.fromEntries(suppliers.map((s) => [s.name, s]));
 
-    // ── 2. Materials (28 items with HS codes) ───────────────────────────────
+    // ── 2. Materials (28 items with HS codes, idempotent by SKU) ────────────
     const materialDefs = [
       { sku: "MAT-STL-001", name: "Cold-Rolled Steel Sheet (CRCA, t=0.5mm)", unit: "kg", min_stock_threshold: 2000, hs_code: "7209.16", initStock: 8500 },
       { sku: "MAT-STL-002", name: "Galvanized Steel Coil (GI, t=0.8mm)", unit: "kg", min_stock_threshold: 1500, hs_code: "7210.49", initStock: 6200 },
@@ -85,33 +103,69 @@ export async function seed(knex: Knex): Promise<void> {
       { sku: "MAT-PKG-001", name: "Corrugated Cardboard Box (AC Outdoor Unit, 1050x420x430mm)", unit: "pcs", min_stock_threshold: 500, hs_code: "4819.10", initStock: 1600 },
     ];
 
-    const materials = materialDefs.map(({ initStock: _ignored, ...rest }) => ({
-      id: crypto.randomUUID(),
-      is_active: true,
-      ...rest,
-    }));
-    await trx("materials").insert(materials);
+    const materials: any[] = [];
+    for (const def of materialDefs) {
+      const { initStock: _ignored, ...matFields } = def;
+      const existingMat = await trx("materials").where({ sku: def.sku }).first();
+      if (existingMat) {
+        const [updated] = await trx("materials")
+          .where({ id: existingMat.id })
+          .update({ ...matFields, is_active: true })
+          .returning("*");
+        materials.push(updated);
+      } else {
+        const [inserted] = await trx("materials")
+          .insert({ id: crypto.randomUUID(), is_active: true, ...matFields })
+          .returning("*");
+        materials.push(inserted);
+      }
+    }
     const bySku = Object.fromEntries(materials.map((m) => [m.sku, m]));
 
     // Track in-memory stock so inventory rows and transactions always stay 100% balanced
     const stockState = new Map<string, { avail: number; reserved: number }>();
     const openingDate = daysAgo(14, 8);
-    const invRows = materialDefs.map((def) => {
+    const txCountRow = await trx("inventory_transactions").count("id as count").first();
+    const hasOpeningLedger = Number(txCountRow?.count || 0) > 0;
+
+    for (const def of materialDefs) {
       const mat = bySku[def.sku];
-      stockState.set(mat.id, { avail: def.initStock, reserved: 0 });
-      return { material_id: mat.id, available_stock: def.initStock, reserved_stock: 0 };
-    });
-    await trx("inventory").insert(invRows);
-    await trx("inventory_transactions").insert(
-      invRows.map((r) => ({
-        id: crypto.randomUUID(),
-        material_id: r.material_id,
-        transaction_type: "Receipt",
-        quantity_change: r.available_stock,
-        reference_id: "OPENING-BALANCE",
-        created_at: openingDate,
-      }))
-    );
+      const existingInv = await trx("inventory").where({ material_id: mat.id }).first();
+      if (!hasOpeningLedger) {
+        stockState.set(mat.id, { avail: def.initStock, reserved: 0 });
+        if (existingInv) {
+          await trx("inventory")
+            .where({ material_id: mat.id })
+            .update({ available_stock: def.initStock, reserved_stock: 0 });
+        } else {
+          await trx("inventory").insert({
+            material_id: mat.id,
+            available_stock: def.initStock,
+            reserved_stock: 0,
+          });
+        }
+        await trx("inventory_transactions").insert({
+          id: crypto.randomUUID(),
+          material_id: mat.id,
+          transaction_type: "Receipt",
+          quantity_change: def.initStock,
+          reference_id: "OPENING-BALANCE",
+          created_at: openingDate,
+        });
+      } else if (existingInv) {
+        stockState.set(mat.id, {
+          avail: Number(existingInv.available_stock),
+          reserved: Number(existingInv.reserved_stock),
+        });
+      } else {
+        stockState.set(mat.id, { avail: def.initStock, reserved: 0 });
+        await trx("inventory").insert({
+          material_id: mat.id,
+          available_stock: def.initStock,
+          reserved_stock: 0,
+        });
+      }
+    }
 
     const logAudit = async (
       user: any,
@@ -178,19 +232,41 @@ export async function seed(knex: Knex): Promise<void> {
       );
     };
 
-    // ── 3. Products (9 appliance lines) ──────────────────────────────────────
-    const products = [
-      { id: crypto.randomUUID(), sku: "PROD-AC-S10", name: "AC Split Standard 1PK (CS-PN10WKJ)", unit: "unit" },
-      { id: crypto.randomUUID(), sku: "PROD-AC-I10", name: "AC Split Inverter 1PK (CS-XU10WKPJ)", unit: "unit" },
-      { id: crypto.randomUUID(), sku: "PROD-AC-I15", name: "AC Split Inverter 1.5PK (CS-XU13WKPJ)", unit: "unit" },
-      { id: crypto.randomUUID(), sku: "PROD-RF-2DR", name: "Refrigerator 2-Door 268L (NR-BP303VS)", unit: "unit" },
-      { id: crypto.randomUUID(), sku: "PROD-RF-1DR", name: "Refrigerator 1-Door 100L (NR-AP188VS)", unit: "unit" },
-      { id: crypto.randomUUID(), sku: "PROD-WM-TT7", name: "Washing Machine Top Load 7kg (NA-F70A9)", unit: "unit" },
-      { id: crypto.randomUUID(), sku: "PROD-WM-FL8", name: "Washing Machine Front Load 8kg (NA-V80FG3)", unit: "unit" },
-      { id: crypto.randomUUID(), sku: "PROD-TV-32H", name: "LED TV 32-inch HD Ready (TH-32LS600G)", unit: "unit" },
-      { id: crypto.randomUUID(), sku: "PROD-TV-43F", name: "LED TV 43-inch Full HD (TH-43LX800G)", unit: "unit" },
+    // ── 3. Products (9 appliance lines, idempotent by SKU) ───────────────────
+    await trx("products")
+      .whereIn("sku", ["PROD-ENC-01", "PROD-PDU-03", "PROD-SEN-02"])
+      .whereNotExists(function () {
+        this.select(1).from("production_orders").whereRaw("production_orders.product_id = products.id");
+      })
+      .delete();
+
+    const productDefs = [
+      { sku: "PROD-AC-S10", name: "AC Split Standard 1PK (CS-PN10WKJ)", unit: "unit" },
+      { sku: "PROD-AC-I10", name: "AC Split Inverter 1PK (CS-XU10WKPJ)", unit: "unit" },
+      { sku: "PROD-AC-I15", name: "AC Split Inverter 1.5PK (CS-XU13WKPJ)", unit: "unit" },
+      { sku: "PROD-RF-2DR", name: "Refrigerator 2-Door 268L (NR-BP303VS)", unit: "unit" },
+      { sku: "PROD-RF-1DR", name: "Refrigerator 1-Door 100L (NR-AP188VS)", unit: "unit" },
+      { sku: "PROD-WM-TT7", name: "Washing Machine Top Load 7kg (NA-F70A9)", unit: "unit" },
+      { sku: "PROD-WM-FL8", name: "Washing Machine Front Load 8kg (NA-V80FG3)", unit: "unit" },
+      { sku: "PROD-TV-32H", name: "LED TV 32-inch HD Ready (TH-32LS600G)", unit: "unit" },
+      { sku: "PROD-TV-43F", name: "LED TV 43-inch Full HD (TH-43LX800G)", unit: "unit" },
     ];
-    await trx("products").insert(products);
+    const products: any[] = [];
+    for (const def of productDefs) {
+      const existingProd = await trx("products").where({ sku: def.sku }).first();
+      if (existingProd) {
+        const [updated] = await trx("products")
+          .where({ id: existingProd.id })
+          .update({ name: def.name, unit: def.unit })
+          .returning("*");
+        products.push(updated);
+      } else {
+        const [inserted] = await trx("products")
+          .insert({ id: crypto.randomUUID(), ...def })
+          .returning("*");
+        products.push(inserted);
+      }
+    }
     const byProd = Object.fromEntries(products.map((p) => [p.sku, p]));
 
     // ── 4. Procurement Lifecycle (PR -> Approval -> PO -> Partial & Full GR) ─

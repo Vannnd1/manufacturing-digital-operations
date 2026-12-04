@@ -5,6 +5,9 @@ import { validateStartupConfig, getSafeConfigSummary } from "./config/env";
 import { logger } from "./utils/logger";
 import db, { closeDatabaseConnection } from "./db";
 import app from "./app";
+import { seed as seedRolesAndAdmin } from "../db/seeds/01_roles_and_admin";
+import { seed as seedTestUsers } from "../db/seeds/02_test_users";
+import { seed as seedDemoMasterData } from "../db/seeds/03_demo_master_data";
 
 // 1. Validate environment configuration before booting
 try {
@@ -24,6 +27,13 @@ async function bootstrap() {
     const [batchNo, log] = await db.migrate.latest();
     if (log && log.length > 0) {
       logger.info("database_migrations_applied", { batchNo, migrations: log });
+    }
+
+    if (process.env.SEED_DEMO_DATA === "true") {
+      await seedRolesAndAdmin(db);
+      await seedTestUsers(db);
+      await seedDemoMasterData(db);
+      logger.info("database_demo_seeds_verified");
     }
   } catch (err: any) {
     logger.error("database_migration_failed", { errorMessage: err.message });
