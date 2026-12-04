@@ -21,7 +21,7 @@ export type RoleKey = "admin" | "manager" | "purchasing" | "warehouse" | "produc
  * |----------------------|-------|---------|------------|-----------|------------|---------|
  * | Dashboard            | Edit  | View    | View       | View      | View       | View    |
  * | Procurement & POs    | Edit  | Edit    | Edit       | View      | None       | None    |
- * | Inventory & Stock    | Edit  | View    | View       | None      | View       | View    |
+ * | Inventory & Stock    | Edit  | View    | View       | Edit      | View       | View    |
  * | Materials Master     | Edit  | Edit    | Edit       | View      | View       | View    |
  * | Production Orders    | Edit  | Edit    | None       | View      | Edit       | View    |
  * | Quality Control      | Edit  | View    | None       | None      | View       | Edit    |
@@ -33,7 +33,7 @@ export type RoleKey = "admin" | "manager" | "purchasing" | "warehouse" | "produc
 export const DEFAULT_PERMISSIONS_MATRIX: ModulePermission[] = [
   { module: "Dashboard", admin: "edit", manager: "view", purchasing: "view", warehouse: "view", production: "view", quality: "view" },
   { module: "Procurement & POs", admin: "edit", manager: "edit", purchasing: "edit", warehouse: "view", production: "none", quality: "none" },
-  { module: "Inventory & Stock", admin: "edit", manager: "view", purchasing: "view", warehouse: "none", production: "view", quality: "view" },
+  { module: "Inventory & Stock", admin: "edit", manager: "view", purchasing: "view", warehouse: "edit", production: "view", quality: "view" },
   { module: "Materials Master", admin: "edit", manager: "edit", purchasing: "edit", warehouse: "view", production: "view", quality: "view" },
   { module: "Production Orders", admin: "edit", manager: "edit", purchasing: "none", warehouse: "view", production: "edit", quality: "view" },
   { module: "Quality Control", admin: "edit", manager: "view", purchasing: "none", warehouse: "none", production: "view", quality: "edit" },
@@ -43,7 +43,7 @@ export const DEFAULT_PERMISSIONS_MATRIX: ModulePermission[] = [
   { module: "System Settings", admin: "edit", manager: "view", purchasing: "none", warehouse: "none", production: "none", quality: "none" },
 ];
 
-const STORAGE_KEY = "mfg-permissions-matrix";
+const STORAGE_KEY = "mfg-permissions-matrix-v2";
 
 export function normalizeRoleKey(role?: string | null): RoleKey {
   if (!role) return "production";

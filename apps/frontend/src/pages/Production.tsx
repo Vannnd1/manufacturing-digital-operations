@@ -15,6 +15,7 @@ import {
 } from "../api/quality";
 import { getProducts } from "../api/product";
 import { getMaterials } from "../api/inventory";
+import { IS_MOCK_MODE } from "../api/client";
 import { useAuthStore } from "../store/useAuthStore";
 import { usePermissionsStore } from "../store/usePermissionsStore";
 import { 
@@ -197,17 +198,27 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
   useEffect(() => {
     getProducts()
       .then((d: Product[]) => {
-        if (!d || d.length === 0) {
+        if (IS_MOCK_MODE && (!d || d.length === 0)) {
           setProducts(DEFAULT_PANASONIC_PRODUCTS);
           return;
         }
-        // Ensure all core Panasonic appliance products are represented
-        const existingSkus = new Set(d.map((p) => p.sku));
-        const missing = DEFAULT_PANASONIC_PRODUCTS.filter((def) => !existingSkus.has(def.sku));
-        setProducts([...d, ...missing]);
+        setProducts(Array.isArray(d) ? d : []);
       })
-      .catch(() => setProducts(DEFAULT_PANASONIC_PRODUCTS));
-    getMaterials().then((d: Material[]) => setMaterials(d)).catch(() => {});
+      .catch(() => {
+        if (IS_MOCK_MODE) {
+          setProducts(DEFAULT_PANASONIC_PRODUCTS);
+        } else {
+          setProducts([]);
+          setError("Failed to load product catalog from backend.");
+        }
+      });
+    getMaterials()
+      .then((d: Material[]) => setMaterials(Array.isArray(d) ? d : []))
+      .catch(() => {
+        if (!IS_MOCK_MODE) {
+          setError("Failed to load materials catalog from backend.");
+        }
+      });
   }, []);
 
   // Fetch production orders

@@ -98,7 +98,7 @@ test.describe("Audit Trail - Inventory Transaction Ledger", () => {
     await expect(page.locator("tbody tr")).toHaveCount(2);
   });
 
-  test("falls back cleanly without NaN when /inventory/transactions returns empty array", async ({ page }) => {
+  test("renders honest empty state without NaN when /inventory/transactions returns empty array", async ({ page }) => {
     await page.route("http://localhost:3001/api/inventory/transactions*", async (route) => {
       await route.fulfill({
         status: 200,
@@ -110,12 +110,12 @@ test.describe("Audit Trail - Inventory Transaction Ledger", () => {
     await page.goto("/audit");
     await page.getByRole("button", { name: /Inventory Transaction Ledger/i }).click();
 
-    await expect(page.getByText("MAT-COP-001").first()).toBeVisible();
+    await expect(page.getByText("No inventory ledger entries found.")).toBeVisible();
     await expect(page.locator("tbody")).not.toContainText("NaN");
-    await expect(page.locator("tbody tr")).toHaveCount(6);
+    await expect(page.locator("tbody tr")).toHaveCount(1);
   });
 
-  test("renders seeded mock transactions without NaN when backend is unreachable", async ({ page }) => {
+  test("shows error banner instead of fake records when backend is unreachable", async ({ page }) => {
     await page.route("http://localhost:3001/api/inventory/transactions*", async (route) => {
       await route.abort();
     });
@@ -123,10 +123,8 @@ test.describe("Audit Trail - Inventory Transaction Ledger", () => {
     await page.goto("/audit");
     await page.getByRole("button", { name: /Inventory Transaction Ledger/i }).click();
 
-    await expect(page.getByText("Copper Tube for Refrigerant (OD 9.52mm, ACR Grade)").first()).toBeVisible();
-    await expect(page.getByText("+5,000 m")).toBeVisible();
-    await expect(page.getByText("GR-9041")).toBeVisible();
+    await expect(page.getByText(/Backend server unreachable/i)).toBeVisible();
+    await expect(page.getByText("No inventory ledger entries found.")).toBeVisible();
     await expect(page.locator("tbody")).not.toContainText("NaN");
-    await expect(page.locator("tbody tr")).toHaveCount(6);
   });
 });

@@ -6,10 +6,14 @@ import { Factory, LogIn, Eye, EyeOff } from "lucide-react";
 import { Button, Input, Label } from "../components/ui";
 
 const currentYear = new Date().getFullYear();
+const SHOW_DEMO_LOGIN =
+  import.meta.env.DEV ||
+  import.meta.env.VITE_USE_MOCK === "true" ||
+  import.meta.env.VITE_ENABLE_DEMO_LOGIN === "true";
 
 export function Login() {
-  const [email, setEmail] = useState("admin@mfg.com");
-  const [password, setPassword] = useState("admin123");
+  const [email, setEmail] = useState(SHOW_DEMO_LOGIN ? "admin@mfg.com" : "");
+  const [password, setPassword] = useState(SHOW_DEMO_LOGIN ? "admin123" : "");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -107,39 +111,41 @@ export function Login() {
           </Button>
         </form>
 
-        {/* Quick Fill Demo Roles */}
-        <div className="mt-6 pt-5 border-t border-slate-200">
-          <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2.5">
-            Quick Fill Demo Roles:
+        {/* Quick Fill Demo Roles (only shown in local dev or explicit demo/mock builds) */}
+        {SHOW_DEMO_LOGIN && (
+          <div className="mt-6 pt-5 border-t border-slate-200">
+            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2.5">
+              Quick Fill Demo Roles:
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { role: "Admin", email: "admin@mfg.com", pass: "admin123" },
+                { role: "Manager", email: "manager@mfg.com", pass: "demo123" },
+                { role: "Purchasing", email: "purchasing@mfg.com", pass: "demo123" },
+                { role: "Warehouse", email: "warehouse@mfg.com", pass: "demo123" },
+                { role: "Production", email: "production@mfg.com", pass: "demo123" },
+                { role: "Quality", email: "qc@mfg.com", pass: "demo123" },
+              ].map((d) => (
+                <button
+                  key={d.role}
+                  type="button"
+                  onClick={() => {
+                    setEmail(d.email);
+                    setPassword(d.pass);
+                    setError("");
+                  }}
+                  className={`py-1.5 px-2 text-xs font-medium border text-center transition-colors rounded-none cursor-pointer ${
+                    email === d.email
+                      ? "brand-soft brand-border font-bold"
+                      : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700"
+                  }`}
+                >
+                  {d.role}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { role: "Admin", email: "admin@mfg.com", pass: "admin123" },
-              { role: "Manager", email: "manager@mfg.com", pass: "demo123" },
-              { role: "Purchasing", email: "purchasing@mfg.com", pass: "demo123" },
-              { role: "Warehouse", email: "warehouse@mfg.com", pass: "demo123" },
-              { role: "Production", email: "production@mfg.com", pass: "demo123" },
-              { role: "Quality", email: "qc@mfg.com", pass: "demo123" },
-            ].map((d) => (
-              <button
-                key={d.role}
-                type="button"
-                onClick={() => {
-                  setEmail(d.email);
-                  setPassword(d.pass);
-                  setError("");
-                }}
-                className={`py-1.5 px-2 text-xs font-medium border text-center transition-colors rounded-none cursor-pointer ${
-                  email === d.email
-                    ? "brand-soft brand-border font-bold"
-                    : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700"
-                }`}
-              >
-                {d.role}
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
       </div>
 
       <div className="mt-8 text-slate-400 text-xs tracking-wider z-10 flex flex-col items-center gap-3">

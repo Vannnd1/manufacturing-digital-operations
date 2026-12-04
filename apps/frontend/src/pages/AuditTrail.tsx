@@ -4,6 +4,7 @@ import { getAuditLogs, getProductionOrderTrace } from "../api/audit";
 import type { AuditLogItem, InventoryLedgerItem } from "../api/audit";
 import { getInventoryTransactions } from "../api/inventory";
 import { getProductionOrders } from "../api/production";
+import { IS_MOCK_MODE } from "../api/client";
 import { PageHeader, Card, Badge, Input } from "../components/ui";
 import { useAuthStore } from "../store/useAuthStore";
 import { 
@@ -313,42 +314,51 @@ function buildFallbackTrace(orderId: string, orderData?: any) {
 
 export function AuditTrail() {
   const { user } = useAuthStore();
-  const userRole = (user?.role || "Admin").toLowerCase();
+  const userRole = (user?.role || "").toLowerCase();
   const isSuperAdminOrManager = userRole === "admin" || userRole === "manager";
 
   const [activeTab, setActiveTab] = useState<"LOGS" | "LEDGER" | "TRACE">("LOGS");
 
   // Tab 1: Audit Logs state
-  const [logs, setLogs] = useState<AuditLogItem[]>(DEFAULT_DEMO_LOGS);
+  const [logs, setLogs] = useState<AuditLogItem[]>(() => (IS_MOCK_MODE ? DEFAULT_DEMO_LOGS : []));
   const [logsLoading, setLogsLoading] = useState(false);
+  const [logsError, setLogsError] = useState("");
   const [selectedEntityFilter, setSelectedEntityFilter] = useState("ALL");
   const [logSearch, setLogSearch] = useState("");
 
   // Tab 2: Inventory Ledger state
-  const [ledger, setLedger] = useState<InventoryLedgerItem[]>(DEFAULT_DEMO_LEDGER);
+  const [ledger, setLedger] = useState<InventoryLedgerItem[]>(() => (IS_MOCK_MODE ? DEFAULT_DEMO_LEDGER : []));
   const [ledgerLoading, setLedgerLoading] = useState(false);
+  const [ledgerError, setLedgerError] = useState("");
   const [ledgerTypeFilter, setLedgerTypeFilter] = useState("ALL");
   const [ledgerSearch, setLedgerSearch] = useState("");
 
   // Tab 3: Traceability state
-  const [orders, setOrders] = useState<any[]>(DEFAULT_DEMO_ORDERS);
-  const [selectedOrderId, setSelectedOrderId] = useState<string>("MO-301");
-  const [traceData, setTraceData] = useState<any>(() => buildFallbackTrace("MO-301"));
+  const [orders, setOrders] = useState<any[]>(() => (IS_MOCK_MODE ? DEFAULT_DEMO_ORDERS : []));
+  const [selectedOrderId, setSelectedOrderId] = useState<string>(() => (IS_MOCK_MODE ? "MO-301" : ""));
+  const [traceData, setTraceData] = useState<any>(() => (IS_MOCK_MODE ? buildFallbackTrace("MO-301") : null));
   const [traceLoading, setTraceLoading] = useState(false);
+  const [traceError, setTraceError] = useState("");
 
-  // Fetch initial audit logs from API with fallback to demo logs
+  // Fetch initial audit logs from API (fallback to demo logs only when VITE_USE_MOCK=true)
   useEffect(() => {
     const fetchLogs = async () => {
       setLogsLoading(true);
+      setLogsError("");
       try {
         const data = await getAuditLogs();
-        if (Array.isArray(data) && data.length > 0) {
-          setLogs(data);
+        if (Array.isArray(data)) {
+          setLogs(IS_MOCK_MODE && data.length === 0 ? DEFAULT_DEMO_LOGS : data);
         } else {
-          setLogs(DEFAULT_DEMO_LOGS);
+          setLogs(IS_MOCK_MODE ? DEFAULT_DEMO_LOGS : []);
         }
-      } catch {
-        setLogs(DEFAULT_DEMO_LOGS);
+      } catch (err: any) {
+        if (IS_MOCK_MODE) {
+          setLogs(DEFAULT_DEMO_LOGS);
+        } else {
+          setLogs([]);
+          setLogsError(err.userMessage || err.response?.data?.error || "Failed to load audit logs from server.");
+        }
       } finally {
         setLogsLoading(false);
       }
@@ -356,20 +366,26 @@ export function AuditTrail() {
     fetchLogs();
   }, []);
 
-  // Fetch ledger when tab activated with fallback
+  // Fetch ledger when tab activated
   useEffect(() => {
     if (activeTab === "LEDGER") {
       const fetchLedger = async () => {
         setLedgerLoading(true);
+        setLedgerError("");
         try {
           const data = await getInventoryTransactions();
-          if (Array.isArray(data) && data.length > 0) {
-            setLedger(data);
+          if (Array.isArray(data)) {
+            setLedger(IS_MOCK_MODE && data.length === 0 ? DEFAULT_DEMO_LEDGER : data);
           } else {
-            setLedger(DEFAULT_DEMO_LEDGER);
+            setLedger(IS_MOCK_MODE ? DEFAULT_DEMO_LEDGER : []);
           }
-        } catch {
-          setLedger(DEFAULT_DEMO_LEDGER);
+        } catch (err: any) {
+          if (IS_MOCK_MODE) {
+            setLedger(DEFAULT_DEMO_LEDGER);
+          } else {
+            setLedger([]);
+            setLedgerError(err.userMessage || err.response?.data?.error || "Failed to load inventory transaction ledger.");
+          }
         } finally {
           setLedgerLoading(false);
         }
@@ -378,39 +394,55 @@ export function AuditTrail() {
     }
   }, [activeTab]);
 
-  // Fetch orders when trace tab activated with fallback
+  // Fetch orders when trace tab activated
   useEffect(() => {
     if (activeTab === "TRACE") {
       getProductionOrders()
         .then((data) => {
+          setTraceError("");
           if (Array.isArray(data) && data.length > 0) {
             setOrders(data);
-            if (!selectedOrderId || selectedOrderId === "MO-301") {
-              setSelectedOrderId(data[0].id);
+            setSelectedOrderId((prev) => (!prev || (IS_MOCK_MODE && prev === "MO-301") ? data[0].id : prev));
+          } else {
+            setOrders(IS_MOCK_MODE ? DEFAULT_DEMO_ORDERS : []);
+            if (!IS_MOCK_MODE) {
+              setSelectedOrderId("");
+              setTraceData(null);
             }
           }
         })
-        .catch(() => {
-          setOrders(DEFAULT_DEMO_ORDERS);
+        .catch((err: any) => {
+          if (IS_MOCK_MODE) {
+            setOrders(DEFAULT_DEMO_ORDERS);
+          } else {
+            setOrders([]);
+            setTraceError(err.userMessage || err.response?.data?.error || "Failed to load production orders.");
+          }
         });
     }
-  }, [activeTab, selectedOrderId]);
+  }, [activeTab]);
 
-  // Fetch trace data when selectedOrderId changes with fallback
+  // Fetch trace data when selectedOrderId changes
   useEffect(() => {
     if (activeTab === "TRACE" && selectedOrderId) {
       const fetchTrace = async () => {
         setTraceLoading(true);
+        setTraceError("");
         const matchingOrder = orders.find((o) => o.id === selectedOrderId);
         try {
           const trace = await getProductionOrderTrace(selectedOrderId);
           if (trace && trace.order) {
             setTraceData(trace);
           } else {
-            setTraceData(buildFallbackTrace(selectedOrderId, matchingOrder));
+            setTraceData(IS_MOCK_MODE ? buildFallbackTrace(selectedOrderId, matchingOrder) : null);
           }
-        } catch {
-          setTraceData(buildFallbackTrace(selectedOrderId, matchingOrder));
+        } catch (err: any) {
+          if (IS_MOCK_MODE) {
+            setTraceData(buildFallbackTrace(selectedOrderId, matchingOrder));
+          } else {
+            setTraceData(null);
+            setTraceError(err.userMessage || err.response?.data?.error || "Failed to load production order traceability.");
+          }
         } finally {
           setTraceLoading(false);
         }
@@ -653,7 +685,10 @@ export function AuditTrail() {
 
         <button
           type="button"
-          onClick={() => setActiveTab("TRACE")}
+          onClick={() => {
+            setTraceError("");
+            setActiveTab("TRACE");
+          }}
           className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
             activeTab === "TRACE"
               ? "brand-bg shadow-xs font-bold"
@@ -704,6 +739,13 @@ export function AuditTrail() {
                 </select>
               </div>
             </div>
+
+            {logsError && (
+              <div className="m-4 p-3.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{logsError}</span>
+              </div>
+            )}
 
             {logsLoading ? (
               <div className="p-12 text-center text-slate-400 dark:text-stone-500 italic text-sm">
@@ -802,6 +844,13 @@ export function AuditTrail() {
                 </select>
               </div>
             </div>
+
+            {ledgerError && (
+              <div className="m-4 p-3.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{ledgerError}</span>
+              </div>
+            )}
 
             {ledgerLoading ? (
               <div className="p-12 text-center text-slate-400 dark:text-stone-500 italic text-sm">
@@ -912,6 +961,13 @@ export function AuditTrail() {
               </div>
             </div>
           </Card>
+
+          {traceError && (
+            <div className="p-3.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{traceError}</span>
+            </div>
+          )}
 
           {traceLoading ? (
             <div className="p-16 text-center text-slate-400 dark:text-stone-500 italic text-sm">
