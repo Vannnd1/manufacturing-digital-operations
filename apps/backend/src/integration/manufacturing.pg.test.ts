@@ -295,6 +295,15 @@ describe("Real PostgreSQL End-to-End & Concurrency Proof", () => {
     expect(recordRes.status).toBe(201);
     const productionRecordId = recordRes.body.id;
 
+    const listOrdersRes = await request(app)
+      .get("/api/production")
+      .set("Authorization", `Bearer ${productionToken}`);
+    expect(listOrdersRes.status).toBe(200);
+    const completedOrder = listOrdersRes.body.find((o: any) => o.id === prodoId);
+    expect(completedOrder).toBeDefined();
+    expect(completedOrder.status).toBe("Completed");
+    expect(completedOrder.actual_quantity).toBe(5);
+
     const invAfterConsume = await db("inventory").where({ material_id: steelId }).first();
     expect(Number(invAfterConsume.available_stock)).toBe(20);
     expect(Number(invAfterConsume.reserved_stock)).toBe(0);

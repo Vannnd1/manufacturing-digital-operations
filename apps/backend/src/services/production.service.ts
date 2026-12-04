@@ -48,20 +48,49 @@ export class ProductionService {
   }
 
   static async getProductionOrders() {
-    return await db("production_orders")
+    const rows = await db("production_orders")
       .join("products", "production_orders.product_id", "products.id")
-      .select("production_orders.*", "products.name as product_name", "products.sku as product_sku")
+      .leftJoin("production_records", "production_orders.id", "production_records.prodo_id")
+      .select(
+        "production_orders.*",
+        "products.name as product_name",
+        "products.sku as product_sku",
+        "production_records.actual_quantity_produced as actual_quantity"
+      )
       .orderBy("production_orders.id", "desc");
+
+    return rows.map((row: any) => ({
+      ...row,
+      actual_quantity:
+        row.actual_quantity !== null && row.actual_quantity !== undefined
+          ? Number(row.actual_quantity)
+          : null,
+    }));
   }
 
   static async getOrderDetails(prodoId: string) {
     const prodo = await db("production_orders")
       .join("products", "production_orders.product_id", "products.id")
+      .leftJoin("production_records", "production_orders.id", "production_records.prodo_id")
       .where("production_orders.id", prodoId)
-      .select("production_orders.*", "products.name as product_name", "products.sku as product_sku", "products.unit as product_unit")
+      .select(
+        "production_orders.*",
+        "products.name as product_name",
+        "products.sku as product_sku",
+        "products.unit as product_unit",
+        "production_records.actual_quantity_produced as actual_quantity"
+      )
       .first();
-      
+
     if (!prodo) throw new Error("NOT_FOUND");
+
+    const normalizedProdo = {
+      ...prodo,
+      actual_quantity:
+        prodo.actual_quantity !== null && prodo.actual_quantity !== undefined
+          ? Number(prodo.actual_quantity)
+          : null,
+    };
 
     const materials = await db("production_order_materials")
       .join("materials", "production_order_materials.material_id", "materials.id")
@@ -76,7 +105,7 @@ export class ProductionService {
         "inventory.available_stock"
       );
 
-    return { ...prodo, materials };
+    return { ...normalizedProdo, materials };
   }
 
   static async checkAvailability(prodoId: string) {

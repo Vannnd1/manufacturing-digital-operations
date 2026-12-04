@@ -349,3 +349,47 @@ describe("POST /api/production — Create Production Order form contract", () =>
     expect(res.status).toBe(400);
   });
 });
+
+describe("GET /api/production — Actual output join from production_records", () => {
+  const prodToken = jwt.sign({ userId: "user-p", role: "Production" }, process.env.JWT_SECRET || "supersecretjwtkey_for_mvp_only");
+
+  it("joins production_records and normalizes actual_quantity for completed and active orders", async () => {
+    const mockDb = db as unknown as jest.Mock;
+    const chain = makeQueryChain([
+      {
+        id: "prodo-done",
+        product_id: "prod-1",
+        planned_quantity: "250.00",
+        status: "Completed",
+        product_name: "AC Split Standard 1PK",
+        product_sku: "PROD-AC-S10",
+        actual_quantity: "248.00",
+      },
+      {
+        id: "prodo-plan",
+        product_id: "prod-1",
+        planned_quantity: "100.00",
+        status: "Planned",
+        product_name: "AC Split Standard 1PK",
+        product_sku: "PROD-AC-S10",
+        actual_quantity: null,
+      },
+    ]);
+    mockDb.mockImplementationOnce(() => chain);
+
+    const res = await request(app)
+      .get("/api/production")
+      .set("Authorization", `Bearer ${prodToken}`);
+
+    expect(res.status).toBe(200);
+    expect(chain.leftJoin).toHaveBeenCalledWith(
+      "production_records",
+      "production_orders.id",
+      "production_records.prodo_id"
+    );
+    expect(res.body).toEqual([
+      expect.objectContaining({ id: "prodo-done", actual_quantity: 248 }),
+      expect.objectContaining({ id: "prodo-plan", actual_quantity: null }),
+    ]);
+  });
+});
