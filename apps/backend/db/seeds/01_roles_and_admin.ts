@@ -2,33 +2,41 @@ import type { Knex } from "knex";
 import bcrypt from "bcrypt";
 import crypto from "crypto";
 
+const CORE_ROLES = [
+  { name: "Admin", description: "System Administrator" },
+  { name: "Manager", description: "Operations Manager" },
+  { name: "Purchasing", description: "Purchasing Staff" },
+  { name: "Warehouse", description: "Warehouse Staff" },
+  { name: "Production", description: "Production Staff" },
+  { name: "QC", description: "Quality Control" },
+];
+
 export async function seed(knex: Knex): Promise<void> {
-  // Deletes ALL existing entries
-  await knex("users").del();
-  await knex("roles").del();
+  let adminRoleId: string | null = null;
 
-  const adminRoleId = crypto.randomUUID();
-  
-  // Inserts roles
-  await knex("roles").insert([
-    { id: adminRoleId, name: "Admin", description: "System Administrator" },
-    { id: crypto.randomUUID(), name: "Manager", description: "Operations Manager" },
-    { id: crypto.randomUUID(), name: "Purchasing", description: "Purchasing Staff" },
-    { id: crypto.randomUUID(), name: "Warehouse", description: "Warehouse Staff" },
-    { id: crypto.randomUUID(), name: "Production", description: "Production Staff" },
-    { id: crypto.randomUUID(), name: "QC", description: "Quality Control" },
-  ]);
-
-  // Insert Admin user
-  const passwordHash = await bcrypt.hash("admin123", 10);
-  await knex("users").insert([
-    {
-      id: crypto.randomUUID(),
-      role_id: adminRoleId,
-      name: "Admin User",
-      email: "admin@mfg.com",
-      password_hash: passwordHash,
-      is_active: true
+  for (const roleDef of CORE_ROLES) {
+    const existingRole = await knex("roles").where({ name: roleDef.name }).first();
+    if (existingRole) {
+      if (roleDef.name === "Admin") adminRoleId = existingRole.id;
+    } else {
+      const id = crypto.randomUUID();
+      await knex("roles").insert({ id, ...roleDef });
+      if (roleDef.name === "Admin") adminRoleId = id;
     }
-  ]);
+  }
+
+  if (adminRoleId) {
+    const existingAdmin = await knex("users").where({ email: "admin@mfg.com" }).first();
+    if (!existingAdmin) {
+      const passwordHash = await bcrypt.hash("admin123", 10);
+      await knex("users").insert({
+        id: crypto.randomUUID(),
+        role_id: adminRoleId,
+        name: "Admin User",
+        email: "admin@mfg.com",
+        password_hash: passwordHash,
+        is_active: true,
+      });
+    }
+  }
 }
