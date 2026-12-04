@@ -9,8 +9,8 @@ import { auditLogsQuerySchema } from "../schemas/audit.schema";
 
 const router = Router();
 
-// Audit inspection is restricted to Admin and Manager roles per enterprise security policy
-const canViewAudit = requireRole(["Admin", "Manager"]);
+// Audit inspection is restricted to Superuser, Admin, and Manager roles per enterprise security policy
+const canViewAudit = requireRole(["Superuser", "Admin", "Manager"]);
 
 // Query audit logs with pagination validation
 router.get("/logs", requireAuth, canViewAudit, validateRequest(auditLogsQuerySchema), AuditController.listLogs);

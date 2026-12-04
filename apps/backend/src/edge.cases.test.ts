@@ -248,6 +248,7 @@ describe("Phase 13.5 — Data Validation & Edge Cases Comprehensive Suite", () =
   });
 
   const adminToken = jwt.sign({ userId: USER_ADMIN, role: "Admin" }, JWT_SECRET);
+  const purchToken = jwt.sign({ userId: "aaaaaaaa-aaaa-4aaa-aaaa-bbbbbbbbbbbb", role: "Purchasing" }, JWT_SECRET);
   const mgrToken = jwt.sign({ userId: USER_MGR, role: "Manager" }, JWT_SECRET);
   const whToken = jwt.sign({ userId: USER_WH, role: "Warehouse" }, JWT_SECRET);
   const prodToken = jwt.sign({ userId: USER_PROD, role: "Production" }, JWT_SECRET);
@@ -308,7 +309,7 @@ describe("Phase 13.5 — Data Validation & Edge Cases Comprehensive Suite", () =
     it("rejects Purchase Request creation referencing inactive material", async () => {
       const res = await request(app)
         .post("/api/procurement/pr")
-        .set("Authorization", `Bearer ${mgrToken}`)
+        .set("Authorization", `Bearer ${purchToken}`)
         .send({
           items: [
             { material_id: MAT_INACTIVE, quantity: 15 },
@@ -446,7 +447,7 @@ describe("Phase 13.5 — Data Validation & Edge Cases Comprehensive Suite", () =
     it("rejects creating PO from an already fulfilled PR", async () => {
       const res = await request(app)
         .post("/api/procurement/po")
-        .set("Authorization", `Bearer ${adminToken}`)
+        .set("Authorization", `Bearer ${purchToken}`)
         .send({
           pr_id: PR_FULFILLED,
           supplier_id: SUPP_VALID,

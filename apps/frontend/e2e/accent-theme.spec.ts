@@ -3,14 +3,14 @@ import { test, expect } from "@playwright/test";
 test.describe("Brand Accent Colour System", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem("token", "admin-token-123");
+      localStorage.setItem("token", "superuser-token-123");
       localStorage.setItem(
         "user",
         JSON.stringify({
-          id: "u-1",
-          name: "System Administrator",
-          email: "admin@mfg.com",
-          role: "Admin",
+          id: "u-super",
+          name: "Superuser Owner",
+          email: "superuser@mfg.com",
+          role: "Superuser",
         })
       );
       localStorage.setItem("mfg-theme-mode", "light");

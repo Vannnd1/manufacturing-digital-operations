@@ -12,6 +12,11 @@ const validAdminToken = jwt.sign(
   config.jwtSecret,
   { expiresIn: "1h" }
 );
+const validPurchasingToken = jwt.sign(
+  { userId: "purchasing-uuid", username: "purchasing", role: "Purchasing" },
+  config.jwtSecret,
+  { expiresIn: "1h" }
+);
 
 describe("Phase 17 — Observability & Production Readiness", () => {
   describe("1. Health, Liveness & Readiness Probes", () => {
@@ -201,7 +206,7 @@ describe("Phase 17 — Observability & Production Readiness", () => {
     it("should attach X-Request-Id and return safe error payload on validation error", async () => {
       const res = await request(app)
         .post("/api/materials")
-        .set("Authorization", `Bearer ${validAdminToken}`)
+        .set("Authorization", `Bearer ${validPurchasingToken}`)
         .set("X-Request-Id", "test-req-corr-400")
         .send({}); // Missing required fields
 

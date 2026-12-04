@@ -58,6 +58,7 @@ jest.mock("./db", () => {
 describe("Phase 13.3 — RBAC & Approval Enforcement Matrix", () => {
   const JWT_SECRET = process.env.JWT_SECRET || "supersecretjwtkey_for_mvp_only";
 
+  const superuserToken = jwt.sign({ userId: crypto.randomUUID(), role: "Superuser" }, JWT_SECRET);
   const adminToken = jwt.sign({ userId: crypto.randomUUID(), role: "Admin" }, JWT_SECRET);
   const managerToken = jwt.sign({ userId: crypto.randomUUID(), role: "Manager" }, JWT_SECRET);
   const purchasingToken = jwt.sign({ userId: crypto.randomUUID(), role: "Purchasing" }, JWT_SECRET);
@@ -87,7 +88,7 @@ describe("Phase 13.3 — RBAC & Approval Enforcement Matrix", () => {
 
   // ─── 2. PR Approval Enforcement ──────────────────────────────────────────
 
-  describe("2. PR Approval Enforcement: Admin & Manager Only", () => {
+  describe("2. PR Approval Enforcement: Superuser & Manager Only (Maker-Checker & IT Admin SoD)", () => {
     it("Allows Manager to approve PR", async () => {
       const res = await request(app)
         .patch(`/api/procurement/pr/${testId}/approve`)
@@ -96,12 +97,21 @@ describe("Phase 13.3 — RBAC & Approval Enforcement Matrix", () => {
       expect(res.status).not.toBe(403);
     });
 
-    it("Allows Admin to approve PR", async () => {
+    it("Allows Superuser break-glass access to approve PR", async () => {
+      const res = await request(app)
+        .patch(`/api/procurement/pr/${testId}/approve`)
+        .set("Authorization", `Bearer ${superuserToken}`)
+        .send({ status: "Approved" });
+      expect(res.status).not.toBe(403);
+    });
+
+    it("Forbids IT Admin from approving PR (IT vs Commercial SoD)", async () => {
       const res = await request(app)
         .patch(`/api/procurement/pr/${testId}/approve`)
         .set("Authorization", `Bearer ${adminToken}`)
         .send({ status: "Approved" });
-      expect(res.status).not.toBe(403);
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe("FORBIDDEN");
     });
 
     it("Forbids Purchasing Staff from approving PR", async () => {
@@ -140,7 +150,7 @@ describe("Phase 13.3 — RBAC & Approval Enforcement Matrix", () => {
 
   // ─── 3. Purchase Order Creation Enforcement ──────────────────────────────
 
-  describe("3. PO Creation Enforcement: Admin, Manager, Purchasing", () => {
+  describe("3. PO Creation Enforcement: Superuser & Purchasing Only", () => {
     const validPoPayload = {
       pr_id: testId,
       supplier_id: testId,
@@ -155,12 +165,28 @@ describe("Phase 13.3 — RBAC & Approval Enforcement Matrix", () => {
       expect(res.status).not.toBe(403);
     });
 
-    it("Allows Manager to create PO", async () => {
+    it("Allows Superuser to create PO", async () => {
+      const res = await request(app)
+        .post("/api/procurement/po")
+        .set("Authorization", `Bearer ${superuserToken}`)
+        .send(validPoPayload);
+      expect(res.status).not.toBe(403);
+    });
+
+    it("Forbids Manager PR approver from creating PO (Maker-Checker SoD)", async () => {
       const res = await request(app)
         .post("/api/procurement/po")
         .set("Authorization", `Bearer ${managerToken}`)
         .send(validPoPayload);
-      expect(res.status).not.toBe(403);
+      expect(res.status).toBe(403);
+    });
+
+    it("Forbids IT Admin from creating PO", async () => {
+      const res = await request(app)
+        .post("/api/procurement/po")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send(validPoPayload);
+      expect(res.status).toBe(403);
     });
 
     it("Forbids Warehouse Staff from creating PO", async () => {
@@ -190,7 +216,7 @@ describe("Phase 13.3 — RBAC & Approval Enforcement Matrix", () => {
 
   // ─── 4. Goods Receipt Enforcement ────────────────────────────────────────
 
-  describe("4. Goods Receipt Enforcement: Admin, Manager, Warehouse", () => {
+  describe("4. Goods Receipt Enforcement: Superuser & Warehouse Only", () => {
     const validGrPayload = {
       po_id: testId,
       items: [{ po_item_id: testId, received_quantity: 10 }],
@@ -204,12 +230,28 @@ describe("Phase 13.3 — RBAC & Approval Enforcement Matrix", () => {
       expect(res.status).not.toBe(403);
     });
 
-    it("Allows Manager to record Goods Receipt", async () => {
+    it("Allows Superuser to record Goods Receipt", async () => {
+      const res = await request(app)
+        .post("/api/procurement/gr")
+        .set("Authorization", `Bearer ${superuserToken}`)
+        .send(validGrPayload);
+      expect(res.status).not.toBe(403);
+    });
+
+    it("Forbids Manager from recording Goods Receipt (Physical Custody SoD)", async () => {
       const res = await request(app)
         .post("/api/procurement/gr")
         .set("Authorization", `Bearer ${managerToken}`)
         .send(validGrPayload);
-      expect(res.status).not.toBe(403);
+      expect(res.status).toBe(403);
+    });
+
+    it("Forbids IT Admin from recording Goods Receipt", async () => {
+      const res = await request(app)
+        .post("/api/procurement/gr")
+        .set("Authorization", `Bearer ${adminToken}`)
+        .send(validGrPayload);
+      expect(res.status).toBe(403);
     });
 
     it("Forbids Purchasing Staff from recording Goods Receipt", async () => {
@@ -239,7 +281,7 @@ describe("Phase 13.3 — RBAC & Approval Enforcement Matrix", () => {
 
   // ─── 5. Inventory Transaction Enforcement ────────────────────────────────
 
-  describe("5. Inventory Adjustments: Admin, Manager, Warehouse", () => {
+  describe("5. Inventory Adjustments: Superuser & Warehouse Only", () => {
     const validInvPayload = {
       material_id: testId,
       quantity_change: 10,
@@ -252,6 +294,16 @@ describe("Phase 13.3 — RBAC & Approval Enforcement Matrix", () => {
         .set("Authorization", `Bearer ${warehouseToken}`)
         .send(validInvPayload);
       expect(res.status).not.toBe(403);
+    });
+
+    it("Forbids Manager and IT Admin from manual inventory adjustment", async () => {
+      for (const token of [managerToken, adminToken]) {
+        const res = await request(app)
+          .post("/api/inventory/transaction")
+          .set("Authorization", `Bearer ${token}`)
+          .send(validInvPayload);
+        expect(res.status).toBe(403);
+      }
     });
 
     it("Forbids Production Staff from manual inventory adjustment", async () => {
@@ -273,7 +325,7 @@ describe("Phase 13.3 — RBAC & Approval Enforcement Matrix", () => {
 
   // ─── 6. Production Operations Enforcement ────────────────────────────────
 
-  describe("6. Production Operations: Admin, Manager, Production", () => {
+  describe("6. Production Operations: Superuser, Manager, Production", () => {
     it("Allows Production Staff to reserve materials", async () => {
       const res = await request(app)
         .post(`/api/production/${testId}/reserve`)
@@ -311,6 +363,13 @@ describe("Phase 13.3 — RBAC & Approval Enforcement Matrix", () => {
       expect(res.status).toBe(403);
     });
 
+    it("Forbids IT Admin from executing production orders", async () => {
+      const res = await request(app)
+        .post(`/api/production/${testId}/reserve`)
+        .set("Authorization", `Bearer ${adminToken}`);
+      expect(res.status).toBe(403);
+    });
+
     it("Forbids QC Staff from reserving materials", async () => {
       const res = await request(app)
         .post(`/api/production/${testId}/reserve`)
@@ -321,7 +380,7 @@ describe("Phase 13.3 — RBAC & Approval Enforcement Matrix", () => {
 
   // ─── 7. Quality Inspection Enforcement ───────────────────────────────────
 
-  describe("7. Quality Inspection Enforcement: Admin, Manager, QC", () => {
+  describe("7. Quality Inspection Enforcement: Superuser & QC Only (ISO 9001 SoD)", () => {
     const validQcPayload = {
       production_record_id: testId,
       pass_quantity: 10,
@@ -336,12 +395,23 @@ describe("Phase 13.3 — RBAC & Approval Enforcement Matrix", () => {
       expect(res.status).not.toBe(403);
     });
 
-    it("Allows Manager to record quality inspection", async () => {
+    it("Allows Superuser to record quality inspection", async () => {
       const res = await request(app)
         .post("/api/quality")
-        .set("Authorization", `Bearer ${managerToken}`)
+        .set("Authorization", `Bearer ${superuserToken}`)
         .send(validQcPayload);
       expect(res.status).not.toBe(403);
+    });
+
+    it("Forbids Operations Manager and IT Admin from recording quality inspection", async () => {
+      for (const token of [managerToken, adminToken]) {
+        const res = await request(app)
+          .post("/api/quality")
+          .set("Authorization", `Bearer ${token}`)
+          .send(validQcPayload);
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe("FORBIDDEN");
+      }
     });
 
     it("Forbids Production Staff from recording inspection (Segregation of Duties)", async () => {

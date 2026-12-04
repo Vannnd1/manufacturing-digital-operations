@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getDashboardSummary } from "../api/dashboard";
 import { useAuthStore } from "../store/useAuthStore";
+import { usePermissionsStore } from "../store/usePermissionsStore";
 import { 
   AlertTriangle, 
   ShoppingCart, 
@@ -34,6 +35,15 @@ function formatNumber(val: number | string | null | undefined): string {
 
 export function Dashboard() {
   const { user } = useAuthStore();
+  const { canAccess, canEdit } = usePermissionsStore();
+  const canAccessInventory = canAccess(user?.role, "Inventory & Stock");
+  const canAccessProcurement = canAccess(user?.role, "Procurement & POs");
+  const canCreatePR =
+    canEdit(user?.role, "Procurement & POs") &&
+    Boolean(!user || ["Superuser", "Purchasing"].includes(user.role));
+  const canAccessProduction = canAccess(user?.role, "Production Orders");
+  const canAccessQuality = canAccess(user?.role, "Quality Control");
+  const canAccessReports = canAccess(user?.role, "Reporting & OEE");
   const [summary, setSummary] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -202,16 +212,18 @@ export function Dashboard() {
       action: "Create PR (Purchasing), approve requisition (Manager)",
       link: "/procurement",
       linkText: "Procurement",
-      isAllowed: currentRole === "Purchasing" || currentRole === "Manager" || currentRole === "Admin",
+      canOpen: canAccessProcurement,
+      isAllowed: canAccessProcurement && (!user || ["Purchasing", "Manager", "Superuser"].includes(currentRole)),
     },
     {
       num: "02",
       title: "PO Issuance & Goods Receipt",
       role: "Purchasing & Warehouse",
       action: "Issue PO (Purchasing), physically receive stock into ledger (Warehouse)",
-      link: "/procurement",
+      link: "/procurement?tab=po",
       linkText: "Goods Receipt",
-      isAllowed: currentRole === "Purchasing" || currentRole === "Warehouse" || currentRole === "Admin",
+      canOpen: canAccessProcurement,
+      isAllowed: canAccessProcurement && (!user || ["Purchasing", "Warehouse", "Superuser"].includes(currentRole)),
     },
     {
       num: "03",
@@ -220,7 +232,8 @@ export function Dashboard() {
       action: "Schedule work order, check stock, atomically reserve materials",
       link: "/production",
       linkText: "Production",
-      isAllowed: currentRole === "Production" || currentRole === "Admin",
+      canOpen: canAccessProduction,
+      isAllowed: canEdit(user?.role, "Production Orders"),
     },
     {
       num: "04",
@@ -229,7 +242,8 @@ export function Dashboard() {
       action: "Record output (Production), verify defects & release FG (QC)",
       link: "/quality",
       linkText: "Quality Control",
-      isAllowed: currentRole === "Production" || currentRole === "QC" || currentRole === "Admin",
+      canOpen: canAccessQuality,
+      isAllowed: canAccessQuality && (!user || ["Production", "QC", "Quality Control", "Superuser"].includes(currentRole)),
     },
     {
       num: "05",
@@ -238,7 +252,8 @@ export function Dashboard() {
       action: "Track lot genealogy, stock movements, and operational metrics",
       link: "/reports",
       linkText: "Reports & Insights",
-      isAllowed: true,
+      canOpen: canAccessReports,
+      isAllowed: canAccessReports,
     },
   ];
 
@@ -329,13 +344,17 @@ export function Dashboard() {
                 </div>
                 <div className="pt-2 border-t border-slate-800 mt-2 flex items-center justify-between">
                   <span className="text-[10px] text-slate-400 font-mono truncate max-w-[90px]">{step.role}</span>
-                  <Link 
-                    to={step.link}
-                    className="text-[11px] font-semibold text-amber-400 hover:text-amber-300 inline-flex items-center gap-0.5"
-                  >
-                    <span>{step.linkText}</span>
-                    <ArrowRight className="w-2.5 h-2.5" />
-                  </Link>
+                  {step.canOpen ? (
+                    <Link 
+                      to={step.link}
+                      className="text-[11px] font-semibold text-amber-400 hover:text-amber-300 inline-flex items-center gap-0.5"
+                    >
+                      <span>{step.linkText}</span>
+                      <ArrowRight className="w-2.5 h-2.5" />
+                    </Link>
+                  ) : (
+                    <span className="text-[10px] font-mono text-slate-500">Restricted</span>
+                  )}
                 </div>
               </div>
             ))}
@@ -345,12 +364,14 @@ export function Dashboard() {
             <span>
               💡 <strong>Demo Guidance:</strong> Switch roles anytime on the Login page using the quick-fill buttons to test authorization enforcement.
             </span>
-            <Link 
-              to="/reports" 
-              className="text-amber-400 hover:text-amber-300 flex items-center gap-1 font-medium text-xs"
-            >
-              <span>Explore Reports & Insights</span> &rarr;
-            </Link>
+            {canAccessReports && (
+              <Link 
+                to="/reports" 
+                className="text-amber-400 hover:text-amber-300 flex items-center gap-1 font-medium text-xs"
+              >
+                <span>Explore Reports & Insights</span> &rarr;
+              </Link>
+            )}
           </div>
         </Card>
       )}
@@ -389,9 +410,15 @@ export function Dashboard() {
             </div>
           </div>
           <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-100 mt-auto group-hover:bg-amber-50/20 transition-colors">
-            <Link to="/inventory" className="text-xs font-semibold text-amber-700 uppercase tracking-wider hover:text-amber-800 flex justify-between items-center">
-              <span>View Inventory</span> <span>&rarr;</span>
-            </Link>
+            {canAccessInventory ? (
+              <Link to="/inventory" className="text-xs font-semibold text-amber-700 uppercase tracking-wider hover:text-amber-800 flex justify-between items-center">
+                <span>View Inventory</span> <span>&rarr;</span>
+              </Link>
+            ) : (
+              <span className="text-xs font-medium text-slate-400 uppercase tracking-wider flex justify-between items-center">
+                <span>Inventory Scope Only</span>
+              </span>
+            )}
           </div>
         </Card>
 
@@ -421,9 +448,15 @@ export function Dashboard() {
             </div>
           </div>
           <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-100 mt-auto group-hover:bg-slate-100/60 transition-colors">
-            <Link to="/procurement" className="text-xs font-semibold text-slate-700 uppercase tracking-wider hover:text-slate-900 flex justify-between items-center">
-              <span>Review Requests</span> <span>&rarr;</span>
-            </Link>
+            {canAccessProcurement ? (
+              <Link to="/procurement" className="text-xs font-semibold text-slate-700 uppercase tracking-wider hover:text-slate-900 flex justify-between items-center">
+                <span>Review Requests</span> <span>&rarr;</span>
+              </Link>
+            ) : (
+              <span className="text-xs font-medium text-slate-400 uppercase tracking-wider flex justify-between items-center">
+                <span>Managed by Purchasing</span>
+              </span>
+            )}
           </div>
         </Card>
 
@@ -454,9 +487,15 @@ export function Dashboard() {
             </div>
           </div>
           <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-100 mt-auto group-hover:bg-blue-50/20 transition-colors">
-            <Link to="/production?tab=orders" className="text-xs font-semibold text-blue-700 uppercase tracking-wider hover:text-blue-800 flex justify-between items-center">
-              <span>Manage Orders</span> <span>&rarr;</span>
-            </Link>
+            {canAccessProduction ? (
+              <Link to="/production?tab=orders" className="text-xs font-semibold text-blue-700 uppercase tracking-wider hover:text-blue-800 flex justify-between items-center">
+                <span>Manage Orders</span> <span>&rarr;</span>
+              </Link>
+            ) : (
+              <span className="text-xs font-medium text-slate-400 uppercase tracking-wider flex justify-between items-center">
+                <span>Managed by Production</span>
+              </span>
+            )}
           </div>
         </Card>
 
@@ -491,9 +530,15 @@ export function Dashboard() {
             </div>
           </div>
           <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-100 mt-auto group-hover:bg-red-50/20 transition-colors">
-            <Link to="/quality" className="text-xs font-semibold text-red-700 uppercase tracking-wider hover:text-red-800 flex justify-between items-center">
-              <span>View QC Logs</span> <span>&rarr;</span>
-            </Link>
+            {canAccessQuality ? (
+              <Link to="/quality" className="text-xs font-semibold text-red-700 uppercase tracking-wider hover:text-red-800 flex justify-between items-center">
+                <span>View QC Logs</span> <span>&rarr;</span>
+              </Link>
+            ) : (
+              <span className="text-xs font-medium text-slate-400 uppercase tracking-wider flex justify-between items-center">
+                <span>Managed by Quality Control</span>
+              </span>
+            )}
           </div>
         </Card>
       </div>
@@ -557,14 +602,20 @@ export function Dashboard() {
                           <span className="text-slate-400 text-xs ml-1 font-mono">{unit}</span>
                         </Td>
                         <Td className={`text-left ${STICKY_ACTION_TD}`}>
-                          <Link
-                            to="/procurement"
-                            className="inline-flex items-center text-xs font-semibold text-amber-700 hover:text-amber-900 hover:underline"
-                            title={`Requisition ${item.name}`}
-                          >
-                            <span>Requisition</span>
-                            <ArrowRight className="w-3 h-3 ml-0.5" />
-                          </Link>
+                          {canCreatePR ? (
+                            <Link
+                              to="/procurement"
+                              className="inline-flex items-center text-xs font-semibold text-amber-700 hover:text-amber-900 hover:underline"
+                              title={`Requisition ${item.name}`}
+                            >
+                              <span>Requisition</span>
+                              <ArrowRight className="w-3 h-3 ml-0.5" />
+                            </Link>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">
+                              Purchasing team
+                            </span>
+                          )}
                         </Td>
                       </tr>
                     );
@@ -575,9 +626,11 @@ export function Dashboard() {
           </div>
           <div className="p-3 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 mt-auto">
             <span>Thresholds configured in Material Master</span>
-            <Link to="/inventory" className="text-amber-700 hover:underline font-medium">
-              Open Inventory Master &rarr;
-            </Link>
+            {canAccessInventory && (
+              <Link to="/inventory" className="text-amber-700 hover:underline font-medium">
+                Open Inventory Master &rarr;
+              </Link>
+            )}
           </div>
         </Card>
 
@@ -632,14 +685,20 @@ export function Dashboard() {
                           <span className="text-slate-400 text-xs ml-1 font-mono">units</span>
                         </Td>
                         <Td className={`text-left ${STICKY_ACTION_TD}`}>
-                          <Link
-                            to="/quality"
-                            className="inline-flex items-center text-xs font-semibold text-red-700 hover:text-red-900 hover:underline"
-                            title={`Inspect ${item.product_name}`}
-                          >
-                            <span>Inspect</span>
-                            <ArrowRight className="w-3 h-3 ml-0.5" />
-                          </Link>
+                          {canAccessQuality ? (
+                            <Link
+                              to="/quality"
+                              className="inline-flex items-center text-xs font-semibold text-red-700 hover:text-red-900 hover:underline"
+                              title={`Inspect ${item.product_name}`}
+                            >
+                              <span>Inspect</span>
+                              <ArrowRight className="w-3 h-3 ml-0.5" />
+                            </Link>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">
+                              QC team
+                            </span>
+                          )}
                         </Td>
                       </tr>
                     );
@@ -650,9 +709,11 @@ export function Dashboard() {
           </div>
           <div className="p-3 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 mt-auto">
             <span>Quality gates prevent non-conforming lots from release</span>
-            <Link to="/quality" className="text-red-700 hover:underline font-medium">
-              Open Quality Module &rarr;
-            </Link>
+            {canAccessQuality && (
+              <Link to="/quality" className="text-red-700 hover:underline font-medium">
+                Open Quality Module &rarr;
+              </Link>
+            )}
           </div>
         </Card>
       </div>

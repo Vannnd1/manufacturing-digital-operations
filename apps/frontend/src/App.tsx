@@ -640,7 +640,7 @@ function MainLayout() {
               <LiveTelemetryPill />
             </div>
 
-            <ErrorBoundary fallbackTitle="Modul Operasional Terkendala">
+            <ErrorBoundary fallbackTitle="Operational Module Error">
               <Routes>
                 <Route path="/" element={<ModuleGuard moduleName="Dashboard"><Dashboard /></ModuleGuard>} />
                 <Route path="/materials" element={<ModuleGuard moduleName="Materials Master"><Materials /></ModuleGuard>} />

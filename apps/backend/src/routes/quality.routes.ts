@@ -7,11 +7,13 @@ import { createInspectionSchema, inspectionIdParamSchema } from "../schemas/qual
 
 const router = Router();
 
-const canManageQuality = requireRole(["Admin", "Manager", "QC", "Quality Control"]);
+const canViewQuality = requireRole(["Superuser", "Admin", "Manager", "Production", "QC", "Quality Control"]);
+// Strict ISO 9001 Separation of Duties: Only independent QC or Break-Glass Superuser can submit inspection sign-offs
+const canManageQuality = requireRole(["Superuser", "QC", "Quality Control"]);
 
-router.get("/", requireAuth, QualityController.list);
-router.get("/pending", requireAuth, QualityController.listPending);
-router.get("/:id", requireAuth, validateRequest(inspectionIdParamSchema), QualityController.get);
+router.get("/", requireAuth, canViewQuality, QualityController.list);
+router.get("/pending", requireAuth, canViewQuality, QualityController.listPending);
+router.get("/:id", requireAuth, canViewQuality, validateRequest(inspectionIdParamSchema), QualityController.get);
 router.post("/", requireAuth, canManageQuality, validateRequest(createInspectionSchema), QualityController.create);
 
 export default router;

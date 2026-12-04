@@ -34,6 +34,7 @@ import {
 import { PageHeader, Card, Button, Input, Label, STICKY_ACTION_TH, STICKY_ACTION_TD } from "../components/ui";
 import { sanitizeNumberInput } from "../utils/number";
 import { InteractiveGanttSchedule } from "../components/InteractiveGanttSchedule";
+import { ModuleGuard } from "../components/ModuleGuard";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -548,59 +549,65 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
       {/* ── Sub-Navigation Capsule Bar ── */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center p-1 bg-stone-100 dark:bg-stone-900 rounded-full border border-stone-200/80 dark:border-stone-800 shadow-2xs w-fit">
-          <button
-            type="button"
-            onClick={() => setActiveSubPage("scheduling")}
-            className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-              activeSubPage === "scheduling"
-                ? "brand-bg shadow-xs font-bold"
-                : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            Scheduling
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSubPage("orders")}
-            className={`px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-              activeSubPage === "orders"
-                ? "brand-bg shadow-xs font-bold"
-                : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <span>Work orders</span>
-            {activeWorkOrdersCount > 0 && (
-              <span
-                aria-label={`Work orders notifications: ${activeWorkOrdersCount}`}
-                className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
-                  activeSubPage === "orders" ? "brand-chip" : "brand-bg shadow-2xs"
+          {canAccessProduction && (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveSubPage("scheduling")}
+                className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  activeSubPage === "scheduling"
+                    ? "brand-bg shadow-xs font-bold"
+                    : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
-                {activeWorkOrdersCount}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveSubPage("quality")}
-            className={`px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
-              activeSubPage === "quality"
-                ? "brand-bg shadow-xs font-bold"
-                : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
-            }`}
-          >
-            <span>Quality control</span>
-            {pendingInspections.length > 0 && (
-              <span
-                aria-label={`Quality control notifications: ${pendingInspections.length}`}
-                className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
-                  activeSubPage === "quality" ? "brand-chip" : "brand-bg shadow-2xs"
+                Scheduling
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveSubPage("orders")}
+                className={`px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                  activeSubPage === "orders"
+                    ? "brand-bg shadow-xs font-bold"
+                    : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
-                {pendingInspections.length}
-              </span>
-            )}
-          </button>
+                <span>Work orders</span>
+                {activeWorkOrdersCount > 0 && (
+                  <span
+                    aria-label={`Work orders notifications: ${activeWorkOrdersCount}`}
+                    className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
+                      activeSubPage === "orders" ? "brand-chip" : "brand-bg shadow-2xs"
+                    }`}
+                  >
+                    {activeWorkOrdersCount}
+                  </span>
+                )}
+              </button>
+            </>
+          )}
+          {canAccessQuality && (
+            <button
+              type="button"
+              onClick={() => setActiveSubPage("quality")}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                activeSubPage === "quality"
+                  ? "brand-bg shadow-xs font-bold"
+                  : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
+              }`}
+            >
+              <span>Quality control</span>
+              {pendingInspections.length > 0 && (
+                <span
+                  aria-label={`Quality control notifications: ${pendingInspections.length}`}
+                  className={`text-[10px] font-bold rounded-full px-1.5 py-0.2 ${
+                    activeSubPage === "quality" ? "brand-chip" : "brand-bg shadow-2xs"
+                  }`}
+                >
+                  {pendingInspections.length}
+                </span>
+              )}
+            </button>
+          )}
         </div>
 
         {((canAccessProduction && activeWorkOrdersCount > 0) || (canAccessQuality && pendingInspections.length > 0)) && (
@@ -624,8 +631,16 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
         )}
       </div>
 
+      {/* Guard direct query tab access when sub-module is restricted */}
+      {activeSubPage === "quality" && !canAccessQuality && (
+        <ModuleGuard moduleName="Quality Control">{null}</ModuleGuard>
+      )}
+      {(activeSubPage === "scheduling" || activeSubPage === "orders") && !canAccessProduction && (
+        <ModuleGuard moduleName="Production Orders">{null}</ModuleGuard>
+      )}
+
       {/* ── Sub-Page 1: Scheduling (Interactive Visual Timeline Gantt Board) ── */}
-      {activeSubPage === "scheduling" && (
+      {activeSubPage === "scheduling" && canAccessProduction && (
         <InteractiveGanttSchedule 
           orders={orders}
           onNavigateToOrders={() => setActiveSubPage("orders")} 
@@ -633,7 +648,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
       )}
 
       {/* ── Sub-Page 2: Work Orders (Production Operations View) ── */}
-      {activeSubPage === "orders" && (
+      {activeSubPage === "orders" && canAccessProduction && (
         <div className="space-y-6 animate-in fade-in duration-150">
           
           {/* 4 Hero Metric Cards (Unified Industrial Design) */}
@@ -949,7 +964,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
       )}
 
       {/* ── Sub-Page 3: Quality Control (Integrated Inspection Gate) ── */}
-      {activeSubPage === "quality" && (
+      {activeSubPage === "quality" && canAccessQuality && (
         <div className="space-y-6 animate-in fade-in duration-150">
           
           {/* Quality Sub-Tabs (Pending vs Inspection Records) */}

@@ -10,16 +10,22 @@ const SHOW_DEMO_LOGIN = import.meta.env.VITE_ENABLE_DEMO_LOGIN !== "false";
 
 const DEMO_ACCOUNTS = [
   {
+    role: "Superuser",
+    email: "superuser@mfg.com",
+    pass: "demo123",
+    scope: "Break-glass system owner: unrestricted access across all modules, approvals & administration.",
+  },
+  {
     role: "Admin",
     email: "admin@mfg.com",
     pass: "admin123",
-    scope: "Full access: Dashboard, Procurement, Stock, Materials, Manufacturing, QC, People, Reporting, Audit & Settings.",
+    scope: "IT & User Admin: Edit People & Settings; view Audit, Reporting & operations (no transactional writes).",
   },
   {
     role: "Manager",
     email: "manager@mfg.com",
     pass: "demo123",
-    scope: "Approve PRs, edit PO/Materials/Production/Reporting; view Stock, QC, People, Audit & Settings.",
+    scope: "Approve PRs, edit Materials/Production/Reporting; view Stock, QC, People, Audit & Settings.",
   },
   {
     role: "Purchasing",
@@ -48,8 +54,8 @@ const DEMO_ACCOUNTS = [
 ] as const;
 
 export function Login() {
-  const [email, setEmail] = useState(SHOW_DEMO_LOGIN ? "admin@mfg.com" : "");
-  const [password, setPassword] = useState(SHOW_DEMO_LOGIN ? "admin123" : "");
+  const [email, setEmail] = useState(SHOW_DEMO_LOGIN ? "superuser@mfg.com" : "");
+  const [password, setPassword] = useState(SHOW_DEMO_LOGIN ? "demo123" : "");
   const [showPassword, setShowPassword] = useState(false);
   const [demoOpen, setDemoOpen] = useState(false);
   const [error, setError] = useState("");
@@ -198,6 +204,8 @@ export function Login() {
                           setError("");
                         }}
                         className={`py-2 px-2 text-xs font-medium border text-center transition-colors rounded-lg cursor-pointer ${
+                          d.role === "Superuser" ? "col-span-3" : ""
+                        } ${
                           email.trim().toLowerCase() === d.email
                             ? "brand-soft brand-border font-bold"
                             : "bg-slate-50 dark:bg-stone-900 hover:bg-slate-100 dark:hover:bg-stone-800 border-slate-200 dark:border-stone-700 text-slate-700 dark:text-stone-200"

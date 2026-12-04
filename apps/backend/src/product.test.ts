@@ -86,7 +86,7 @@ describe("Product API", () => {
   it("should reject product creation when SKU already exists (409 Conflict)", async () => {
     const res = await request(app)
       .post("/api/products")
-      .set("Authorization", `Bearer ${adminToken}`)
+      .set("Authorization", `Bearer ${productionToken}`)
       .send({
         sku: "PROD-EXISTS",
         name: "Duplicate SKU Item",
@@ -97,24 +97,26 @@ describe("Product API", () => {
     expect(res.body.code).toBe("CONFLICT");
   });
 
-  it("should block product creation for unauthorized roles like Warehouse (403)", async () => {
-    const res = await request(app)
-      .post("/api/products")
-      .set("Authorization", `Bearer ${warehouseToken}`)
-      .send({
-        sku: "PROD-WH",
-        name: "Warehouse Item",
-        unit: "pcs"
-      });
+  it("should block product creation for unauthorized roles like Warehouse and IT Admin (403)", async () => {
+    for (const token of [warehouseToken, adminToken]) {
+      const res = await request(app)
+        .post("/api/products")
+        .set("Authorization", `Bearer ${token}`)
+        .send({
+          sku: "PROD-WH",
+          name: "Warehouse Item",
+          unit: "pcs"
+        });
 
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe("FORBIDDEN");
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe("FORBIDDEN");
+    }
   });
 
   it("should reject invalid product schema (400 Bad Request)", async () => {
     const res = await request(app)
       .post("/api/products")
-      .set("Authorization", `Bearer ${adminToken}`)
+      .set("Authorization", `Bearer ${productionToken}`)
       .send({
         sku: "", // Empty SKU
         name: "Invalid",

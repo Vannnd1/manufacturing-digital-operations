@@ -40,7 +40,7 @@ This document details the functional use cases for the Manufacturing Digital Ope
 ## 3. Material Management
 **Use Case ID:** UC-003  
 **Name:** Manage Material Master Data  
-**Primary Actor:** Admin or Warehouse Staff (depending on config)  
+**Primary Actor:** Purchasing Staff, Operations Manager, or Superuser (Break-Glass)  
 **Goal:** Maintain records of raw materials.  
 **Preconditions:** User has appropriate role.  
 **Trigger:** User needs to add a new material type to the system.  

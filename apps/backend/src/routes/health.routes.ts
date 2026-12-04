@@ -15,6 +15,6 @@ router.get("/", getHealth);
 router.get("/liveness", getLiveness);
 router.get("/readiness", getReadiness);
 router.get("/diagnostics", getDiagnostics);
-router.post("/sync-catalog", requireAuth, requireRole(["Admin"]), syncCatalog);
+router.post("/sync-catalog", requireAuth, requireRole(["Superuser", "Admin"]), syncCatalog);
 
 export default router;

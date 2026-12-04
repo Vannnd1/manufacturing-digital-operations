@@ -11,8 +11,8 @@ const router = Router();
 router.get("/", requireAuth, MaterialController.list);
 router.get("/:id", requireAuth, validateRequest(materialIdParamSchema), MaterialController.get);
 
-// Only Admin, Manager, Warehouse, or Purchasing can create/update materials (based on realistic MVP access)
-const canEditMaterials = requireRole(["Admin", "Manager", "Warehouse", "Purchasing"]);
+// Master Data Governance: Purchasing, Operations Manager, or Superuser maintain SKUs and thresholds
+const canEditMaterials = requireRole(["Superuser", "Manager", "Purchasing"]);
 
 router.post("/", requireAuth, canEditMaterials, validateRequest(createMaterialSchema), MaterialController.create);
 router.patch("/:id", requireAuth, canEditMaterials, validateRequest(updateMaterialSchema), MaterialController.update);

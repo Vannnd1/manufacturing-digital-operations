@@ -315,7 +315,7 @@ function buildFallbackTrace(orderId: string, orderData?: any) {
 export function AuditTrail() {
   const { user } = useAuthStore();
   const userRole = (user?.role || "").toLowerCase();
-  const isSuperAdminOrManager = userRole === "admin" || userRole === "manager";
+  const isSuperAdminOrManager = ["superuser", "admin", "manager"].includes(userRole);
 
   const [activeTab, setActiveTab] = useState<"LOGS" | "LEDGER" | "TRACE">("LOGS");
 

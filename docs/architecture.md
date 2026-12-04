@@ -85,32 +85,33 @@ The frontend is a standard React SPA, focusing on functional density and clear o
 ## 6. Authentication and Authorization (RBAC)
 
 - **Login:** User authenticates via `/api/auth/login`. Returns a JWT session token.
-- **Authorization:** Standard RBAC with 6 defined roles: `Admin`, `Manager`, `Purchasing`, `Warehouse`, `Production`, and `Quality Control`. Each route defines allowed roles (e.g., `requireRole(['Manager', 'Admin'])`).
+- **Authorization:** Standard RBAC with 7 enterprise Segregation of Duties (SoD) roles: `Superuser` (break-glass platform owner), `Admin` (IT & User Administrator — no operational transactional mutations), `Manager`, `Purchasing`, `Warehouse`, `Production`, and `QC` (`Quality Control`). Each route enforces allowed roles (e.g., `requireRole(['Superuser', 'Manager'])`).
 - **Frontend Security:** The frontend conditionally renders navigation, demo quick-fill presets, and action buttons based on the user's role claim.
-- **Backend Security (Source of Truth):** The API independently verifies the role. UI hiding is only for UX; backend validation prevents actual unauthorized access.
+- **Backend Security (Source of Truth):** The API independently verifies the role on both `GET` read isolation and `POST`/`PATCH` mutations. UI hiding is only for UX; backend validation prevents actual unauthorized access.
 
 | Role | Accessible Modules | Key Authorizations |
 |---|---|---|
-| **Admin** | All Modules, Audit Trail | Full system access, User Management, Master Data |
-| **Manager** | Dashboard, Procurement Approval, Audit Trail | PR Approval, PO Approval, Operations Monitoring |
-| **Purchasing** | Procurement (PR/PO), Suppliers | PR Creation, PO Creation & Issuance |
-| **Warehouse** | Inventory, Goods Receipt, Material Master | Stock Viewing/Adjustment, PO Goods Receipt |
-| **Production** | Production Orders, BOM, Reservations | ProdO Creation, Material Reservation, Production Recording |
-| **Quality Control** | Quality Inspection, Defect Logging | Quality Inspection (Pass/Fail), Defect Categorization |
+| **Superuser** | All Modules (Break-Glass) | Emergency override across all configuration & operational transactions |
+| **Admin** | Settings, People, Audit (View), Operational Read-Only | User/Role Management, System Config, Read-Only Audit & Troubleshooting |
+| **Manager** | Dashboard, PR Approvals, Materials, Production, Reporting, Audit | PR Approval (`Approve`/`Reject`), Material/Production Planning, Monitoring |
+| **Purchasing** | Procurement (`PR`/`PO`), Suppliers, Material Master | PR Creation, PO Creation & Issuance, Supplier & Material Master Governance |
+| **Warehouse** | Inventory Stock, Goods Receipt, Materials/Production (View) | Physical Stock Receipt/Adjustment, PO Goods Receipt (`GR`) |
+| **Production** | Production Orders, BOM, Reservations, QC (View) | ProdO & Product Creation, Material Reservation, Production Recording |
+| **Quality Control** | Quality Inspection, Defect Logging, Production/Stock (View) | Independent Quality Inspection Sign-off (Pass/Fail), Defect Categorization |
 
 ## 7. API Boundaries & Error Handling
 
 ### 7.1 Key Endpoint Groups
-- `GET /api/inventory` (View stock & transactions)
-- `POST /api/procurement/requests` (Create PR - Purchasing, Admin)
-- `PATCH /api/procurement/requests/:id/approve` (Approve PR - Manager, Admin)
-- `POST /api/procurement/orders` (Create PO - Purchasing, Admin)
-- `POST /api/procurement/receipts` (Record Goods Receipt - Warehouse, Admin)
-- `POST /api/production/orders` (Create ProdO - Production, Admin)
-- `POST /api/production/orders/:id/reserve` (Reserve materials - Production, Admin)
-- `POST /api/production/orders/:id/record` (Record output - Production, Admin)
-- `POST /api/quality` (Record QC inspection - Quality Control, Manager, Admin)
-- `GET /api/audit` (View audit trail - Manager, Admin)
+- `GET/POST/PATCH /api/users/*` (User & Role Management - `Superuser`, `Admin`)
+- `GET /api/inventory` & `POST /api/inventory/transaction` (Stock Adjustments - `Superuser`, `Warehouse`)
+- `POST/PATCH /api/materials` (Material Master Governance - `Superuser`, `Manager`, `Purchasing`)
+- `POST /api/procurement/pr` (Create PR - `Superuser`, `Purchasing`)
+- `PATCH /api/procurement/pr/:id/approve` (Approve PR - `Superuser`, `Manager`)
+- `POST /api/procurement/po` (Create PO - `Superuser`, `Purchasing`)
+- `POST /api/procurement/gr` (Record Goods Receipt - `Superuser`, `Warehouse`)
+- `POST /api/production/*` (Production Execution - `Superuser`, `Manager`, `Production`)
+- `POST /api/quality` (Independent QC Inspection - `Superuser`, `QC`)
+- `GET /api/audit/*` (View audit trail & traceability - `Superuser`, `Admin`, `Manager`)
 
 ### 7.2 Validation & Errors
 - **Frontend:** Provides immediate feedback for obvious errors (empty fields, bad formats) to improve UX.

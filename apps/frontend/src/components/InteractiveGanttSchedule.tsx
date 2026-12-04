@@ -1107,7 +1107,7 @@ export function InteractiveGanttSchedule({ orders, onNavigateToOrders }: Interac
                               <span
                                 onClick={() => setSelectedWorkOrderModal(wo)}
                                 className="font-bold text-xs text-slate-900 dark:text-stone-100 hover:text-blue-600 dark:hover:text-blue-400 hover:underline cursor-pointer"
-                                title="Klik untuk membuka detail Work Order"
+                                title="Click to open Work Order details"
                               >
                                 {wo.id}
                               </span>
@@ -1135,7 +1135,7 @@ export function InteractiveGanttSchedule({ orders, onNavigateToOrders }: Interac
                                   className={`h-12 px-4 flex items-center gap-3 cursor-pointer transition-colors border-b border-stone-200/80 dark:border-stone-800 ${
                                     isSelected ? "bg-blue-50/80 dark:bg-blue-950/40" : "hover:bg-stone-50/60 dark:hover:bg-stone-900/40"
                                   }`}
-                                  title="Klik untuk menginspeksi operasi ini di panel kanan"
+                                  title="Click to inspect this operation in the right panel"
                                 >
                                   <span
                                     className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${op.techColor}`}
@@ -1203,7 +1203,7 @@ export function InteractiveGanttSchedule({ orders, onNavigateToOrders }: Interac
                                   className={`h-12 pl-7 pr-3 flex items-center gap-2 cursor-pointer transition-colors border-b border-stone-200/80 dark:border-stone-800 ${
                                     isSelected ? "bg-blue-50/80 dark:bg-blue-950/40" : "hover:bg-stone-100/60 dark:hover:bg-stone-900/40"
                                   }`}
-                                  title="Klik untuk menginspeksi operasi ini di panel kanan"
+                                  title="Click to inspect this operation in the right panel"
                                 >
                                   <span
                                     className={`w-5 h-5 rounded-md flex items-center justify-center font-bold text-[10px] shrink-0 ${op.techColor}`}
@@ -1398,7 +1398,7 @@ export function InteractiveGanttSchedule({ orders, onNavigateToOrders }: Interac
                                 className="absolute h-7 bg-blue-600 hover:bg-blue-700 dark:bg-blue-600/90 rounded-full transition-all shadow-xs cursor-pointer flex items-center px-3 z-10"
                                 style={getMainOrderBarStyle(wo)}
                                 onClick={() => setSelectedWorkOrderModal(wo)}
-                                title="Klik untuk membuka detail Work Order"
+                                title="Click to open Work Order details"
                               >
                                 <div className="flex items-center gap-1.5 truncate text-white">
                                   <span className="font-mono text-[10px] font-extrabold bg-white/20 px-1.5 py-0.2 rounded shrink-0">

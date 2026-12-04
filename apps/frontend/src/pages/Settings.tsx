@@ -107,9 +107,32 @@ export interface RoleDefinition {
 
 const ROLE_DEFINITIONS: RoleDefinition[] = [
   {
+    title: "Superuser",
+    count: 1,
+    desc: "Break-glass platform owner with full unrestricted access.",
+    color: "bg-slate-900",
+    accentBar: "#0F172A",
+    initials: ["SU"],
+    members: [
+      {
+        id: "st-0",
+        name: "Platform Superuser Owner",
+        employeeId: "PMI-SEC-000",
+        email: "superuser@mfg.com",
+        jobTitle: "Break-Glass Platform Owner (Emergency Governance)",
+        department: "Plant Operations",
+        workCenter: "Global Governance & Failover Vault",
+        shift: "On-Call Escalation",
+        status: "present",
+        initials: "SU",
+        tenure: "6.0 yrs"
+      }
+    ]
+  },
+  {
     title: "Administrator",
     count: 1,
-    desc: "Everything, including audit & settings.",
+    desc: "IT Admin: Users, roles, settings & audit oversight.",
     color: "bg-red-500",
     accentBar: "#EF4444",
     initials: ["AD"],
@@ -534,7 +557,7 @@ const ROLE_DEFINITIONS: RoleDefinition[] = [
 
 export function Settings() {
   const { user } = useAuthStore();
-  const isAdmin = user?.role === "Admin";
+  const isAdmin = user?.role === "Admin" || user?.role === "Superuser";
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<SettingsTab>("company");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -645,7 +668,7 @@ export function Settings() {
   const handleProfileSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!isAdmin) {
-      showToast("Akses Ditolak: Hanya Administrator yang berwenang mengubah profil legal perusahaan.");
+      showToast("Access Denied: Only Administrators are authorized to update the company legal profile.");
       return;
     }
     localStorage.setItem("mfg-company-profile", JSON.stringify(profile));
@@ -654,7 +677,7 @@ export function Settings() {
 
   const handleProfileRevert = () => {
     if (!isAdmin) {
-      showToast("Akses Ditolak: Hanya Administrator yang berwenang mengembalikan profil perusahaan.");
+      showToast("Access Denied: Only Administrators are authorized to restore the company profile.");
       return;
     }
     setProfile(DEFAULT_COMPANY);
@@ -667,13 +690,13 @@ export function Settings() {
 
   const cyclePermission = (rowIndex: number, roleKey: RoleKey) => {
     if (!isAdmin) {
-      showToast("Akses Ditolak: Hanya Administrator yang berwenang mengubah matriks izin sistem.");
+      showToast("Access Denied: Only Administrators are authorized to modify the system permissions matrix.");
       return;
     }
     const row = permissions[rowIndex];
     if (!row) return;
     cycleCell(row.module, roleKey);
-    showToast(`Hak akses ${row.module} untuk peran ${roleKey} berhasil diperbarui.`);
+    showToast(`${row.module} permissions for ${roleKey} updated.`);
   };
 
   // ── Tab 3: Notifications State ────────────────────────────────────────────
@@ -859,7 +882,7 @@ export function Settings() {
           <div className="flex items-center gap-2.5">
             <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <div>
-              <span className="font-bold">Mode Pembatasan Hak Akses ({user?.role || "Staff"}):</span> Anda masuk dengan akun non-administrator. Konfigurasi perusahaan, penugasan role, dan reset platform berstatus <strong>Read-Only</strong> untuk peran ini.
+              <span className="font-bold">Restricted Permissions Mode ({user?.role || "Staff"}):</span> You are signed in with a non-administrator account. Company configuration, role assignments, and platform resets are <strong>Read-Only</strong> for this role.
             </div>
           </div>
           <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-amber-200/70 dark:bg-amber-900/60 text-amber-950 dark:text-amber-200 text-[10px] font-mono font-bold uppercase tracking-wider self-start sm:self-center">
@@ -1104,7 +1127,7 @@ export function Settings() {
                           ? "brand-btn cursor-pointer"
                           : "bg-stone-200 dark:bg-stone-800 text-stone-400 dark:text-stone-500 cursor-not-allowed opacity-80"
                       }`}
-                      title={isAdmin ? "Save profile" : "Hanya Administrator yang berwenang"}
+                      title={isAdmin ? "Save profile" : "Administrators only"}
                     >
                       <Check className="w-3.5 h-3.5" />
                       Save profile
@@ -1272,14 +1295,14 @@ export function Settings() {
                       </h2>
                     </div>
                     <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-                      Click a cell to cycle <span className="font-semibold text-stone-400 dark:text-stone-500">None</span> → <span className="font-semibold text-blue-600 dark:text-blue-400">View</span> → <span className="font-semibold text-amber-600 dark:text-amber-400">Edit</span>. Administrators always maintain full edit access.
+                      Click a cell to cycle <span className="font-semibold text-stone-400 dark:text-stone-500">None</span> → <span className="font-semibold text-blue-600 dark:text-blue-400">View</span> → <span className="font-semibold text-amber-600 dark:text-amber-400">Edit</span>. Superusers keep break-glass full edit access; IT Administrators govern users &amp; system settings without transactional overrides.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => {
                       if (!isAdmin) {
-                        showToast("Akses Ditolak: Hanya Administrator yang berwenang menugaskan role.");
+                        showToast("Access Denied: Only Administrators are authorized to assign roles.");
                         return;
                       }
                       setAssignRoleModalOpen(true);
@@ -1289,7 +1312,7 @@ export function Settings() {
                         ? "bg-slate-900 dark:bg-amber-600 text-white hover:bg-slate-800 dark:hover:bg-amber-500 cursor-pointer"
                         : "bg-stone-200 dark:bg-stone-800 text-stone-400 dark:text-stone-500 cursor-not-allowed opacity-80"
                     }`}
-                    title={isAdmin ? "Assign a role" : "Hanya Administrator yang berwenang"}
+                    title={isAdmin ? "Assign a role" : "Administrators only"}
                   >
                     <UserPlus className="w-3.5 h-3.5" />
                     Assign a role
@@ -1301,7 +1324,8 @@ export function Settings() {
                     <thead>
                       <tr className="border-b border-stone-200 dark:border-stone-800 text-[11px] uppercase tracking-wider text-stone-400 dark:text-stone-500">
                         <th className="py-2.5 px-3 font-semibold">Module</th>
-                        <th className="py-2.5 px-3 font-semibold text-center">Administrator</th>
+                        <th className="py-2.5 px-3 font-semibold text-center">Superuser</th>
+                        <th className="py-2.5 px-3 font-semibold text-center">IT Admin</th>
                         <th className="py-2.5 px-3 font-semibold text-center">Manager</th>
                         <th className="py-2.5 px-3 font-semibold text-center">Purchasing</th>
                         <th className="py-2.5 px-3 font-semibold text-center">Warehouse</th>
@@ -1358,6 +1382,9 @@ export function Settings() {
                             </td>
                             <td className="py-3 px-3 text-center">
                               {renderBadge("edit", true)}
+                            </td>
+                            <td className="py-3 px-3 text-center">
+                              {renderBadge(row.admin, row.module === "System Settings", () => cyclePermission(idx, "admin"))}
                             </td>
                             <td className="py-3 px-3 text-center">
                               {renderBadge(row.manager, false, () => cyclePermission(idx, "manager"))}
@@ -2304,7 +2331,7 @@ export function Settings() {
                     type="button"
                     onClick={() => {
                       if (!isAdmin) {
-                        showToast("Akses Ditolak: Hanya Administrator yang berwenang mereset data demo sistem.");
+                        showToast("Access Denied: Only Administrators are authorized to reset system demo data.");
                         return;
                       }
                       if (window.confirm("Reset demo data back to Wednesday morning? Every order, goods receipt, approval, and setting you changed will be undone. Your theme choice stays.")) {
@@ -2328,7 +2355,7 @@ export function Settings() {
                         ? "bg-[#B91C1C] hover:bg-[#991B1B] text-white cursor-pointer"
                         : "bg-stone-200 dark:bg-stone-800 text-stone-400 dark:text-stone-500 cursor-not-allowed opacity-80"
                     }`}
-                    title={isAdmin ? "Reset everything" : "Hanya Administrator yang berwenang"}
+                    title={isAdmin ? "Reset everything" : "Administrators only"}
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     Reset everything

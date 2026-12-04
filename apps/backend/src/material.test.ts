@@ -66,8 +66,16 @@ jest.mock("./db", () => {
 });
 
 describe("Material API", () => {
+  const superuserToken = jwt.sign(
+    { userId: "user-super", role: "Superuser" },
+    process.env.JWT_SECRET || "supersecretjwtkey_for_mvp_only"
+  );
   const adminToken = jwt.sign(
     { userId: "user-1", role: "Admin" },
+    process.env.JWT_SECRET || "supersecretjwtkey_for_mvp_only"
+  );
+  const purchasingToken = jwt.sign(
+    { userId: "user-pur", role: "Purchasing" },
     process.env.JWT_SECRET || "supersecretjwtkey_for_mvp_only"
   );
   const warehouseToken = jwt.sign(
@@ -79,10 +87,10 @@ describe("Material API", () => {
     process.env.JWT_SECRET || "supersecretjwtkey_for_mvp_only"
   );
 
-  it("should create material successfully", async () => {
+  it("should create material successfully with Purchasing role", async () => {
     const res = await request(app)
       .post("/api/materials")
-      .set("Authorization", `Bearer ${adminToken}`)
+      .set("Authorization", `Bearer ${purchasingToken}`)
       .send({ sku: "SKU-01", name: "Steel", unit: "kg", min_stock_threshold: 100 });
     expect(res.status).toBe(201);
     expect(res.body).toHaveProperty("id", validMaterialId);
@@ -91,30 +99,32 @@ describe("Material API", () => {
   it("should reject material creation when SKU already exists (409 Conflict)", async () => {
     const res = await request(app)
       .post("/api/materials")
-      .set("Authorization", `Bearer ${adminToken}`)
+      .set("Authorization", `Bearer ${purchasingToken}`)
       .send({ sku: "SKU-EXISTS", name: "Existing Steel", unit: "kg", min_stock_threshold: 100 });
     expect(res.status).toBe(409);
     expect(res.body.code).toBe("CONFLICT");
   });
 
-  it("should block unauthorized material creation (403)", async () => {
-    const res = await request(app)
-      .post("/api/materials")
-      .set("Authorization", `Bearer ${qcToken}`)
-      .send({ sku: "SKU-02", name: "Wood", unit: "kg", min_stock_threshold: 50 });
-    expect(res.status).toBe(403);
+  it("should block unauthorized material creation for QC, Warehouse, and IT Admin (403)", async () => {
+    for (const token of [qcToken, warehouseToken, adminToken]) {
+      const res = await request(app)
+        .post("/api/materials")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ sku: "SKU-02", name: "Wood", unit: "kg", min_stock_threshold: 50 });
+      expect(res.status).toBe(403);
+    }
   });
 
   it("should create material with canonical units like pcs and m", async () => {
     const resPcs = await request(app)
       .post("/api/materials")
-      .set("Authorization", `Bearer ${adminToken}`)
+      .set("Authorization", `Bearer ${superuserToken}`)
       .send({ sku: "SKU-03", name: "Bolt", unit: "pcs", min_stock_threshold: 500 });
     expect(resPcs.status).toBe(201);
 
     const resM = await request(app)
       .post("/api/materials")
-      .set("Authorization", `Bearer ${adminToken}`)
+      .set("Authorization", `Bearer ${purchasingToken}`)
       .send({ sku: "SKU-04", name: "Cable", unit: "m", min_stock_threshold: 200 });
     expect(resM.status).toBe(201);
   });
@@ -122,7 +132,7 @@ describe("Material API", () => {
   it("should reject material creation when unit is missing or empty (400 Bad Request)", async () => {
     const res = await request(app)
       .post("/api/materials")
-      .set("Authorization", `Bearer ${adminToken}`)
+      .set("Authorization", `Bearer ${purchasingToken}`)
       .send({ sku: "SKU-05", name: "EmptyUnit", unit: "", min_stock_threshold: 10 });
     expect(res.status).toBe(400);
   });
@@ -168,27 +178,29 @@ describe("Material API", () => {
     expect(res.body.code).toBe("NOT_FOUND");
   });
 
-  it("should update material successfully with Warehouse role", async () => {
+  it("should update material successfully with Purchasing role", async () => {
     const res = await request(app)
       .patch(`/api/materials/${validMaterialId}`)
-      .set("Authorization", `Bearer ${warehouseToken}`)
+      .set("Authorization", `Bearer ${purchasingToken}`)
       .send({ min_stock_threshold: 150 });
     expect(res.status).toBe(200);
     expect(res.body.min_stock_threshold).toBe(150);
   });
 
-  it("should block unauthorized material update for QC role (403)", async () => {
-    const res = await request(app)
-      .patch(`/api/materials/${validMaterialId}`)
-      .set("Authorization", `Bearer ${qcToken}`)
-      .send({ min_stock_threshold: 150 });
-    expect(res.status).toBe(403);
+  it("should block unauthorized material update for QC and Warehouse roles (403)", async () => {
+    for (const token of [qcToken, warehouseToken]) {
+      const res = await request(app)
+        .patch(`/api/materials/${validMaterialId}`)
+        .set("Authorization", `Bearer ${token}`)
+        .send({ min_stock_threshold: 150 });
+      expect(res.status).toBe(403);
+    }
   });
 
   it("should return 404 when updating non-existent material UUID", async () => {
     const res = await request(app)
       .patch(`/api/materials/${notFoundMaterialId}`)
-      .set("Authorization", `Bearer ${warehouseToken}`)
+      .set("Authorization", `Bearer ${purchasingToken}`)
       .send({ min_stock_threshold: 150 });
     expect(res.status).toBe(404);
     expect(res.body.code).toBe("NOT_FOUND");

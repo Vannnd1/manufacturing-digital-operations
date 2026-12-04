@@ -46,14 +46,14 @@ test.describe("Navigation & RBAC Operational Controls", () => {
 
   test("navbar counters and operational alerts reflect live summary metrics", async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem("token", "admin-token-123");
+      localStorage.setItem("token", "superuser-token-123");
       localStorage.setItem(
         "user",
         JSON.stringify({
-          id: "u-1",
-          name: "Lead Admin",
-          email: "admin@mfg.com",
-          role: "Admin",
+          id: "u-super",
+          name: "Superuser Owner",
+          email: "superuser@mfg.com",
+          role: "Superuser",
         })
       );
     });
@@ -138,14 +138,14 @@ test.describe("Navigation & RBAC Operational Controls", () => {
 
   test("quick utility dock renders operational tools", async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem("token", "admin-token-123");
+      localStorage.setItem("token", "superuser-token-123");
       localStorage.setItem(
         "user",
         JSON.stringify({
-          id: "u-1",
-          name: "Lead Admin",
-          email: "admin@mfg.com",
-          role: "Admin",
+          id: "u-super",
+          name: "Superuser Owner",
+          email: "superuser@mfg.com",
+          role: "Superuser",
         })
       );
     });
@@ -192,14 +192,14 @@ test.describe("Navigation & RBAC Operational Controls", () => {
 
   test("navigating between pages updates header title and active route", async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem("token", "admin-token-123");
+      localStorage.setItem("token", "superuser-token-123");
       localStorage.setItem(
         "user",
         JSON.stringify({
-          id: "u-1",
-          name: "Lead Admin",
-          email: "admin@mfg.com",
-          role: "Admin",
+          id: "u-super",
+          name: "Superuser Owner",
+          email: "superuser@mfg.com",
+          role: "Superuser",
         })
       );
     });
@@ -313,14 +313,14 @@ test.describe("Navigation & RBAC Operational Controls", () => {
 
   test("live operational telemetry clock pill is visible below top header across pages", async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem("token", "admin-token-123");
+      localStorage.setItem("token", "superuser-token-123");
       localStorage.setItem(
         "user",
         JSON.stringify({
-          id: "u-1",
-          name: "Lead Admin",
-          email: "admin@mfg.com",
-          role: "Admin",
+          id: "u-super",
+          name: "Superuser Owner",
+          email: "superuser@mfg.com",
+          role: "Superuser",
         })
       );
     });
@@ -367,14 +367,14 @@ test.describe("Navigation & RBAC Operational Controls", () => {
 
   test("interactive manufacturing gantt schedule displays timeline and allows shifting operations", async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem("token", "admin-token-123");
+      localStorage.setItem("token", "superuser-token-123");
       localStorage.setItem(
         "user",
         JSON.stringify({
-          id: "u-1",
-          name: "Lead Admin",
-          email: "admin@mfg.com",
-          role: "Admin",
+          id: "u-super",
+          name: "Superuser Owner",
+          email: "superuser@mfg.com",
+          role: "Superuser",
         })
       );
     });
@@ -476,14 +476,14 @@ test.describe("Navigation & RBAC Operational Controls", () => {
 
   test("procurement and manufacturing sub-tabs show live notification badges matching top navbar", async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem("token", "admin-token-123");
+      localStorage.setItem("token", "superuser-token-123");
       localStorage.setItem(
         "user",
         JSON.stringify({
-          id: "u-1",
-          name: "Lead Admin",
-          email: "admin@mfg.com",
-          role: "Admin",
+          id: "u-super",
+          name: "Superuser Owner",
+          email: "superuser@mfg.com",
+          role: "Superuser",
         })
       );
     });
@@ -631,14 +631,14 @@ test.describe("Navigation & RBAC Operational Controls", () => {
 
   test("procurement and manufacturing sub-tabs hide notification badges when queues are empty", async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem("token", "admin-token-123");
+      localStorage.setItem("token", "superuser-token-123");
       localStorage.setItem(
         "user",
         JSON.stringify({
-          id: "u-1",
-          name: "Lead Admin",
-          email: "admin@mfg.com",
-          role: "Admin",
+          id: "u-super",
+          name: "Superuser Owner",
+          email: "superuser@mfg.com",
+          role: "Superuser",
         })
       );
     });
@@ -687,14 +687,14 @@ test.describe("Navigation & RBAC Operational Controls", () => {
   test("page content stays horizontally aligned when vertical scrollbar appears", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 800 });
     await page.addInitScript(() => {
-      localStorage.setItem("token", "admin-token-123");
+      localStorage.setItem("token", "superuser-token-123");
       localStorage.setItem(
         "user",
         JSON.stringify({
-          id: "u-1",
-          name: "Lead Admin",
-          email: "admin@mfg.com",
-          role: "Admin",
+          id: "u-super",
+          name: "Superuser Owner",
+          email: "superuser@mfg.com",
+          role: "Superuser",
         })
       );
     });
@@ -743,14 +743,14 @@ test.describe("Navigation & RBAC Operational Controls", () => {
   test("operational tables fit desktop viewport without horizontal clipping of status or actions", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.addInitScript(() => {
-      localStorage.setItem("token", "admin-token-123");
+      localStorage.setItem("token", "superuser-token-123");
       localStorage.setItem(
         "user",
         JSON.stringify({
-          id: "u-1",
-          name: "Lead Admin",
-          email: "admin@mfg.com",
-          role: "Admin",
+          id: "u-super",
+          name: "Superuser Owner",
+          email: "superuser@mfg.com",
+          role: "Superuser",
         })
       );
     });
@@ -925,5 +925,102 @@ test.describe("Navigation & RBAC Operational Controls", () => {
     await page.goto("/staff");
     await expect(page.getByRole("table").getByText("Staff Member")).toBeVisible();
     await assertNoTableOverflow();
+  });
+
+  test("RBAC banners and module access controls render clear English warnings per role", async ({ page }) => {
+    await page.route("http://localhost:3001/api/dashboard/summary", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          inventory: { low_stock_items: [] },
+          procurement: { pr_status_counts: {} },
+          production: { order_status_counts: {} },
+          quality: { recent_failed_inspections: [] },
+        }),
+      });
+    });
+
+    await page.route("http://localhost:3001/api/products", async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+    });
+    await page.route("http://localhost:3001/api/materials", async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+    });
+    await page.route("http://localhost:3001/api/production", async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+    });
+    await page.route("http://localhost:3001/api/quality**", async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+    });
+    await page.route("http://localhost:3001/api/procurement/**", async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+    });
+    await page.route("http://localhost:3001/api/suppliers", async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+    });
+
+    // 1. QC role: passive Dashboard does not show noisy edit-restriction warning
+    await page.addInitScript(() => {
+      localStorage.setItem("token", "qc-token-123");
+      localStorage.setItem(
+        "user",
+        JSON.stringify({ id: "u-qc", name: "Quality Lead", email: "qc@mfg.com", role: "QC" })
+      );
+    });
+
+    await page.goto("/");
+    await expect(page.getByText(/Mode Lihat Saja/i)).toHaveCount(0);
+    await expect(page.getByText("Read-Only Access:")).toHaveCount(0);
+
+    // QC viewing Production Orders gets clear English Read-Only notice & no New Work Order button
+    await page.goto("/production");
+    await expect(page.getByText("Read-Only Access:")).toBeVisible();
+    await expect(page.getByText(/Your role \(QC\) can monitor schedules and work orders/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: "New Work Order" })).toHaveCount(0);
+
+    // QC in Quality Control gets edit access without read-only banner
+    await page.goto("/quality");
+    await expect(page.getByText("Read-Only Access:")).toHaveCount(0);
+
+    // QC navigating to Audit Trail hits clean English Module Access Restricted page
+    await page.goto("/audit");
+    await expect(page.getByText("Access Status: Restricted")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Module Access Restricted" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to Dashboard" })).toBeVisible();
+
+    // 2. Warehouse role: Receiving Access notice on Procurement + hidden Quality sub-tab on Production
+    await page.addInitScript(() => {
+      localStorage.setItem("token", "wh-token-123");
+      localStorage.setItem(
+        "user",
+        JSON.stringify({ id: "u-wh", name: "Warehouse Officer", email: "warehouse@mfg.com", role: "Warehouse" })
+      );
+    });
+
+    await page.goto("/procurement");
+    await expect(page.getByText("Receiving Access:")).toBeVisible();
+    await expect(page.getByText(/record Goods Receipts for issued POs/i)).toBeVisible();
+
+    await page.goto("/production");
+    await expect(page.getByRole("button", { name: "Work orders", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Quality control", exact: true })).toHaveCount(0);
+
+    // 3. IT Admin role: sees Read-Only Access on operational modules & retains People/Settings edit
+    await page.addInitScript(() => {
+      localStorage.setItem("token", "admin-token-123");
+      localStorage.setItem(
+        "user",
+        JSON.stringify({ id: "u-admin", name: "IT Admin", email: "admin@mfg.com", role: "Admin" })
+      );
+    });
+
+    await page.goto("/production");
+    await expect(page.getByText("Read-Only Access:")).toBeVisible();
+    await expect(page.getByRole("button", { name: "New Work Order" })).toHaveCount(0);
+
+    await page.goto("/procurement");
+    await expect(page.getByText("Read-Only Access:")).toBeVisible();
+    await expect(page.getByRole("button", { name: /New PR/i })).toHaveCount(0);
   });
 });

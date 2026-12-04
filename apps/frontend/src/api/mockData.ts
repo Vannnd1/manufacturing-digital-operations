@@ -216,7 +216,8 @@ function roundQty(val: number): number {
 }
 
 const SEED_ROLES = [
-  { id: "role-admin", name: "Admin", description: "System Administrator" },
+  { id: "role-superuser", name: "Superuser", description: "Platform Owner (Break-Glass Full Access)" },
+  { id: "role-admin", name: "Admin", description: "IT & User Administrator" },
   { id: "role-manager", name: "Manager", description: "Operations Manager" },
   { id: "role-purchasing", name: "Purchasing", description: "Purchasing Staff" },
   { id: "role-warehouse", name: "Warehouse", description: "Warehouse Staff" },
@@ -225,6 +226,7 @@ const SEED_ROLES = [
 ];
 
 const SEED_USERS: MockUserAccount[] = [
+  { id: "usr-superuser", name: "Superuser Owner", email: "superuser@mfg.com", is_active: true, role_id: "role-superuser", role_name: "Superuser" },
   { id: "usr-admin", name: "Admin User", email: "admin@mfg.com", is_active: true, role_id: "role-admin", role_name: "Admin" },
   { id: "usr-manager", name: "Manager User", email: "manager@mfg.com", is_active: true, role_id: "role-manager", role_name: "Manager" },
   { id: "usr-purchasing", name: "Purchasing User", email: "purchasing@mfg.com", is_active: true, role_id: "role-purchasing", role_name: "Purchasing" },

@@ -9,7 +9,7 @@ const router = Router();
 
 router.get("/", requireAuth, ProductController.list);
 
-const canEditProducts = requireRole(["Admin", "Manager", "Production"]);
+const canEditProducts = requireRole(["Superuser", "Manager", "Production"]);
 router.post("/", requireAuth, canEditProducts, validateRequest(createProductSchema), ProductController.create);
 
 export default router;

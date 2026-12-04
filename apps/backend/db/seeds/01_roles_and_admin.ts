@@ -3,7 +3,8 @@ import bcrypt from "bcrypt";
 import crypto from "crypto";
 
 const CORE_ROLES = [
-  { name: "Admin", description: "System Administrator" },
+  { name: "Superuser", description: "Platform Owner (Break-Glass Full Access)" },
+  { name: "Admin", description: "IT & User Administrator" },
   { name: "Manager", description: "Operations Manager" },
   { name: "Purchasing", description: "Purchasing Staff" },
   { name: "Warehouse", description: "Warehouse Staff" },

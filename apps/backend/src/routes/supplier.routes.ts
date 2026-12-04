@@ -7,10 +7,11 @@ import { createSupplierSchema, updateSupplierSchema, supplierIdParamSchema } fro
 
 const router = Router();
 
-router.get("/", requireAuth, SupplierController.list);
-router.get("/:id", requireAuth, validateRequest(supplierIdParamSchema), SupplierController.get);
+const canViewSuppliers = requireRole(["Superuser", "Admin", "Manager", "Purchasing", "Warehouse"]);
+router.get("/", requireAuth, canViewSuppliers, SupplierController.list);
+router.get("/:id", requireAuth, canViewSuppliers, validateRequest(supplierIdParamSchema), SupplierController.get);
 
-const canEditSuppliers = requireRole(["Admin", "Manager", "Purchasing"]);
+const canEditSuppliers = requireRole(["Superuser", "Purchasing"]);
 
 router.post("/", requireAuth, canEditSuppliers, validateRequest(createSupplierSchema), SupplierController.create);
 router.patch("/:id", requireAuth, canEditSuppliers, validateRequest(updateSupplierSchema), SupplierController.update);

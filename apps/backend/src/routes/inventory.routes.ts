@@ -13,8 +13,8 @@ router.get("/", requireAuth, InventoryController.list);
 // View inventory transaction ledger (All authenticated users)
 router.get("/transactions", requireAuth, InventoryController.transactions);
 
-// Adjust inventory (Warehouse, Manager, Admin)
-const canAdjustInventory = requireRole(["Admin", "Manager", "Warehouse"]);
+// Physical Stock Custody: Warehouse or Break-Glass Superuser only
+const canAdjustInventory = requireRole(["Superuser", "Warehouse"]);
 router.post("/transaction", requireAuth, canAdjustInventory, validateRequest(inventoryTransactionSchema), InventoryController.adjust);
 
 export default router;

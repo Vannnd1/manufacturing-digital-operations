@@ -69,6 +69,7 @@ describe("Real PostgreSQL End-to-End & Concurrency Proof", () => {
 
   it("2. Admin creates real bcrypt-hashed staff accounts and deactivated JWT is rejected immediately", async () => {
     const staffSpecs = [
+      { key: "superuser", name: "Break-Glass Owner", email: "superuser.pg@company.test", role: "Superuser" },
       { key: "manager", name: "Plant Manager", email: "manager.pg@company.test", role: "Manager" },
       { key: "purchasing", name: "Purchasing Staff", email: "purchasing.pg@company.test", role: "Purchasing" },
       { key: "warehouse", name: "Warehouse Staff", email: "warehouse.pg@company.test", role: "Warehouse" },
@@ -159,9 +160,16 @@ describe("Real PostgreSQL End-to-End & Concurrency Proof", () => {
     expect(supRes.status).toBe(201);
     const supplierId = supRes.body.id;
 
-    const steelRes = await request(app)
+    // Master Data Governance: Warehouse cannot alter Material Master; Purchasing creates it
+    const whBlockedMat = await request(app)
       .post("/api/materials")
       .set("Authorization", `Bearer ${warehouseToken}`)
+      .send({ sku: "RAW-BLOCK-PG", name: "Blocked", unit: "kg", min_stock_threshold: 10 });
+    expect(whBlockedMat.status).toBe(403);
+
+    const steelRes = await request(app)
+      .post("/api/materials")
+      .set("Authorization", `Bearer ${purchasingToken}`)
       .send({
         sku: "RAW-STL-PG01",
         name: "=SUM(1+1) Coated Steel Sheet",
@@ -176,7 +184,7 @@ describe("Real PostgreSQL End-to-End & Concurrency Proof", () => {
     // Duplicate SKU blocked cleanly with 409
     const dupSkuRes = await request(app)
       .post("/api/materials")
-      .set("Authorization", `Bearer ${warehouseToken}`)
+      .set("Authorization", `Bearer ${purchasingToken}`)
       .send({
         sku: "RAW-STL-PG01",
         name: "Duplicate",
@@ -184,6 +192,13 @@ describe("Real PostgreSQL End-to-End & Concurrency Proof", () => {
         min_stock_threshold: 10,
       });
     expect(dupSkuRes.status).toBe(409);
+
+    // IT Admin cannot initiate commercial PRs (IT vs Business SoD)
+    const adminBlockedPr = await request(app)
+      .post("/api/procurement/pr")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ items: [{ material_id: steelId, quantity: 10 }] });
+    expect(adminBlockedPr.status).toBe(403);
 
     const prodRes = await request(app)
       .post("/api/products")
@@ -308,12 +323,18 @@ describe("Real PostgreSQL End-to-End & Concurrency Proof", () => {
     expect(Number(invAfterConsume.available_stock)).toBe(20);
     expect(Number(invAfterConsume.reserved_stock)).toBe(0);
 
-    // 3.6 Quality Inspection Gate
+    // 3.6 Quality Inspection Gate (Production & Manager blocked for strict ISO 9001 SoD)
     const prodBlockedQc = await request(app)
       .post("/api/quality")
       .set("Authorization", `Bearer ${productionToken}`)
       .send({ production_record_id: productionRecordId, pass_quantity: 5, fail_quantity: 0 });
     expect(prodBlockedQc.status).toBe(403);
+
+    const mgrBlockedQc = await request(app)
+      .post("/api/quality")
+      .set("Authorization", `Bearer ${managerToken}`)
+      .send({ production_record_id: productionRecordId, pass_quantity: 5, fail_quantity: 0 });
+    expect(mgrBlockedQc.status).toBe(403);
 
     const badSumQc = await request(app)
       .post("/api/quality")
@@ -362,7 +383,7 @@ describe("Real PostgreSQL End-to-End & Concurrency Proof", () => {
     // Seed a dedicated material with exactly 10 units in stock
     const matRes = await request(app)
       .post("/api/materials")
-      .set("Authorization", `Bearer ${warehouseToken}`)
+      .set("Authorization", `Bearer ${purchasingToken}`)
       .send({
         sku: "RAW-LOCK-PG01",
         name: "Concurrent Lock Test Material",

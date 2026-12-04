@@ -220,7 +220,7 @@ interface QuickCreateModalProps {
 export function QuickCreateModal({ isOpen, onClose }: QuickCreateModalProps) {
   const navigate = useNavigate();
   const { user } = useAuthStore();
-  const { canEdit } = usePermissionsStore();
+  const { canAccess, canEdit } = usePermissionsStore();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -233,6 +233,13 @@ export function QuickCreateModal({ isOpen, onClose }: QuickCreateModalProps) {
 
   if (!isOpen) return null;
 
+  const canCreateProcurement =
+    canEdit(user?.role, "Procurement & POs") &&
+    Boolean(!user || ["Superuser", "Purchasing"].includes(user.role));
+  const canReceivePO =
+    canAccess(user?.role, "Procurement & POs") &&
+    Boolean(!user || ["Superuser", "Warehouse"].includes(user.role));
+
   const actions = [
     {
       title: "New Purchase Request",
@@ -240,7 +247,26 @@ export function QuickCreateModal({ isOpen, onClose }: QuickCreateModalProps) {
       icon: ShoppingCart,
       color: "bg-blue-50 text-blue-700 border-blue-200",
       path: "/procurement",
-      module: "Procurement & POs"
+      module: "Procurement & POs",
+      allowed: canCreateProcurement,
+    },
+    {
+      title: "Receive Purchase Order",
+      desc: "Verify supplier delivery and record incoming Goods Receipt",
+      icon: CheckCircle2,
+      color: "bg-teal-50 text-teal-700 border-teal-200",
+      path: "/procurement?tab=po",
+      module: "Procurement & POs",
+      allowed: canReceivePO,
+    },
+    {
+      title: "Record Stock Adjustment",
+      desc: "Log physical inventory receipts, cycle counts, or bin adjustments",
+      icon: Archive,
+      color: "bg-indigo-50 text-indigo-700 border-indigo-200",
+      path: "/inventory",
+      module: "Inventory & Stock",
+      allowed: canEdit(user?.role, "Inventory & Stock"),
     },
     {
       title: "New Production Order",
@@ -248,7 +274,8 @@ export function QuickCreateModal({ isOpen, onClose }: QuickCreateModalProps) {
       icon: Target,
       color: "bg-emerald-50 text-emerald-700 border-emerald-200",
       path: "/production?tab=orders",
-      module: "Production Orders"
+      module: "Production Orders",
+      allowed: canEdit(user?.role, "Production Orders"),
     },
     {
       title: "New Material Item",
@@ -256,7 +283,8 @@ export function QuickCreateModal({ isOpen, onClose }: QuickCreateModalProps) {
       icon: Box,
       color: "bg-amber-50 text-amber-700 border-amber-200",
       path: "/materials",
-      module: "Materials Master"
+      module: "Materials Master",
+      allowed: canEdit(user?.role, "Materials Master"),
     },
     {
       title: "New Quality Inspection",
@@ -264,9 +292,10 @@ export function QuickCreateModal({ isOpen, onClose }: QuickCreateModalProps) {
       icon: ShieldCheck,
       color: "bg-rose-50 text-rose-700 border-rose-200",
       path: "/quality",
-      module: "Quality Control"
+      module: "Quality Control",
+      allowed: canEdit(user?.role, "Quality Control"),
     },
-  ].filter((act) => canEdit(user?.role, act.module));
+  ].filter((act) => act.allowed);
 
   const handleAction = (path: string) => {
     navigate(path);
@@ -298,8 +327,8 @@ export function QuickCreateModal({ isOpen, onClose }: QuickCreateModalProps) {
         {actions.length === 0 ? (
           <div className="p-6 text-center text-xs text-stone-500 dark:text-stone-400 bg-stone-50 dark:bg-stone-900/40 rounded-xl border border-stone-200 dark:border-stone-800 space-y-2">
             <Lock className="w-5 h-5 text-stone-400 mx-auto" />
-            <p className="font-semibold text-slate-800 dark:text-stone-200">Mode Akses Dibatasi</p>
-            <p>Peran Anda ({user?.role || "Staff"}) tidak memiliki izin untuk membuat item baru pada modul apa pun saat ini.</p>
+            <p className="font-semibold text-slate-800 dark:text-stone-200">Restricted Action Mode</p>
+            <p>Your role ({user?.role || "Staff"}) does not have permission to create or adjust operational records from Quick Actions.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3">

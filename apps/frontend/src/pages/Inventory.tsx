@@ -15,6 +15,9 @@ export function Inventory() {
   const { canAccess, canEdit } = usePermissionsStore();
   const canManageStock = canEdit(user?.role, "Inventory & Stock");
   const canAccessMaterials = canAccess(user?.role, "Materials Master");
+  const canCreatePR =
+    canEdit(user?.role, "Procurement & POs") &&
+    Boolean(!user || ["Superuser", "Purchasing"].includes(user.role));
 
   const {
     inventory,
@@ -121,7 +124,7 @@ export function Inventory() {
         title="Inventory Stock"
         description="Monitor stock thresholds, warehouse ledger movements, and replenishment allocations."
         action={
-          canManageStock && lowStockItems.length > 0 ? (
+          canCreatePR && lowStockItems.length > 0 ? (
             <Link to="/procurement">
               <Button variant="accent" className="gap-1.5 text-xs font-semibold">
                 <AlertTriangle className="w-3.5 h-3.5" />
@@ -236,13 +239,19 @@ export function Inventory() {
                 </p>
               </div>
             </div>
-            <Link
-              to="/procurement"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-900 bg-white/80 hover:bg-white px-3 py-1.5 rounded-full border border-amber-300 transition-colors shrink-0"
-            >
-              <span>Initiate Requisition</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            {canCreatePR ? (
+              <Link
+                to="/procurement"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-900 bg-white/80 hover:bg-white px-3 py-1.5 rounded-full border border-amber-300 transition-colors shrink-0"
+              >
+                <span>Initiate Requisition</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-900 bg-white/60 px-3 py-1.5 rounded-full border border-amber-300/70 shrink-0">
+                Notify Purchasing to restock
+              </span>
+            )}
           </div>
 
           <div className="mt-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">

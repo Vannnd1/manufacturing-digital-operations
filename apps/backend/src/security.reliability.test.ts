@@ -161,6 +161,7 @@ jest.mock("./db", () => {
 describe("Phase 14 — Security & Reliability Hardening Test Suite", () => {
   const JWT_SECRET = process.env.JWT_SECRET || "supersecretjwtkey_for_mvp_only";
 
+  const superuserToken = jwt.sign({ userId: "99999999-9999-4999-8999-999999999999", role: "Superuser" }, JWT_SECRET);
   const adminToken = jwt.sign({ userId: USER_ADMIN_ID, role: "Admin" }, JWT_SECRET);
   const managerToken = jwt.sign({ userId: USER_MANAGER_ID, role: "Manager" }, JWT_SECRET);
   const purchasingToken = jwt.sign({ userId: USER_PURCHASING_ID, role: "Purchasing" }, JWT_SECRET);
@@ -289,19 +290,19 @@ describe("Phase 14 — Security & Reliability Hardening Test Suite", () => {
 
   describe("5. Separation of Duties: Purchase Request Self-Approval Prevention", () => {
     it("Prevents requester from approving their own PR (Self-Approval Forbidden)", async () => {
-      // 1. Manager creates PR
+      // 1. Superuser creates PR
       const createRes = await request(app)
         .post("/api/procurement/pr")
-        .set("Authorization", `Bearer ${managerToken}`)
+        .set("Authorization", `Bearer ${superuserToken}`)
         .send({ items: [{ material_id: MAT_ID, quantity: 20 }] });
 
       expect(createRes.status).toBe(201);
       const prId = createRes.body.id;
 
-      // 2. The SAME Manager attempts to approve their own PR
+      // 2. The SAME Superuser attempts to approve their own PR -> blocked by Maker-Checker
       const approveRes = await request(app)
         .patch(`/api/procurement/pr/${prId}/approve`)
-        .set("Authorization", `Bearer ${managerToken}`)
+        .set("Authorization", `Bearer ${superuserToken}`)
         .send({ status: "Approved" });
 
       expect(approveRes.status).toBe(403);
@@ -309,19 +310,27 @@ describe("Phase 14 — Security & Reliability Hardening Test Suite", () => {
       expect(approveRes.body.error).toMatch(/own purchase requests/i);
     });
 
-    it("Allows a different authorized approver (Admin) to approve the PR", async () => {
-      // 1. Manager creates PR
+    it("Allows a different authorized approver (Manager) to approve Purchasing PR, while blocking IT Admin", async () => {
+      // 1. Purchasing creates PR
       const createRes = await request(app)
         .post("/api/procurement/pr")
-        .set("Authorization", `Bearer ${managerToken}`)
+        .set("Authorization", `Bearer ${purchasingToken}`)
         .send({ items: [{ material_id: MAT_ID, quantity: 20 }] });
 
+      expect(createRes.status).toBe(201);
       const prId = createRes.body.id;
 
-      // 2. Different user (Admin) approves it
-      const approveRes = await request(app)
+      // 2. IT Admin cannot approve commercial PRs (403)
+      const adminAttempt = await request(app)
         .patch(`/api/procurement/pr/${prId}/approve`)
         .set("Authorization", `Bearer ${adminToken}`)
+        .send({ status: "Approved" });
+      expect(adminAttempt.status).toBe(403);
+
+      // 3. Different user (Manager) approves it
+      const approveRes = await request(app)
+        .patch(`/api/procurement/pr/${prId}/approve`)
+        .set("Authorization", `Bearer ${managerToken}`)
         .send({ status: "Approved" });
 
       expect(approveRes.status).toBe(200);

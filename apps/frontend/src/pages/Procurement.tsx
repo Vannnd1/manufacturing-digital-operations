@@ -26,12 +26,13 @@ interface PRItem {
 
 export function Procurement() {
   const { user } = useAuthStore();
-  const { canEdit } = usePermissionsStore();
+  const { canAccess, canEdit } = usePermissionsStore();
+  const canAccessModule = canAccess(user?.role, "Procurement & POs");
   const canEditModule = canEdit(user?.role, "Procurement & POs");
-  const canCreatePR = canEditModule && Boolean(!user || ["Admin", "Manager", "Purchasing"].includes(user.role));
-  const canCreatePO = canEditModule && Boolean(!user || ["Admin", "Manager", "Purchasing"].includes(user.role));
-  const canReceiveGoods = Boolean(!user || ["Admin", "Manager", "Warehouse"].includes(user.role));
-  const canApprovePR = canEditModule && Boolean(!user || ["Admin", "Manager"].includes(user.role));
+  const canCreatePR = canEditModule && Boolean(!user || ["Superuser", "Purchasing"].includes(user.role));
+  const canCreatePO = canEditModule && Boolean(!user || ["Superuser", "Purchasing"].includes(user.role));
+  const canReceiveGoods = canAccessModule && Boolean(!user || ["Superuser", "Warehouse"].includes(user.role));
+  const canApprovePR = canEditModule && Boolean(!user || ["Superuser", "Manager"].includes(user.role));
 
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get("tab");
@@ -122,7 +123,7 @@ export function Procurement() {
       await approvePR(id, status);
       setRefresh(r => r + 1);
     } catch (err: any) {
-      setActionError(err.response?.data?.error || "Aksi dibatasi untuk peran akun ini.");
+      setActionError(err.response?.data?.error || "Action restricted for your current role.");
     }
   };
 
@@ -561,13 +562,13 @@ export function Procurement() {
                       </div>
                     </Td>
                     <Td className={`text-left ${STICKY_ACTION_TD}`}>
-                      {pr.status === "Pending" && (user?.role === "Admin" || user?.role === "Manager") && (
+                      {pr.status === "Pending" && canApprovePR && (
                         <div className="flex items-center gap-2">
                           <Button onClick={() => handleApprovePR(pr.id, "Approved")} variant="success" className="py-1 px-3 text-xs">Approve</Button>
                           <Button onClick={() => handleApprovePR(pr.id, "Rejected")} variant="danger" className="py-1 px-3 text-xs">Reject</Button>
                         </div>
                       )}
-                      {pr.status === "Approved" && (user?.role === "Admin" || user?.role === "Manager" || user?.role === "Purchasing") && (
+                      {pr.status === "Approved" && canCreatePO && (
                         <div className="flex items-center">
                           <Button onClick={() => openCreatePO(pr)} variant="primary" className="py-1 px-3 text-xs">
                             Create PO
@@ -679,7 +680,7 @@ export function Procurement() {
                       </div>
                     </Td>
                     <Td className={`text-left ${STICKY_ACTION_TD}`}>
-                      {(po.status === "Issued" || po.status === "Partially_Received") && (user?.role === "Admin" || user?.role === "Manager" || user?.role === "Warehouse") && (
+                      {(po.status === "Issued" || po.status === "Partially_Received") && canReceiveGoods && (
                         <Button onClick={() => openReceivePO(po)} variant="secondary" className="py-1 px-3 text-xs">
                           {po.status === "Partially_Received" ? "Receive Remaining" : "Receive Goods"}
                         </Button>

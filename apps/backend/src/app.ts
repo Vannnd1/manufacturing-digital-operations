@@ -129,7 +129,7 @@ app.get("/api/protected", requireAuth, (req, res) => {
   res.json({ message: "You are authenticated", user: (req as any).user });
 });
 
-app.get("/api/admin-only", requireAuth, requireRole(["Admin"]), (req, res) => {
+app.get("/api/admin-only", requireAuth, requireRole(["Superuser", "Admin"]), (req, res) => {
   res.json({ message: "Admin access granted" });
 });
 

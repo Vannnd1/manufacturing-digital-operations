@@ -23,7 +23,7 @@ test.describe("Authentication & RBAC Flows", () => {
     await demoToggle.click();
     await expect(demoToggle).toHaveAttribute("aria-expanded", "true");
 
-    const demoRoles = ["Admin", "Manager", "Purchasing", "Warehouse", "Production", "Quality"];
+    const demoRoles = ["Superuser", "Admin", "Manager", "Purchasing", "Warehouse", "Production", "Quality"];
     for (const role of demoRoles) {
       await expect(page.getByRole("button", { name: role, exact: true })).toBeVisible();
     }

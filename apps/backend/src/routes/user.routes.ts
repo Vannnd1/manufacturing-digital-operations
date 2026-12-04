@@ -7,7 +7,7 @@ import { createUserSchema, updateUserSchema } from "../schemas/user.schema";
 
 const router = Router();
 
-router.use(requireAuth, requireRole(["Admin"]));
+router.use(requireAuth, requireRole(["Superuser", "Admin"]));
 
 router.get("/roles", UserController.listRoles);
 router.get("/", UserController.list);

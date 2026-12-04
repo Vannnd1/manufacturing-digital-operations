@@ -4,6 +4,7 @@ export type PermissionLevel = "none" | "view" | "edit";
 
 export interface ModulePermission {
   module: string;
+  superuser: PermissionLevel;
   admin: PermissionLevel;
   manager: PermissionLevel;
   purchasing: PermissionLevel;
@@ -12,42 +13,50 @@ export interface ModulePermission {
   quality: PermissionLevel;
 }
 
-export type RoleKey = "admin" | "manager" | "purchasing" | "warehouse" | "production" | "quality";
+export type RoleKey =
+  | "superuser"
+  | "admin"
+  | "manager"
+  | "purchasing"
+  | "warehouse"
+  | "production"
+  | "quality";
 
 /**
- * Default Permissions Matrix exactly reflecting the official system security matrix:
+ * Default Permissions Matrix aligned with enterprise Segregation of Duties (SoD):
  *
- * | Module               | Admin | Manager | Purchasing | Warehouse | Shop Floor | Quality |
- * |----------------------|-------|---------|------------|-----------|------------|---------|
- * | Dashboard            | Edit  | View    | View       | View      | View       | View    |
- * | Procurement & POs    | Edit  | Edit    | Edit       | View      | None       | None    |
- * | Inventory & Stock    | Edit  | View    | View       | Edit      | View       | View    |
- * | Materials Master     | Edit  | Edit    | Edit       | View      | View       | View    |
- * | Production Orders    | Edit  | Edit    | None       | View      | Edit       | View    |
- * | Quality Control      | Edit  | View    | None       | None      | View       | Edit    |
- * | Staff & Shifts       | Edit  | View    | None       | None      | None       | None    |
- * | Reporting & OEE      | Edit  | Edit    | View       | View      | View       | View    |
- * | Audit & Traceability | Edit  | View    | None       | None      | None       | None    |
- * | System Settings      | Edit  | View    | None       | None      | None       | None    |
+ * | Module               | Superuser | Admin | Manager | Purchasing | Warehouse | Shop Floor | Quality |
+ * |----------------------|-----------|-------|---------|------------|-----------|------------|---------|
+ * | Dashboard            | Edit      | View  | View    | View       | View      | View       | View    |
+ * | Procurement & POs    | Edit      | View  | Edit    | Edit       | View      | None       | None    |
+ * | Inventory & Stock    | Edit      | View  | View    | View       | Edit      | View       | View    |
+ * | Materials Master     | Edit      | View  | Edit    | Edit       | View      | View       | View    |
+ * | Production Orders    | Edit      | View  | Edit    | None       | View      | Edit       | View    |
+ * | Quality Control      | Edit      | View  | View    | None       | None      | View       | Edit    |
+ * | Staff & Shifts       | Edit      | Edit  | View    | None       | None      | None       | None    |
+ * | Reporting & OEE      | Edit      | View  | Edit    | View       | View      | View       | View    |
+ * | Audit & Traceability | Edit      | View  | View    | None       | None      | None       | None    |
+ * | System Settings      | Edit      | Edit  | View    | None       | None      | None       | None    |
  */
 export const DEFAULT_PERMISSIONS_MATRIX: ModulePermission[] = [
-  { module: "Dashboard", admin: "edit", manager: "view", purchasing: "view", warehouse: "view", production: "view", quality: "view" },
-  { module: "Procurement & POs", admin: "edit", manager: "edit", purchasing: "edit", warehouse: "view", production: "none", quality: "none" },
-  { module: "Inventory & Stock", admin: "edit", manager: "view", purchasing: "view", warehouse: "edit", production: "view", quality: "view" },
-  { module: "Materials Master", admin: "edit", manager: "edit", purchasing: "edit", warehouse: "view", production: "view", quality: "view" },
-  { module: "Production Orders", admin: "edit", manager: "edit", purchasing: "none", warehouse: "view", production: "edit", quality: "view" },
-  { module: "Quality Control", admin: "edit", manager: "view", purchasing: "none", warehouse: "none", production: "view", quality: "edit" },
-  { module: "Staff & Shifts", admin: "edit", manager: "view", purchasing: "none", warehouse: "none", production: "none", quality: "none" },
-  { module: "Reporting & OEE", admin: "edit", manager: "edit", purchasing: "view", warehouse: "view", production: "view", quality: "view" },
-  { module: "Audit & Traceability", admin: "edit", manager: "view", purchasing: "none", warehouse: "none", production: "none", quality: "none" },
-  { module: "System Settings", admin: "edit", manager: "view", purchasing: "none", warehouse: "none", production: "none", quality: "none" },
+  { module: "Dashboard", superuser: "edit", admin: "view", manager: "view", purchasing: "view", warehouse: "view", production: "view", quality: "view" },
+  { module: "Procurement & POs", superuser: "edit", admin: "view", manager: "edit", purchasing: "edit", warehouse: "view", production: "none", quality: "none" },
+  { module: "Inventory & Stock", superuser: "edit", admin: "view", manager: "view", purchasing: "view", warehouse: "edit", production: "view", quality: "view" },
+  { module: "Materials Master", superuser: "edit", admin: "view", manager: "edit", purchasing: "edit", warehouse: "view", production: "view", quality: "view" },
+  { module: "Production Orders", superuser: "edit", admin: "view", manager: "edit", purchasing: "none", warehouse: "view", production: "edit", quality: "view" },
+  { module: "Quality Control", superuser: "edit", admin: "view", manager: "view", purchasing: "none", warehouse: "none", production: "view", quality: "edit" },
+  { module: "Staff & Shifts", superuser: "edit", admin: "edit", manager: "view", purchasing: "none", warehouse: "none", production: "none", quality: "none" },
+  { module: "Reporting & OEE", superuser: "edit", admin: "view", manager: "edit", purchasing: "view", warehouse: "view", production: "view", quality: "view" },
+  { module: "Audit & Traceability", superuser: "edit", admin: "view", manager: "view", purchasing: "none", warehouse: "none", production: "none", quality: "none" },
+  { module: "System Settings", superuser: "edit", admin: "edit", manager: "view", purchasing: "none", warehouse: "none", production: "none", quality: "none" },
 ];
 
-const STORAGE_KEY = "mfg-permissions-matrix-v2";
+const STORAGE_KEY = "mfg-permissions-matrix-v3";
 
 export function normalizeRoleKey(role?: string | null): RoleKey {
   if (!role) return "production";
   const r = role.toLowerCase().trim();
+  if (r.includes("super")) return "superuser";
   if (r.includes("admin")) return "admin";
   if (r.includes("manager")) return "manager";
   if (r.includes("purchas") || r.includes("procure")) return "purchasing";
@@ -88,7 +97,7 @@ const loadInitialMatrix = (): ModulePermission[] => {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length >= 8) {
+      if (Array.isArray(parsed) && parsed.length >= 8 && parsed[0] && "superuser" in parsed[0]) {
         return parsed;
       }
     }
@@ -103,8 +112,8 @@ export const usePermissionsStore = create<PermissionsState>((set, get) => ({
 
   getPermission: (role, moduleName) => {
     const roleKey = normalizeRoleKey(role);
-    // Administrators always maintain full edit access
-    if (roleKey === "admin") return "edit";
+    // Superusers maintain break-glass full edit access across all modules
+    if (roleKey === "superuser") return "edit";
 
     const row = get().matrix.find((m) => m.module.toLowerCase() === moduleName.toLowerCase());
     if (!row) return "view";
@@ -131,7 +140,7 @@ export const usePermissionsStore = create<PermissionsState>((set, get) => ({
   },
 
   updateCell: (moduleName, roleKey, nextLevel) => {
-    if (roleKey === "admin") return; // Admin always retains edit
+    if (roleKey === "superuser") return; // Superuser always retains edit
     set((state) => {
       const updated = state.matrix.map((row) => {
         if (row.module.toLowerCase() === moduleName.toLowerCase()) {
@@ -145,7 +154,7 @@ export const usePermissionsStore = create<PermissionsState>((set, get) => ({
   },
 
   cycleCell: (moduleName, roleKey) => {
-    if (roleKey === "admin") return;
+    if (roleKey === "superuser") return;
     const cycleMap: Record<PermissionLevel, PermissionLevel> = {
       none: "view",
       view: "edit",
@@ -180,7 +189,7 @@ export function useModulePermission(moduleName: string) {
   const check = (role?: string | null) => {
     // Explicitly reference matrix to guarantee dependency tracking
     const roleKey = normalizeRoleKey(role);
-    if (roleKey === "admin") return "edit" as PermissionLevel;
+    if (roleKey === "superuser") return "edit" as PermissionLevel;
 
     const row = matrix.find((m) => m.module.toLowerCase() === moduleName.toLowerCase());
     if (!row) return "view" as PermissionLevel;

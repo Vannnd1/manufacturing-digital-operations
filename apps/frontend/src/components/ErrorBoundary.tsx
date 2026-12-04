@@ -39,17 +39,17 @@ export class ErrorBoundary extends Component<Props, State> {
           </div>
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-stone-100">
-              {this.props.fallbackTitle || "Tampilan Komponen Terkendala"}
+              {this.props.fallbackTitle || "Component Render Error"}
             </h3>
             <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 leading-relaxed">
-              Sistem telah mengisolasi kendala tampilan ini agar tidak memengaruhi navigasi modul lainnya.
+              The application isolated this display issue so navigation across other modules stays unaffected.
             </p>
           </div>
 
           {this.state.error && (
             <details className="text-left text-[11px] bg-stone-50 dark:bg-stone-900/80 p-3 rounded-xl border border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-300 overflow-auto max-h-36">
               <summary className="font-mono cursor-pointer font-semibold text-amber-700 dark:text-amber-400 select-none">
-                Detail Teknis Kendala ({this.state.error.name || "Error"})
+                Technical Error Details ({this.state.error.name || "Error"})
               </summary>
               <pre className="mt-2 text-[10px] font-mono whitespace-pre-wrap break-all text-red-600 dark:text-red-400">
                 {this.state.error.message}
@@ -62,7 +62,7 @@ export class ErrorBoundary extends Component<Props, State> {
             className="px-4 py-2 rounded-full brand-btn font-semibold text-xs flex items-center gap-1.5 mx-auto transition-colors cursor-pointer shadow-xs"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Muat Ulang Halaman
+            Reload Page
           </button>
         </div>
       );

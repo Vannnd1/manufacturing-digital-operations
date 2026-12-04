@@ -20,11 +20,11 @@ const loginSchema = z.object({
 
 router.post("/login", validateRequest(loginSchema), AuthController.login);
 
-// Restricted to authenticated Admin users only in development/test environments
+// Restricted to authenticated Admin and Superuser accounts in development/test environments
 router.get(
   "/seed-demo-users",
   requireAuth,
-  requireRole(["Admin"]),
+  requireRole(["Superuser", "Admin"]),
   AuthController.seedDemoUsers
 );
 
