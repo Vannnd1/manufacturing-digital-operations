@@ -147,6 +147,23 @@ export function handleMockRequest(url: string, method: string = "get", data?: an
     return mockStore.getAuditLogs();
   }
 
+  // 10. Users & Roles (Mock fallback only when VITE_USE_MOCK=true)
+  if (pathname === "/users/roles" && normMethod === "get") {
+    return [
+      { id: "role-admin", name: "Admin", description: "System Administrator" },
+      { id: "role-manager", name: "Manager", description: "Operations Manager" },
+      { id: "role-purchasing", name: "Purchasing", description: "Purchasing Staff" },
+      { id: "role-warehouse", name: "Warehouse", description: "Warehouse Staff" },
+      { id: "role-production", name: "Production", description: "Production Staff" },
+      { id: "role-qc", name: "QC", description: "Quality Control" },
+    ];
+  }
+  if (pathname === "/users" && normMethod === "get") {
+    return [
+      { id: "u-admin", name: "Admin User", email: "admin@mfg.com", is_active: true, role_id: "role-admin", role_name: "Admin" },
+    ];
+  }
+
   // Fallback default
   return [];
 }

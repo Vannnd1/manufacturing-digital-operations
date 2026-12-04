@@ -44,6 +44,14 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "../store/useAuthStore";
 import { ACCENT_OPTIONS, normalizeAccentColor, type AccentId } from "../constants/accent";
+import {
+  getSystemUsers,
+  getSystemRoles,
+  createSystemUser,
+  updateSystemUser,
+  type SystemUser,
+  type SystemRole,
+} from "../api/users";
 
 type SettingsTab = "company" | "roles" | "notifications" | "appearance" | "integrations" | "data";
 
@@ -539,6 +547,82 @@ export function Settings() {
   const [assignRoleModalOpen, setAssignRoleModalOpen] = useState(false);
   const [assignedPerson, setAssignedPerson] = useState("Sam Whitfield · Automation & Maintenance Tech");
   const [assignedRole, setAssignedRole] = useState("Shop Floor");
+
+  // Database-backed System Accounts State (Admin only)
+  const [systemUsers, setSystemUsers] = useState<SystemUser[]>([]);
+  const [systemRoles, setSystemRoles] = useState<SystemRole[]>([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [usersError, setUsersError] = useState("");
+  const [usersRefresh, setUsersRefresh] = useState(0);
+  const [createUserOpen, setCreateUserOpen] = useState(false);
+  const [newUserForm, setNewUserForm] = useState({ name: "", email: "", password: "", role_id: "" });
+  const [userSubmitting, setUserSubmitting] = useState(false);
+  const [userFormError, setUserFormError] = useState("");
+
+  useEffect(() => {
+    if (activeTab !== "roles" || !isAdmin) return;
+    let cancelled = false;
+    Promise.all([getSystemUsers(), getSystemRoles()])
+      .then(([usersData, rolesData]) => {
+        if (cancelled) return;
+        setSystemUsers(Array.isArray(usersData) ? usersData : []);
+        const rolesArr = Array.isArray(rolesData) ? rolesData : [];
+        setSystemRoles(rolesArr);
+        setUsersError("");
+        setNewUserForm((prev) => ({
+          ...prev,
+          role_id: prev.role_id || rolesArr[0]?.id || "",
+        }));
+      })
+      .catch((err: any) => {
+        if (cancelled) return;
+        setUsersError(err.userMessage || err.response?.data?.error || "Failed to load system user accounts.");
+      })
+      .finally(() => {
+        if (!cancelled) setUsersLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, isAdmin, usersRefresh]);
+
+  const handleCreateUserSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setUserFormError("");
+    setUserSubmitting(true);
+    try {
+      await createSystemUser(newUserForm);
+      setCreateUserOpen(false);
+      setNewUserForm({ name: "", email: "", password: "", role_id: systemRoles[0]?.id || "" });
+      setUsersRefresh((v) => v + 1);
+      showToast("New user account created in PostgreSQL.");
+    } catch (err: any) {
+      setUserFormError(err.response?.data?.error || "Failed to create user account.");
+    } finally {
+      setUserSubmitting(false);
+    }
+  };
+
+  const handleToggleUserActive = async (target: SystemUser) => {
+    try {
+      await updateSystemUser(target.id, { is_active: !target.is_active });
+      setUsersRefresh((v) => v + 1);
+      showToast(`${target.email} is now ${!target.is_active ? "Active" : "Inactive"}.`);
+    } catch (err: any) {
+      showToast(err.response?.data?.error || "Failed to update user status.");
+    }
+  };
+
+  const handleChangeUserRole = async (target: SystemUser, nextRoleId: string) => {
+    if (!nextRoleId || nextRoleId === target.role_id) return;
+    try {
+      await updateSystemUser(target.id, { role_id: nextRoleId });
+      setUsersRefresh((v) => v + 1);
+      showToast(`Updated role for ${target.email}.`);
+    } catch (err: any) {
+      showToast(err.response?.data?.error || "Failed to update user role.");
+    }
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -1297,6 +1381,117 @@ export function Settings() {
                   </table>
                 </div>
               </div>
+
+              {/* Database-Backed System Accounts (Admin CRUD) */}
+              {isAdmin && (
+                <div className="bg-white dark:bg-[#18181B] border border-stone-200/90 dark:border-stone-800 rounded-2xl p-6 shadow-xs space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-stone-100 dark:border-stone-800">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <Users className="w-4 h-4 brand-icon" />
+                        <h2 className="text-base font-bold text-slate-900 dark:text-stone-100">
+                          System Login Accounts
+                        </h2>
+                      </div>
+                      <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                        Manage live PostgreSQL operator accounts, assign roles, or deactivate access immediately.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserFormError("");
+                        setCreateUserOpen(true);
+                      }}
+                      className="px-3.5 py-1.5 rounded-full font-semibold text-xs flex items-center gap-1.5 self-start sm:self-center bg-slate-900 dark:bg-amber-600 text-white hover:bg-slate-800 dark:hover:bg-amber-500 transition-colors shadow-xs cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add Account
+                    </button>
+                  </div>
+
+                  {usersError && (
+                    <div className="p-3 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300">
+                      {usersError}
+                    </div>
+                  )}
+
+                  {usersLoading ? (
+                    <div className="py-8 text-center text-xs text-stone-400 italic">Loading system accounts...</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-left whitespace-nowrap">
+                        <thead>
+                          <tr className="border-b border-stone-200 dark:border-stone-800 text-[11px] uppercase tracking-wider text-stone-400 dark:text-stone-500">
+                            <th className="py-2.5 px-3 font-semibold">Name</th>
+                            <th className="py-2.5 px-3 font-semibold">Work Email</th>
+                            <th className="py-2.5 px-3 font-semibold">Assigned Role</th>
+                            <th className="py-2.5 px-3 font-semibold">Status</th>
+                            <th className="py-2.5 px-3 font-semibold text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+                          {systemUsers.length === 0 ? (
+                            <tr>
+                              <td colSpan={5} className="py-6 text-center text-stone-400 italic">
+                                No user accounts found.
+                              </td>
+                            </tr>
+                          ) : (
+                            systemUsers.map((u) => {
+                              const isSelf = u.id === user?.id;
+                              return (
+                                <tr key={u.id} className="hover:bg-stone-50/60 dark:hover:bg-stone-900/40">
+                                  <td className="py-3 px-3 font-semibold text-slate-800 dark:text-stone-200">
+                                    {u.name} {isSelf && <span className="ml-1 text-[10px] font-mono text-amber-600">(You)</span>}
+                                  </td>
+                                  <td className="py-3 px-3 font-mono text-stone-600 dark:text-stone-400">{u.email}</td>
+                                  <td className="py-3 px-3">
+                                    <select
+                                      aria-label={`Role for ${u.email}`}
+                                      disabled={isSelf}
+                                      value={u.role_id}
+                                      onChange={(e) => handleChangeUserRole(u, e.target.value)}
+                                      className="px-2.5 py-1 text-xs rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-slate-800 dark:text-stone-200 disabled:opacity-60"
+                                    >
+                                      {systemRoles.map((r) => (
+                                        <option key={r.id} value={r.id}>
+                                          {r.name}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </td>
+                                  <td className="py-3 px-3">
+                                    <span
+                                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                        u.is_active
+                                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                                          : "bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
+                                      }`}
+                                    >
+                                      {u.is_active ? "Active" : "Inactive"}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 px-3 text-right">
+                                    <button
+                                      type="button"
+                                      disabled={isSelf}
+                                      onClick={() => handleToggleUserActive(u)}
+                                      className="px-3 py-1 rounded-full border border-stone-200 dark:border-stone-700 text-[11px] font-semibold text-slate-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                                    >
+                                      {u.is_active ? "Deactivate" : "Reactivate"}
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -2445,6 +2640,106 @@ export function Settings() {
                   className="px-6 py-2 rounded-full bg-slate-950 dark:bg-white text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-stone-100 font-semibold text-xs shadow-xs transition-colors cursor-pointer"
                 >
                   Assign
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL: CREATE SYSTEM USER ACCOUNT ── */}
+      {createUserOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-[#18181B] border border-stone-200 dark:border-stone-800 rounded-3xl p-6 max-w-md w-full shadow-2xl animate-in zoom-in-95 duration-150">
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-stone-100">
+                  Add System Login Account
+                </h3>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                  Creates a new bcrypt-authenticated user stored in PostgreSQL.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreateUserOpen(false)}
+                className="w-8 h-8 rounded-full border border-stone-200 dark:border-stone-700 flex items-center justify-center text-stone-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {userFormError && (
+              <div className="mb-3 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs border border-red-200 dark:border-red-900">
+                {userFormError}
+              </div>
+            )}
+
+            <form onSubmit={handleCreateUserSubmit} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-stone-300 mb-1">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  value={newUserForm.name}
+                  onChange={(e) => setNewUserForm((f) => ({ ...f, name: e.target.value }))}
+                  placeholder="e.g. Budi Santoso"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-stone-300 mb-1">Work Email</label>
+                <input
+                  type="email"
+                  required
+                  value={newUserForm.email}
+                  onChange={(e) => setNewUserForm((f) => ({ ...f, email: e.target.value }))}
+                  placeholder="budi@company.co.id"
+                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-stone-300 mb-1">Role</label>
+                <select
+                  required
+                  value={newUserForm.role_id}
+                  onChange={(e) => setNewUserForm((f) => ({ ...f, role_id: e.target.value }))}
+                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white"
+                >
+                  {systemRoles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-stone-300 mb-1">Initial Password (min 8 chars)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newUserForm.password}
+                  onChange={(e) => setNewUserForm((f) => ({ ...f, password: e.target.value }))}
+                  className="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white"
+                />
+              </div>
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCreateUserOpen(false)}
+                  className="px-4 py-2 rounded-full border border-stone-200 dark:border-stone-700 text-xs font-semibold text-slate-700 dark:text-stone-300 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={userSubmitting}
+                  className="px-5 py-2 rounded-full bg-slate-950 dark:bg-white text-white dark:text-slate-950 font-semibold text-xs cursor-pointer disabled:opacity-50"
+                >
+                  {userSubmitting ? "Creating..." : "Create Account"}
                 </button>
               </div>
             </form>
