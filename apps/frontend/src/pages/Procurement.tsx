@@ -1,12 +1,12 @@
 import { useEffect, useState, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
-import { getSuppliers, getPRs, approvePR, getPOs, createPR, createPO, createGR } from "../api/procurement";
+import { getSuppliers, createSupplier, updateSupplier, getPRs, approvePR, getPOs, createPR, createPO, createGR } from "../api/procurement";
 import { getMaterials } from "../api/inventory";
 import { useAuthStore } from "../store/useAuthStore";
 import { usePermissionsStore } from "../store/usePermissionsStore";
-import { PageHeader, Card, Table, Th, Td, Button, Badge, Input, STICKY_ACTION_TH, STICKY_ACTION_TD } from "../components/ui";
+import { PageHeader, Card, Table, Th, Td, Button, Badge, Input, Label, STICKY_ACTION_TH, STICKY_ACTION_TD } from "../components/ui";
 import { sanitizeNumberInput } from "../utils/number";
-import { Plus, Trash2, X } from "lucide-react";
+import { Plus, Trash2, X, Edit, Search } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -31,6 +31,7 @@ export function Procurement() {
   const canEditModule = canEdit(user?.role, "Procurement & POs");
   const canCreatePR = canEditModule && Boolean(!user || ["Superuser", "Purchasing"].includes(user.role));
   const canCreatePO = canEditModule && Boolean(!user || ["Superuser", "Purchasing"].includes(user.role));
+  const canManageSuppliers = canEditModule && Boolean(!user || ["Superuser", "Purchasing"].includes(user.role));
   const canReceiveGoods = canAccessModule && Boolean(!user || ["Superuser", "Warehouse"].includes(user.role));
   const canApprovePR = canEditModule && Boolean(!user || ["Superuser", "Manager"].includes(user.role));
 
@@ -78,43 +79,71 @@ export function Procurement() {
   const [grFormError, setGrFormError] = useState("");
   const [grSubmitting, setGrSubmitting] = useState(false);
 
-  // ── Fetch master data once ──
+  // ── Supplier management state ──
+  const [supplierSearch, setSupplierSearch] = useState("");
+  const [showInactiveSuppliers, setShowInactiveSuppliers] = useState(false);
+  const [suppliersLoading, setSuppliersLoading] = useState(false);
+  const [showSupplierForm, setShowSupplierForm] = useState(false);
+  const [editingSupplierId, setEditingSupplierId] = useState<string | null>(null);
+  const [supplierFormData, setSupplierFormData] = useState({ name: "", contact_info: "", is_active: true });
+  const [supplierFormError, setSupplierFormError] = useState("");
+  const [supplierSubmitting, setSupplierSubmitting] = useState(false);
+  const [togglingSupplierId, setTogglingSupplierId] = useState<string | null>(null);
+
+  // ── Fetch material catalog once ──
   useEffect(() => {
     getMaterials()
       .then((data: Material[]) => setMaterials(data))
       .catch(() => {});
-    getSuppliers()
-      .then((data: any[]) => setSuppliers(data))
-      .catch(() => {});
   }, []);
 
-  // ── Fetch all procurement sub-tab data eagerly so sub-tab notification counts stay in sync ──
+  // ── Fetch PR & PO lists on mount/refresh ──
   useEffect(() => {
+    let active = true;
     const fetchData = async () => {
       setLoading(true);
       setError("");
       setActionError("");
       try {
-        const [prRes, poRes, supplierRes] = await Promise.allSettled([
-          getPRs(),
-          getPOs(),
-          getSuppliers(),
-        ]);
+        const [prRes, poRes] = await Promise.allSettled([getPRs(), getPOs()]);
+        if (!active) return;
         if (prRes.status === "fulfilled") setPrs(Array.isArray(prRes.value) ? prRes.value : []);
         if (poRes.status === "fulfilled") setPos(Array.isArray(poRes.value) ? poRes.value : []);
-        if (supplierRes.status === "fulfilled") {
-          setSuppliers(Array.isArray(supplierRes.value) ? supplierRes.value : []);
-        }
         if (prRes.status === "rejected" && poRes.status === "rejected") {
           console.warn("Procurement data notice:", prRes.reason, poRes.reason);
         }
       } catch (err: any) {
         console.warn("Procurement data notice:", err);
       }
-      setLoading(false);
+      if (active) setLoading(false);
     };
-    fetchData();
+    void fetchData();
+    return () => {
+      active = false;
+    };
   }, [refresh]);
+
+  // ── Fetch Suppliers independently so Show Inactive toggles without full-page loading flicker ──
+  useEffect(() => {
+    let active = true;
+    const fetchSuppliers = async () => {
+      setSuppliersLoading(true);
+      try {
+        const data = await getSuppliers(showInactiveSuppliers);
+        if (active) setSuppliers(Array.isArray(data) ? data : []);
+      } catch (err: any) {
+        if (active) {
+          console.warn("Supplier fetch notice:", err);
+        }
+      } finally {
+        if (active) setSuppliersLoading(false);
+      }
+    };
+    void fetchSuppliers();
+    return () => {
+      active = false;
+    };
+  }, [refresh, showInactiveSuppliers]);
 
   const handleApprovePR = async (id: string, status: "Approved" | "Rejected") => {
     if (!canApprovePR) return;
@@ -201,7 +230,7 @@ export function Procurement() {
   const openCreatePO = (pr: any) => {
     if (!canCreatePO) return;
     setSelectedPR(pr);
-    setPoSupplierId(suppliers.find(s => s.is_active)?.id || suppliers[0]?.id || "");
+    setPoSupplierId(suppliers.find(s => s.is_active)?.id || "");
     setPoItems(
       (pr.items || []).map((it: any) => {
         const matchedMat = materials.find(
@@ -349,6 +378,88 @@ export function Procurement() {
     setGrSubmitting(false);
   };
 
+  // ── Supplier management helpers ─────────────────────────────────────────
+  const handleToggleShowInactiveSuppliers = (checked: boolean) => {
+    setActionError("");
+    setShowInactiveSuppliers(checked);
+  };
+
+  const openSupplierForm = (supplier?: any) => {
+    if (!canManageSuppliers) return;
+    if (supplier) {
+      setEditingSupplierId(supplier.id);
+      setSupplierFormData({
+        name: supplier.name || "",
+        contact_info: supplier.contact_info || "",
+        is_active: supplier.is_active !== false,
+      });
+    } else {
+      setEditingSupplierId(null);
+      setSupplierFormData({ name: "", contact_info: "", is_active: true });
+    }
+    setSupplierFormError("");
+    setShowSupplierForm(true);
+  };
+
+  const closeSupplierForm = () => {
+    setShowSupplierForm(false);
+    setEditingSupplierId(null);
+    setSupplierFormError("");
+  };
+
+  const handleSupplierSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canManageSuppliers) return;
+
+    const cleanName = supplierFormData.name.trim();
+    const cleanContact = supplierFormData.contact_info.trim();
+    if (!cleanName) {
+      setSupplierFormError("Supplier name is required.");
+      return;
+    }
+
+    setSupplierSubmitting(true);
+    setSupplierFormError("");
+    try {
+      const payload = {
+        name: cleanName,
+        contact_info: cleanContact,
+        is_active: supplierFormData.is_active,
+      };
+      if (editingSupplierId) {
+        await updateSupplier(editingSupplierId, payload);
+      } else {
+        await createSupplier(payload);
+      }
+      closeSupplierForm();
+      setRefresh(r => r + 1);
+    } catch (err: any) {
+      const details = err.response?.data?.details;
+      let errorMsg = err.response?.data?.error || err.message || "Failed to save supplier.";
+      if (Array.isArray(details) && details.length > 0) {
+        const detailStr = details.map((d: any) => `${d.path?.join(".") || "field"}: ${d.message}`).join(", ");
+        errorMsg += ` (${detailStr})`;
+      }
+      setSupplierFormError(errorMsg);
+    } finally {
+      setSupplierSubmitting(false);
+    }
+  };
+
+  const handleToggleSupplierActive = async (supplier: any) => {
+    if (!canManageSuppliers) return;
+    setActionError("");
+    setTogglingSupplierId(supplier.id);
+    try {
+      await updateSupplier(supplier.id, { is_active: !supplier.is_active });
+      setRefresh(r => r + 1);
+    } catch (err: any) {
+      setActionError(err.response?.data?.error || err.message || "Failed to update supplier status.");
+    } finally {
+      setTogglingSupplierId(null);
+    }
+  };
+
   // ── Status badges ────────────────────────────────────────────────────────
 
   const getStatusBadge = (status: string) => {
@@ -384,6 +495,15 @@ export function Procurement() {
     return true;
   });
 
+  const filteredSuppliers = suppliers.filter((sup) => {
+    const q = supplierSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (sup.name || "").toLowerCase().includes(q) ||
+      (sup.contact_info || "").toLowerCase().includes(q)
+    );
+  });
+
   // ─── Render ───────────────────────────────────────────────────────────────
 
   return (
@@ -402,6 +522,21 @@ export function Procurement() {
               >
                 <Plus className="w-4 h-4" />
                 <span>New PR</span>
+              </Button>
+            ) : (
+              <span className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 border border-stone-200/80 dark:border-stone-700 shadow-2xs">
+                Read-Only ({user?.role || "Staff"})
+              </span>
+            )
+          ) : activeTab === "Supplier" ? (
+            canManageSuppliers ? (
+              <Button
+                variant="primary"
+                onClick={() => openSupplierForm()}
+                className="gap-1.5 text-xs font-semibold"
+              >
+                <Plus className="w-4 h-4" />
+                <span>New Supplier</span>
               </Button>
             ) : (
               <span className="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 border border-stone-200/80 dark:border-stone-700 shadow-2xs">
@@ -697,25 +832,99 @@ export function Procurement() {
 
       {/* Suppliers table */}
       {!loading && !error && activeTab === "Supplier" && (
-        <Card>
+        <Card className="overflow-hidden">
+          <div className="p-4 border-b border-stone-100 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-900/50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div className="relative w-full max-w-md">
+              <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 transform -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search by supplier name or contact info..."
+                aria-label="Search suppliers"
+                className="w-full pl-9 pr-4 py-2 rounded-full border border-stone-200/80 dark:border-stone-700 bg-white dark:bg-stone-900/90 text-xs text-slate-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 brand-focus transition-all"
+                value={supplierSearch}
+                onChange={e => setSupplierSearch(e.target.value)}
+              />
+            </div>
+            <div className="flex items-center">
+              <input
+                type="checkbox"
+                id="toggle-inactive-suppliers"
+                className="w-4 h-4 rounded-sm border-slate-300 dark:border-stone-700 brand-control cursor-pointer"
+                checked={showInactiveSuppliers}
+                onChange={e => handleToggleShowInactiveSuppliers(e.target.checked)}
+              />
+              <label htmlFor="toggle-inactive-suppliers" className="ml-2 text-xs font-medium text-slate-700 dark:text-stone-300 cursor-pointer">
+                Show Inactive
+              </label>
+            </div>
+          </div>
+
           <Table>
             <thead>
               <tr>
                 <Th>Name</Th>
                 <Th>Contact Info</Th>
                 <Th>Status</Th>
+                {canManageSuppliers && <Th className={`text-left ${STICKY_ACTION_TH}`}>Actions</Th>}
               </tr>
             </thead>
             <tbody>
-              {suppliers.length === 0 ? (
-                <tr><Td colSpan={3} className="text-center py-8 text-slate-500 dark:text-stone-400 italic">No suppliers found.</Td></tr>
-              ) : suppliers.map(sup => (
+              {suppliersLoading ? (
+                <tr>
+                  <Td colSpan={canManageSuppliers ? 4 : 3} className="text-center py-8 text-slate-500 dark:text-stone-400 animate-pulse">
+                    Loading suppliers...
+                  </Td>
+                </tr>
+              ) : filteredSuppliers.length === 0 ? (
+                <tr>
+                  <Td colSpan={canManageSuppliers ? 4 : 3} className="text-center py-8 text-slate-500 dark:text-stone-400 italic">
+                    {supplierSearch.trim() ? "No suppliers match your search." : "No suppliers found."}
+                  </Td>
+                </tr>
+              ) : filteredSuppliers.map(sup => (
                 <tr key={sup.id} className="hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors">
                   <Td className="font-medium text-slate-900 dark:text-stone-100">{sup.name}</Td>
-                  <Td className="text-slate-600 dark:text-stone-300">{sup.contact_info}</Td>
-                  <Td>
+                  <Td className="text-slate-600 dark:text-stone-300">
+                    {sup.contact_info ? sup.contact_info : <span className="text-xs text-stone-400 dark:text-stone-500 italic">—</span>}
+                  </Td>
+                  <Td className="whitespace-nowrap">
                     <Badge variant={sup.is_active ? "success" : "default"}>{sup.is_active ? "Active" : "Inactive"}</Badge>
                   </Td>
+                  {canManageSuppliers && (
+                    <Td className={`text-left ${STICKY_ACTION_TD}`}>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          onClick={() => openSupplierForm(sup)}
+                          variant="secondary"
+                          className="py-1 px-3 text-xs gap-1"
+                          aria-label={`Edit ${sup.name}`}
+                          title="Edit Supplier"
+                        >
+                          <Edit className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          onClick={() => handleToggleSupplierActive(sup)}
+                          variant="ghost"
+                          disabled={togglingSupplierId === sup.id}
+                          className={`py-1 px-2.5 text-xs ${
+                            sup.is_active
+                              ? "text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                              : "text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                          }`}
+                          aria-label={`${sup.is_active ? "Deactivate" : "Activate"} ${sup.name}`}
+                        >
+                          {togglingSupplierId === sup.id
+                            ? "Updating…"
+                            : sup.is_active
+                              ? "Deactivate"
+                              : "Activate"}
+                        </Button>
+                      </div>
+                    </Td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -1059,6 +1268,93 @@ export function Procurement() {
                   disabled={grSubmitting}
                 >
                   {grSubmitting ? "Receiving Goods…" : "Confirm Goods Receipt"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Create / Edit Supplier Modal ───────────────────────────────────── */}
+      {showSupplierForm && (
+        <div className="fixed inset-0 bg-slate-900/60 dark:bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-[#18181B] shadow-2xl w-full max-w-md flex flex-col border border-slate-200 dark:border-stone-800 rounded-2xl max-h-[90vh] overflow-hidden animate-in zoom-in-95 duration-150">
+            {/* Modal header */}
+            <div className="flex items-center justify-between p-5 border-b border-slate-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/60 shrink-0">
+              <h3 className="font-semibold text-slate-900 dark:text-stone-100 tracking-tight text-base">
+                {editingSupplierId ? "Edit Supplier" : "New Supplier"}
+              </h3>
+              <button
+                type="button"
+                onClick={closeSupplierForm}
+                className="text-slate-400 hover:text-slate-900 dark:hover:text-stone-200 p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal body */}
+            <div className="p-6 overflow-y-auto flex-1">
+              <form id="supplier-form" onSubmit={handleSupplierSubmit} className="space-y-4">
+                <div>
+                  <Label htmlFor="supplier-name">
+                    Supplier Name <span className="text-red-500">*</span>
+                  </Label>
+                  <Input
+                    id="supplier-name"
+                    type="text"
+                    required
+                    maxLength={255}
+                    placeholder="e.g. PT Metal Nusantara"
+                    value={supplierFormData.name}
+                    onChange={e => setSupplierFormData(prev => ({ ...prev, name: e.target.value }))}
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="supplier-contact">Contact Info</Label>
+                  <Input
+                    id="supplier-contact"
+                    type="text"
+                    maxLength={255}
+                    placeholder="e.g. sales@supplier.com / +62-21-555-0199"
+                    value={supplierFormData.contact_info}
+                    onChange={e => setSupplierFormData(prev => ({ ...prev, contact_info: e.target.value }))}
+                  />
+                </div>
+
+                <div className="flex items-center pt-1">
+                  <input
+                    type="checkbox"
+                    id="supplier-active"
+                    className="w-4 h-4 rounded-sm border-slate-300 dark:border-stone-700 brand-control cursor-pointer"
+                    checked={supplierFormData.is_active}
+                    onChange={e => setSupplierFormData(prev => ({ ...prev, is_active: e.target.checked }))}
+                  />
+                  <label htmlFor="supplier-active" className="ml-2 text-xs font-medium text-slate-700 dark:text-stone-300 cursor-pointer">
+                    Active Supplier
+                  </label>
+                </div>
+              </form>
+            </div>
+
+            {/* Modal footer */}
+            <div className="p-5 border-t border-slate-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/60 space-y-3 shrink-0">
+              {supplierFormError && (
+                <div role="alert" aria-live="assertive" className="p-3 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-sm border-l-4 border-red-500 rounded-r-xl">
+                  {supplierFormError}
+                </div>
+              )}
+              <div className="flex justify-end space-x-3">
+                <Button onClick={closeSupplierForm} variant="ghost" type="button">Cancel</Button>
+                <Button
+                  form="supplier-form"
+                  type="submit"
+                  variant="primary"
+                  disabled={supplierSubmitting}
+                >
+                  {supplierSubmitting ? "Saving…" : editingSupplierId ? "Save Changes" : "Create Supplier"}
                 </Button>
               </div>
             </div>

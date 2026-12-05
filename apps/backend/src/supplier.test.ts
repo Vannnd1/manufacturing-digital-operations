@@ -142,9 +142,28 @@ describe("Supplier API", () => {
     const res = await request(app)
       .patch(`/api/suppliers/${validSupplierId}`)
       .set("Authorization", `Bearer ${purchasingToken}`)
-      .send({ contact_info: "999-888" });
+      .send({ contact_info: "999-888", is_active: false });
     expect(res.status).toBe(200);
     expect(res.body.contact_info).toBe("999-888");
+    expect(res.body.is_active).toBe(false);
+  });
+
+  it("should reject updating supplier to an existing supplier name (409 Conflict)", async () => {
+    const res = await request(app)
+      .patch(`/api/suppliers/${validSupplierId}`)
+      .set("Authorization", `Bearer ${purchasingToken}`)
+      .send({ name: "Duplicate Supplier" });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe("CONFLICT");
+  });
+
+  it("should reject empty supplier update payload (400 Validation Error)", async () => {
+    const res = await request(app)
+      .patch(`/api/suppliers/${validSupplierId}`)
+      .set("Authorization", `Bearer ${purchasingToken}`)
+      .send({});
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("VALIDATION_ERROR");
   });
 
   it("should block unauthorized supplier update (403)", async () => {

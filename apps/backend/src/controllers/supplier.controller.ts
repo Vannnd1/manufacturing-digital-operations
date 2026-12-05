@@ -43,6 +43,7 @@ export class SupplierController {
       res.json(supplier);
     } catch (error: any) {
       if (error.message === "NOT_FOUND") res.status(404).json({ error: "Supplier not found", code: "NOT_FOUND" });
+      else if (error.message === "SUPPLIER_EXISTS") res.status(409).json({ error: "Supplier already exists", code: "CONFLICT" });
       else res.status(500).json({ error: "Internal Server Error", code: "INTERNAL_ERROR" });
     }
   }

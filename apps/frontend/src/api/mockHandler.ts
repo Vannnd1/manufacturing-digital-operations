@@ -60,8 +60,16 @@ export function handleMockRequest(url: string, method: string = "get", data?: an
 
   // 4. Procurement
   if (pathname === "/suppliers") {
-    if (normMethod === "get") return mockStore.getSuppliers();
+    if (normMethod === "get") {
+      const includeInactive = query.get("includeInactive") === "true";
+      return mockStore.getSuppliers(includeInactive);
+    }
     if (normMethod === "post") return mockStore.createSupplier(payload);
+  }
+  const supMatch = pathname.match(/^\/suppliers\/([^/]+)$/);
+  if (supMatch) {
+    if (normMethod === "get") return mockStore.getSupplierById(supMatch[1]);
+    if (normMethod === "patch") return mockStore.updateSupplier(supMatch[1], payload);
   }
   if (pathname === "/procurement/pr") {
     if (normMethod === "get") return mockStore.getPRs();

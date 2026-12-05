@@ -38,6 +38,15 @@ export class SupplierService {
     const supplier = await db("suppliers").where({ id }).first();
     if (!supplier) throw new Error("NOT_FOUND");
 
+    if (data.name !== undefined) {
+      const duplicate = await db("suppliers")
+        .whereRaw("LOWER(name) = ? AND id != ?", [data.name.toLowerCase(), id])
+        .first();
+      if (duplicate) {
+        throw new Error("SUPPLIER_EXISTS");
+      }
+    }
+
     const [updated] = await db("suppliers").where({ id }).update(data).returning("*");
 
     await db("audit_logs").insert({

@@ -964,19 +964,84 @@ export class MockDataStore {
     return txs.slice(0, Math.max(1, limit));
   }
 
-  getSuppliers() {
-    return this.state.suppliers;
+  private createMockHttpError(status: number, message: string, code: string) {
+    const err = new Error(message) as Error & {
+      response?: { status: number; data: { error: string; code: string } };
+    };
+    err.response = { status, data: { error: message, code } };
+    return err;
   }
 
-  createSupplier(data: any) {
+  getSuppliers(includeInactive = false) {
+    const list = includeInactive
+      ? this.state.suppliers
+      : this.state.suppliers.filter((s) => s.is_active);
+    return [...list].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  getSupplierById(id: string) {
+    const sup = this.state.suppliers.find((s) => s.id === id);
+    if (!sup) {
+      throw this.createMockHttpError(404, "Supplier not found", "NOT_FOUND");
+    }
+    return sup;
+  }
+
+  createSupplier(data: Partial<MockSupplier>) {
+    const cleanName = (data.name ?? "").trim();
+    if (!cleanName) {
+      throw this.createMockHttpError(400, "Supplier name is required", "VALIDATION_ERROR");
+    }
+    const dup = this.state.suppliers.find((s) => s.name.toLowerCase() === cleanName.toLowerCase());
+    if (dup) {
+      throw this.createMockHttpError(409, "Supplier already exists", "CONFLICT");
+    }
+
     const sup: MockSupplier = {
-      id: `sup-${this.state.suppliers.length + 1}`,
-      name: data.name,
-      contact_info: data.contact_info || "",
-      is_active: true,
+      id: `sup-${Date.now()}-${this.state.suppliers.length + 1}`,
+      name: cleanName,
+      contact_info: (data.contact_info ?? "").trim(),
+      is_active: data.is_active !== false,
     };
     this.state.suppliers.push(sup);
     this.appendAudit("CREATE_SUPPLIER", "SUPPLIER", sup.id, `Registered supplier ${sup.name}`);
+    this.saveState();
+    return sup;
+  }
+
+  updateSupplier(id: string, data: Partial<MockSupplier>) {
+    const sup = this.state.suppliers.find((s) => s.id === id);
+    if (!sup) {
+      throw this.createMockHttpError(404, "Supplier not found", "NOT_FOUND");
+    }
+
+    if (data.name !== undefined) {
+      const cleanName = data.name.trim();
+      if (!cleanName) {
+        throw this.createMockHttpError(400, "Supplier name cannot be empty", "VALIDATION_ERROR");
+      }
+      const dup = this.state.suppliers.find(
+        (s) => s.id !== id && s.name.toLowerCase() === cleanName.toLowerCase()
+      );
+      if (dup) {
+        throw this.createMockHttpError(409, "Supplier already exists", "CONFLICT");
+      }
+      sup.name = cleanName;
+      for (const po of this.state.pos) {
+        if (po.supplier_id === id) {
+          po.supplier_name = cleanName;
+        }
+      }
+    }
+
+    if (data.contact_info !== undefined) {
+      sup.contact_info = data.contact_info.trim();
+    }
+    if (data.is_active !== undefined) {
+      sup.is_active = Boolean(data.is_active);
+    }
+
+    this.appendAudit("UPDATE_SUPPLIER", "SUPPLIER", sup.id, `Updated supplier ${sup.name}`);
     this.saveState();
     return sup;
   }

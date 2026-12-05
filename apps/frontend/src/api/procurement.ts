@@ -1,12 +1,24 @@
 import { apiClient } from "./client";
 
-export const getSuppliers = async () => {
-  const { data } = await apiClient.get("/suppliers");
+export interface SupplierPayload {
+  name: string;
+  contact_info?: string;
+  is_active?: boolean;
+}
+
+export const getSuppliers = async (includeInactive = false) => {
+  const url = includeInactive ? "/suppliers?includeInactive=true" : "/suppliers";
+  const { data } = await apiClient.get(url);
   return data;
 };
 
-export const createSupplier = async (supplier: any) => {
+export const createSupplier = async (supplier: SupplierPayload) => {
   const { data } = await apiClient.post("/suppliers", supplier);
+  return data;
+};
+
+export const updateSupplier = async (id: string, supplier: Partial<SupplierPayload>) => {
+  const { data } = await apiClient.patch(`/suppliers/${id}`, supplier);
   return data;
 };
 
