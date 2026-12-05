@@ -1,4 +1,12 @@
 import { create } from "zustand";
+import {
+  getShiftPhase,
+  parseShiftWindow,
+  type FloorStatus,
+  type StaffManualOverride,
+} from "../utils/shiftStatus";
+
+export type { FloorStatus };
 
 export interface StaffMember {
   id: string;
@@ -20,8 +28,9 @@ export interface StaffMember {
   shift: string;
   initials: string;
   avatarBg: string; // Tailwind bg class
-  status: "present" | "remote" | "leave";
+  status: FloorStatus;
   statusText: string;
+  manualOverride?: StaffManualOverride;
   skills: string[];
   certifications: string[];
   location: string;
@@ -409,7 +418,7 @@ const DEFAULT_STAFF: StaffMember[] = [
 
 interface StaffState {
   staff: StaffMember[];
-  updateStatus: (id: string, status: "present" | "remote" | "leave") => void;
+  updateStatus: (id: string, status: FloorStatus) => void;
   syncCurrentUser: (name: string, role?: string) => void;
   resetStaff: () => void;
 }
@@ -478,15 +487,36 @@ export const useStaffStore = create<StaffState>((set) => ({
     });
   },
   updateStatus: (id, status) => {
+    const now = new Date();
     set((state) => {
       const updated = state.staff.map((member) => {
         if (member.id === id) {
-          let statusText = "Present";
-          if (status === "present") statusText = "In since 8:00 AM";
-          else if (status === "remote") statusText = "Remote / Field Duty";
-          else if (status === "leave") statusText = "On leave";
+          const shiftWindow = parseShiftWindow(member.shift);
+          const phaseKey = shiftWindow ? getShiftPhase(shiftWindow, now).phaseKey : undefined;
 
-          return { ...member, status, statusText };
+          let statusText = "Present";
+          let manualOverride: StaffManualOverride | undefined;
+
+          if (status === "present") {
+            const timeStr = now.toLocaleTimeString("en-US", {
+              hour: "numeric",
+              minute: "2-digit",
+              hour12: true,
+            });
+            statusText = `In since ${timeStr}`;
+            manualOverride = phaseKey ? { status, phaseKey } : undefined;
+          } else if (status === "remote") {
+            statusText = "Remote / Field Duty";
+            manualOverride = phaseKey ? { status, phaseKey } : undefined;
+          } else if (status === "leave") {
+            statusText = "On leave";
+            manualOverride = undefined;
+          } else if (status === "off_shift") {
+            statusText = "Off Shift (Manual)";
+            manualOverride = phaseKey ? { status, phaseKey } : undefined;
+          }
+
+          return { ...member, status, statusText, manualOverride };
         }
         return member;
       });

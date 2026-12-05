@@ -19,12 +19,45 @@ import { PageHeader, Card, Button, Input, STICKY_ACTION_TH, STICKY_ACTION_TD } f
 import { useStaffStore, type StaffMember } from "../store/useStaffStore";
 import { useAuthStore } from "../store/useAuthStore";
 import { usePermissionsStore } from "../store/usePermissionsStore";
+import { useLiveTime } from "../utils/useLiveTime";
+import { resolveStaffFloorStatus, type FloorStatus } from "../utils/shiftStatus";
+
+const getFloorStatusMeta = (status: FloorStatus) => {
+  switch (status) {
+    case "present":
+      return {
+        label: "On Floor",
+        dotClass: "bg-emerald-500 animate-pulse",
+        textClass: "text-slate-800 dark:text-stone-200",
+      };
+    case "remote":
+      return {
+        label: "Remote / Field Duty",
+        dotClass: "bg-amber-500",
+        textClass: "text-slate-800 dark:text-stone-200",
+      };
+    case "leave":
+      return {
+        label: "On Leave / Off Floor",
+        dotClass: "bg-rose-500",
+        textClass: "text-slate-800 dark:text-stone-200",
+      };
+    case "off_shift":
+      return {
+        label: "Off Shift",
+        dotClass: "bg-slate-400 dark:bg-stone-500",
+        textClass: "text-slate-500 dark:text-stone-400",
+      };
+  }
+};
 
 export function Staff() {
   const { user } = useAuthStore();
   const { canEdit } = usePermissionsStore();
   const canEditStaff = canEdit(user?.role, "Staff & Shifts");
   const { staff, updateStatus, syncCurrentUser, resetStaff } = useStaffStore();
+  const { time } = useLiveTime();
+  const minuteKey = Math.floor(time.getTime() / 60000);
   const [activeTab, setActiveTab] = useState<"all" | "present" | "shift1" | "shift2" | "offfloor">("all");
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   const [searchQuery, setSearchQuery] = useState("");
@@ -64,8 +97,25 @@ export function Staff() {
     "Finance",
   ];
 
+  const resolvedStaff = useMemo(() => {
+    const now = new Date(minuteKey * 60000);
+    return staff.map((member) => {
+      const resolved = resolveStaffFloorStatus(member, now);
+      return {
+        ...member,
+        status: resolved.status,
+        statusText: resolved.statusText,
+      };
+    });
+  }, [staff, minuteKey]);
+
+  const resolvedEditingMember = useMemo(() => {
+    if (!editingMember) return null;
+    return resolvedStaff.find((m) => m.id === editingMember.id) ?? editingMember;
+  }, [editingMember, resolvedStaff]);
+
   const filteredStaff = useMemo(() => {
-    return staff.filter((member) => {
+    return resolvedStaff.filter((member) => {
       // Sub-tab filter
       if (activeTab === "present" && member.status !== "present") return false;
       if (activeTab === "shift1" && !member.shift.includes("Shift 1")) return false;
@@ -90,15 +140,17 @@ export function Staff() {
 
       return matchDept && matchSearch;
     });
-  }, [staff, activeTab, selectedDept, searchQuery]);
+  }, [resolvedStaff, activeTab, selectedDept, searchQuery]);
 
   // Aggregate metrics
-  const total = staff.length;
-  const presentCount = staff.filter((m) => m.status === "present").length;
-  const remoteCount = staff.filter((m) => m.status === "remote").length;
-  const leaveCount = staff.filter((m) => m.status === "leave").length;
-  const shift1Count = staff.filter((m) => m.shift.includes("Shift 1")).length;
-  const shift2Count = staff.filter((m) => m.shift.includes("Shift 2")).length;
+  const total = resolvedStaff.length;
+  const presentCount = resolvedStaff.filter((m) => m.status === "present").length;
+  const remoteCount = resolvedStaff.filter((m) => m.status === "remote").length;
+  const leaveCount = resolvedStaff.filter((m) => m.status === "leave").length;
+  const offShiftCount = resolvedStaff.filter((m) => m.status === "off_shift").length;
+  const offFloorCount = offShiftCount + remoteCount + leaveCount;
+  const shift1Count = resolvedStaff.filter((m) => m.shift.includes("Shift 1")).length;
+  const shift2Count = resolvedStaff.filter((m) => m.shift.includes("Shift 2")).length;
   const attendanceRate = total > 0 ? Math.round((presentCount / total) * 100) : 0;
 
   const getDeptColor = (dept: string) => {
@@ -172,7 +224,7 @@ export function Staff() {
 
               <Button
                 variant="primary"
-                onClick={() => setEditingMember(staff[0])}
+                onClick={() => setEditingMember(resolvedStaff[0])}
                 className="gap-1.5 text-xs font-semibold"
               >
                 <UserCheck className="w-4 h-4" />
@@ -205,7 +257,11 @@ export function Staff() {
         <Card className="p-5 flex flex-col justify-between h-32 border-l-4 border-l-emerald-500">
           <div className="flex items-center justify-between text-xs font-semibold text-emerald-700 dark:text-emerald-400">
             <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  presentCount > 0 ? "bg-emerald-500 animate-pulse" : "bg-slate-400 dark:bg-stone-500"
+                }`}
+              />
               On Floor Today
             </span>
             <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -236,18 +292,18 @@ export function Staff() {
           </div>
         </Card>
 
-        {/* Card 4: Off Floor / Field Duty / Leave */}
+        {/* Card 4: Off Floor / Off Shift / Away */}
         <Card className="p-5 flex flex-col justify-between h-32 border-l-4 border-l-amber-500">
           <div className="flex items-center justify-between text-xs font-semibold text-amber-700 dark:text-amber-400">
-            <span>Away / Field Duty</span>
+            <span>Off Floor / Off Shift</span>
             <Laptop className="w-4 h-4 text-amber-600 dark:text-amber-400" />
           </div>
           <div>
             <div className="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-slate-900 dark:text-stone-100">
-              {remoteCount + leaveCount}
+              {offFloorCount}
             </div>
             <p className="text-[11px] text-slate-500 dark:text-stone-400 mt-1 font-medium">
-              {remoteCount} Field/Supplier Audit · {leaveCount} On Leave
+              {offShiftCount} Off Shift · {remoteCount} Field · {leaveCount} Leave
             </p>
           </div>
         </Card>
@@ -314,7 +370,7 @@ export function Staff() {
                   : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
-              Away / Leave ({leaveCount + remoteCount})
+              Off Floor / Away ({offFloorCount})
             </button>
           </div>
 
@@ -479,25 +535,24 @@ export function Staff() {
 
                       {/* Floor Status */}
                       <td className="py-2.5 px-2.5 min-w-[120px] max-w-[155px]">
-                        <div className="flex items-start gap-2">
-                          <span
-                            className={`w-2 h-2 rounded-full shrink-0 mt-1 ${
-                              member.status === "present"
-                                ? "bg-emerald-500 animate-pulse"
-                                : member.status === "remote"
-                                ? "bg-amber-500"
-                                : "bg-rose-500"
-                            }`}
-                          />
-                          <div>
-                            <span className="font-semibold text-slate-800 dark:text-stone-200 text-xs block whitespace-nowrap">
-                              {member.status === "present" ? "On Floor" : member.status === "remote" ? "Remote / Field Duty" : "On Leave / Off Floor"}
-                            </span>
-                            <span className="text-[10px] text-slate-400 dark:text-stone-500 leading-snug block">
-                              {member.statusText}
-                            </span>
-                          </div>
-                        </div>
+                        {(() => {
+                          const statusMeta = getFloorStatusMeta(member.status);
+                          return (
+                            <div className="flex items-start gap-2">
+                              <span
+                                className={`w-2 h-2 rounded-full shrink-0 mt-1 ${statusMeta.dotClass}`}
+                              />
+                              <div>
+                                <span className={`font-semibold text-xs block whitespace-nowrap ${statusMeta.textClass}`}>
+                                  {statusMeta.label}
+                                </span>
+                                <span className="text-[10px] text-slate-400 dark:text-stone-500 leading-snug block">
+                                  {member.statusText}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* Certifications & Competencies */}
@@ -561,7 +616,9 @@ export function Staff() {
       {/* ── VIEW 2: CARDS GRID (Spacious, Structured Profiles) ── */}
       {viewMode === "cards" && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filteredStaff.map((member) => (
+          {filteredStaff.map((member) => {
+            const statusMeta = getFloorStatusMeta(member.status);
+            return (
             <Card
               key={member.id}
               className="p-5 flex flex-col justify-between hover:border-slate-300 dark:hover:border-stone-600 transition-all hover:shadow-xs group relative"
@@ -577,14 +634,8 @@ export function Staff() {
                         {member.initials}
                       </div>
                       <span
-                        className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white dark:border-stone-900 ${
-                          member.status === "present"
-                            ? "bg-emerald-500 animate-pulse"
-                            : member.status === "remote"
-                            ? "bg-amber-500"
-                            : "bg-rose-500"
-                        }`}
-                        title={member.statusText}
+                        className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white dark:border-stone-900 ${statusMeta.dotClass}`}
+                        title={`${statusMeta.label} · ${member.statusText}`}
                       />
                     </div>
                     <div>
@@ -624,6 +675,10 @@ export function Staff() {
                   <span className="text-[10px] font-medium text-slate-500 dark:text-stone-400 flex items-center gap-1">
                     <Clock className="w-3 h-3 text-slate-400" />
                     <span>{member.shift}</span>
+                  </span>
+                  <span className="text-[10px] font-semibold text-slate-500 dark:text-stone-400 flex items-center gap-1">
+                    <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
+                    <span>{statusMeta.label}</span>
                   </span>
                 </div>
 
@@ -695,7 +750,8 @@ export function Staff() {
                 </div>
               </div>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -708,7 +764,7 @@ export function Staff() {
       )}
 
       {/* ── Modal 1: Quick Attendance Status Modal ── */}
-      {editingMember && (
+      {resolvedEditingMember && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="bg-white dark:bg-[#18181B] rounded-2xl p-6 max-w-md w-full border border-stone-200 dark:border-stone-800 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150">
             
@@ -735,17 +791,17 @@ export function Staff() {
             <div className="space-y-1.5">
               <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide flex items-center justify-between">
                 <span>Select Personnel</span>
-                <span className="text-[10px] text-slate-400 font-normal">({staff.length} staff rostered)</span>
+                <span className="text-[10px] text-slate-400 font-normal">({resolvedStaff.length} staff rostered)</span>
               </label>
               <select
-                value={editingMember.id}
+                value={resolvedEditingMember.id}
                 onChange={(e) => {
-                  const found = staff.find((m) => m.id === e.target.value);
+                  const found = resolvedStaff.find((m) => m.id === e.target.value);
                   if (found) setEditingMember(found);
                 }}
                 className="w-full px-3 py-2 text-xs font-semibold bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-1 focus:ring-slate-400 cursor-pointer"
               >
-                {staff.map((m) => (
+                {resolvedStaff.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.employeeId} · {m.name} — {m.role} ({m.department})
                   </option>
@@ -756,31 +812,31 @@ export function Staff() {
             {/* Currently Selected Employee Card Preview */}
             <div className="flex items-center gap-3 p-3 rounded-xl bg-stone-50 dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800">
               <div
-                className={`w-11 h-11 rounded-full font-bold text-sm flex items-center justify-center font-mono shrink-0 shadow-2xs ${editingMember.avatarBg}`}
+                className={`w-11 h-11 rounded-full font-bold text-sm flex items-center justify-center font-mono shrink-0 shadow-2xs ${resolvedEditingMember.avatarBg}`}
               >
-                {editingMember.initials}
+                {resolvedEditingMember.initials}
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <h4 className="font-bold text-slate-900 dark:text-stone-100 text-sm truncate">
-                    {editingMember.name}
+                    {resolvedEditingMember.name}
                   </h4>
-                  {editingMember.badge && (
+                  {resolvedEditingMember.badge && (
                     <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full brand-bg">
-                      {editingMember.badge}
+                      {resolvedEditingMember.badge}
                     </span>
                   )}
                 </div>
                 <p className="text-xs text-slate-500 dark:text-stone-400 truncate">
-                  {editingMember.role} · {editingMember.workCenter}
+                  {resolvedEditingMember.role} · {resolvedEditingMember.workCenter}
                 </p>
                 <p className="text-[10px] text-slate-400 dark:text-stone-500">
-                  {editingMember.shift}
+                  {resolvedEditingMember.shift} · {resolvedEditingMember.statusText}
                 </p>
               </div>
             </div>
 
-            {/* 3 Status Buttons */}
+            {/* 4 Status Buttons */}
             <div className="space-y-2 pt-1">
               <label className="text-xs font-bold text-slate-700 dark:text-stone-300 uppercase tracking-wide">
                 Set Real-Time Floor Status:
@@ -790,12 +846,12 @@ export function Staff() {
                 <button
                   type="button"
                   onClick={() => {
-                    updateStatus(editingMember.id, "present");
-                    showToast(`${editingMember.name} status updated to: On Plant Floor.`);
+                    updateStatus(resolvedEditingMember.id, "present");
+                    showToast(`${resolvedEditingMember.name} status updated to: On Plant Floor.`);
                     setEditingMember(null);
                   }}
                   className={`w-full flex items-center justify-between p-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                    editingMember.status === "present"
+                    resolvedEditingMember.status === "present"
                       ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200 shadow-2xs"
                       : "bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-800 text-slate-700 dark:text-stone-300"
                   }`}
@@ -804,10 +860,10 @@ export function Staff() {
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
                     <div className="text-left">
                       <span className="block font-bold">In the Building (On Plant Floor)</span>
-                      <span className="text-[10px] font-normal text-slate-500 dark:text-stone-400">Stationed at {editingMember.workCenter}</span>
+                      <span className="text-[10px] font-normal text-slate-500 dark:text-stone-400">Stationed at {resolvedEditingMember.workCenter}</span>
                     </div>
                   </div>
-                  {editingMember.status === "present" && (
+                  {resolvedEditingMember.status === "present" && (
                     <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                   )}
                 </button>
@@ -815,12 +871,12 @@ export function Staff() {
                 <button
                   type="button"
                   onClick={() => {
-                    updateStatus(editingMember.id, "remote");
-                    showToast(`${editingMember.name} status updated to: Remote / Field Duty.`);
+                    updateStatus(resolvedEditingMember.id, "remote");
+                    showToast(`${resolvedEditingMember.name} status updated to: Remote / Field Duty.`);
                     setEditingMember(null);
                   }}
                   className={`w-full flex items-center justify-between p-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                    editingMember.status === "remote"
+                    resolvedEditingMember.status === "remote"
                       ? "bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 shadow-2xs"
                       : "bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-800 text-slate-700 dark:text-stone-300"
                   }`}
@@ -832,7 +888,7 @@ export function Staff() {
                       <span className="text-[10px] font-normal text-slate-500 dark:text-stone-400">Supplier audit, logistics transit, or remote task</span>
                     </div>
                   </div>
-                  {editingMember.status === "remote" && (
+                  {resolvedEditingMember.status === "remote" && (
                     <Check className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                   )}
                 </button>
@@ -840,12 +896,12 @@ export function Staff() {
                 <button
                   type="button"
                   onClick={() => {
-                    updateStatus(editingMember.id, "leave");
-                    showToast(`${editingMember.name} status updated to: On Leave / Off Floor.`);
+                    updateStatus(resolvedEditingMember.id, "leave");
+                    showToast(`${resolvedEditingMember.name} status updated to: On Leave / Off Floor.`);
                     setEditingMember(null);
                   }}
                   className={`w-full flex items-center justify-between p-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                    editingMember.status === "leave"
+                    resolvedEditingMember.status === "leave"
                       ? "bg-rose-50 dark:bg-rose-950/60 border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-200 shadow-2xs"
                       : "bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-800 text-slate-700 dark:text-stone-300"
                   }`}
@@ -857,8 +913,33 @@ export function Staff() {
                       <span className="text-[10px] font-normal text-slate-500 dark:text-stone-400">Excused shift absence with backup reassigned</span>
                     </div>
                   </div>
-                  {editingMember.status === "leave" && (
+                  {resolvedEditingMember.status === "leave" && (
                     <Check className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateStatus(resolvedEditingMember.id, "off_shift");
+                    showToast(`${resolvedEditingMember.name} status updated to: Off Shift.`);
+                    setEditingMember(null);
+                  }}
+                  className={`w-full flex items-center justify-between p-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                    resolvedEditingMember.status === "off_shift"
+                      ? "bg-stone-100 dark:bg-stone-800 border-stone-300 dark:border-stone-600 text-slate-900 dark:text-stone-100 shadow-2xs"
+                      : "bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-800 text-slate-700 dark:text-stone-300"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-slate-400 dark:bg-stone-500" />
+                    <div className="text-left">
+                      <span className="block font-bold">Off Shift / Clocked Out</span>
+                      <span className="text-[10px] font-normal text-slate-500 dark:text-stone-400">Shift ended or manually clocked off floor</span>
+                    </div>
+                  </div>
+                  {resolvedEditingMember.status === "off_shift" && (
+                    <Check className="w-4 h-4 text-slate-600 dark:text-stone-300" />
                   )}
                 </button>
               </div>

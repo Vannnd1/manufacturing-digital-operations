@@ -1,5 +1,7 @@
+import { useMemo } from "react";
 import { useLiveTime } from "../utils/useLiveTime";
 import { useStaffStore } from "../store/useStaffStore";
+import { resolveStaffFloorStatus } from "../utils/shiftStatus";
 
 /**
  * Live Operational Telemetry & Shift Clock Pill
@@ -10,14 +12,20 @@ import { useStaffStore } from "../store/useStaffStore";
  * 4. Operational progress meter bar (amber)
  */
 export function LiveTelemetryPill({ className = "" }: { className?: string }) {
-  const { formattedShort } = useLiveTime();
+  const { time, formattedShort } = useLiveTime();
   const staff = useStaffStore((s) => s.staff);
+  const minuteKey = Math.floor(time.getTime() / 60000);
 
-  // Compute present staff count with robust fallback
-  const presentCount = staff.filter((m) => m.status === "present").length || 5;
-  const onTrackCount = Math.max(1, presentCount - 1);
+  // Compute active on-floor staff count based on live shift schedule
+  const presentCount = useMemo(() => {
+    const now = new Date(minuteKey * 60000);
+    return staff.filter((m) => resolveStaffFloorStatus(m, now).status === "present").length;
+  }, [staff, minuteKey]);
+
+  const onTrackCount = presentCount > 0 ? Math.max(1, presentCount - 1) : 0;
   const behindCount = Math.max(0, presentCount - onTrackCount);
-  const progressPercent = Math.min(100, Math.round((onTrackCount / presentCount) * 100));
+  const progressPercent =
+    presentCount > 0 ? Math.min(100, Math.round((onTrackCount / presentCount) * 100)) : 0;
 
   return (
     <div
@@ -27,7 +35,11 @@ export function LiveTelemetryPill({ className = "" }: { className?: string }) {
       {/* 1. Live Clock with Status Dot */}
       <div className="flex items-center gap-1.5 shrink-0">
         <span
-          className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0 shadow-2xs animate-pulse"
+          className={`w-2.5 h-2.5 rounded-full shrink-0 shadow-2xs ${
+            presentCount > 0
+              ? "bg-emerald-500 animate-pulse"
+              : "bg-slate-400 dark:bg-stone-500"
+          }`}
           aria-hidden="true"
         />
         <span className="font-mono text-xs font-bold text-slate-900 dark:text-stone-100 tabular-nums tracking-tight">
