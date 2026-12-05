@@ -8,22 +8,44 @@ import {
 
 export type { FloorStatus };
 
+export type StaffDepartment =
+  | "Plant Operations"
+  | "AC Manufacturing"
+  | "Refrigerator Line"
+  | "Washing Machine Line"
+  | "Display & TV Line"
+  | "Quality Assurance"
+  | "Warehouse & Logistics"
+  | "Procurement & Sourcing"
+  | "Plant Engineering"
+  | "Finance";
+
+export const STAFF_DEPARTMENTS: StaffDepartment[] = [
+  "AC Manufacturing",
+  "Refrigerator Line",
+  "Washing Machine Line",
+  "Display & TV Line",
+  "Quality Assurance",
+  "Warehouse & Logistics",
+  "Procurement & Sourcing",
+  "Plant Operations",
+  "Plant Engineering",
+  "Finance",
+];
+
+export const SHIFT_PRESETS = [
+  "General Shift (08:00 – 17:00 WIB)",
+  "Shift 1 (07:00 – 15:30 WIB)",
+  "Shift 2 (15:30 – 23:00 WIB)",
+  "Shift 3 (23:00 – 07:00 WIB)",
+] as const;
+
 export interface StaffMember {
   id: string;
   employeeId: string;
   name: string;
   role: string;
-  department:
-    | "Plant Operations"
-    | "AC Manufacturing"
-    | "Refrigerator Line"
-    | "Washing Machine Line"
-    | "Display & TV Line"
-    | "Quality Assurance"
-    | "Warehouse & Logistics"
-    | "Procurement & Sourcing"
-    | "Plant Engineering"
-    | "Finance";
+  department: StaffDepartment;
   workCenter: string;
   shift: string;
   initials: string;
@@ -36,6 +58,36 @@ export interface StaffMember {
   location: string;
   tenure: string;
   badge?: "You" | "Part-time" | "Contractor";
+  profileCustomized?: boolean;
+}
+
+export type StaffProfileUpdate = Partial<
+  Pick<
+    StaffMember,
+    | "employeeId"
+    | "name"
+    | "role"
+    | "department"
+    | "workCenter"
+    | "shift"
+    | "location"
+    | "tenure"
+    | "skills"
+    | "certifications"
+    | "badge"
+  >
+>;
+
+function computeInitials(name: string, fallback = "ST"): string {
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+  return initials || fallback;
 }
 
 const DEFAULT_STAFF: StaffMember[] = [
@@ -470,6 +522,7 @@ const DEFAULT_STAFF: StaffMember[] = [
 interface StaffState {
   staff: StaffMember[];
   updateStatus: (id: string, status: FloorStatus) => void;
+  updateProfile: (id: string, updates: StaffProfileUpdate) => void;
   syncCurrentUser: (name: string, role?: string) => void;
   resetStaff: () => void;
 }
@@ -519,7 +572,7 @@ export const useStaffStore = create<StaffState>((set) => ({
         .slice(0, 2)
         .toUpperCase();
       const updated = state.staff.map((m) => {
-        if (m.id === "st-1") {
+        if (m.id === "st-1" && !m.profileCustomized) {
           return {
             ...m,
             name,
@@ -571,6 +624,46 @@ export const useStaffStore = create<StaffState>((set) => ({
           return { ...member, status, statusText, manualOverride };
         }
         return member;
+      });
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
+      return { staff: updated };
+    });
+  },
+  updateProfile: (id, updates) => {
+    set((state) => {
+      const updated = state.staff.map((member) => {
+        if (member.id !== id) return member;
+        const nextName = updates.name !== undefined ? updates.name.trim() || member.name : member.name;
+        const nextShift = updates.shift !== undefined ? updates.shift.trim() || member.shift : member.shift;
+        const shiftChanged = nextShift !== member.shift;
+
+        return {
+          ...member,
+          ...updates,
+          name: nextName,
+          employeeId:
+            updates.employeeId !== undefined
+              ? updates.employeeId.trim() || member.employeeId
+              : member.employeeId,
+          role: updates.role !== undefined ? updates.role.trim() || member.role : member.role,
+          workCenter:
+            updates.workCenter !== undefined
+              ? updates.workCenter.trim() || member.workCenter
+              : member.workCenter,
+          shift: nextShift,
+          location:
+            updates.location !== undefined
+              ? updates.location.trim() || member.location
+              : member.location,
+          tenure: updates.tenure !== undefined ? updates.tenure.trim() || member.tenure : member.tenure,
+          initials: computeInitials(nextName, member.initials),
+          manualOverride: shiftChanged ? undefined : member.manualOverride,
+          profileCustomized: true,
+        };
       });
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));

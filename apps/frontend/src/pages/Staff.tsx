@@ -13,10 +13,17 @@ import {
   ShieldCheck,
   Award,
   X,
-  UserCheck
+  UserCheck,
+  Pencil
 } from "lucide-react";
 import { PageHeader, Card, Button, Input, STICKY_ACTION_TH, STICKY_ACTION_TD } from "../components/ui";
-import { useStaffStore, type StaffMember } from "../store/useStaffStore";
+import {
+  useStaffStore,
+  STAFF_DEPARTMENTS,
+  SHIFT_PRESETS,
+  type StaffMember,
+  type StaffDepartment,
+} from "../store/useStaffStore";
 import { useAuthStore } from "../store/useAuthStore";
 import { usePermissionsStore } from "../store/usePermissionsStore";
 import { useLiveTime } from "../utils/useLiveTime";
@@ -51,11 +58,51 @@ const getFloorStatusMeta = (status: FloorStatus) => {
   }
 };
 
+const STATUS_SORT_PRIORITY: Record<FloorStatus, number> = {
+  present: 0,
+  remote: 1,
+  leave: 2,
+  off_shift: 3,
+};
+
+interface ProfileFormState {
+  name: string;
+  employeeId: string;
+  role: string;
+  department: StaffDepartment;
+  shiftPreset: string;
+  customShift: string;
+  workCenter: string;
+  location: string;
+  tenure: string;
+  badge: "" | "You" | "Part-time" | "Contractor";
+  certificationsText: string;
+  skillsText: string;
+}
+
+function buildProfileForm(member: StaffMember): ProfileFormState {
+  const isPreset = (SHIFT_PRESETS as readonly string[]).includes(member.shift);
+  return {
+    name: member.name,
+    employeeId: member.employeeId,
+    role: member.role,
+    department: member.department,
+    shiftPreset: isPreset ? member.shift : "__custom__",
+    customShift: member.shift,
+    workCenter: member.workCenter,
+    location: member.location,
+    tenure: member.tenure,
+    badge: member.badge ?? "",
+    certificationsText: member.certifications.join(", "),
+    skillsText: member.skills.join(", "),
+  };
+}
+
 export function Staff() {
   const { user } = useAuthStore();
   const { canEdit } = usePermissionsStore();
   const canEditStaff = canEdit(user?.role, "Staff & Shifts");
-  const { staff, updateStatus, syncCurrentUser, resetStaff } = useStaffStore();
+  const { staff, updateStatus, updateProfile, syncCurrentUser, resetStaff } = useStaffStore();
   const { time } = useLiveTime();
   const minuteKey = Math.floor(time.getTime() / 60000);
   const [activeTab, setActiveTab] = useState<"all" | "present" | "shift1" | "shift2" | "shift3" | "offfloor">("all");
@@ -64,6 +111,9 @@ export function Staff() {
   const [selectedDept, setSelectedDept] = useState<string>("Everyone");
   const [editingMember, setEditingMember] = useState<StaffMember | null>(null);
   const [viewingProfile, setViewingProfile] = useState<StaffMember | null>(null);
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState<ProfileFormState | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -82,20 +132,7 @@ export function Staff() {
     }, 3500);
   };
 
-  // Department list
-  const departments = [
-    "Everyone",
-    "AC Manufacturing",
-    "Refrigerator Line",
-    "Washing Machine Line",
-    "Display & TV Line",
-    "Quality Assurance",
-    "Warehouse & Logistics",
-    "Procurement & Sourcing",
-    "Plant Operations",
-    "Plant Engineering",
-    "Finance",
-  ];
+  const departments = ["Everyone", ...STAFF_DEPARTMENTS];
 
   const resolvedStaff = useMemo(() => {
     const now = new Date(minuteKey * 60000);
@@ -114,33 +151,101 @@ export function Staff() {
     return resolvedStaff.find((m) => m.id === editingMember.id) ?? editingMember;
   }, [editingMember, resolvedStaff]);
 
-  const filteredStaff = useMemo(() => {
-    return resolvedStaff.filter((member) => {
-      // Sub-tab filter
-      if (activeTab === "present" && member.status !== "present") return false;
-      if (activeTab === "shift1" && !member.shift.includes("Shift 1")) return false;
-      if (activeTab === "shift2" && !member.shift.includes("Shift 2")) return false;
-      if (activeTab === "shift3" && !member.shift.includes("Shift 3")) return false;
-      if (activeTab === "offfloor" && member.status === "present") return false;
+  const resolvedViewingProfile = useMemo(() => {
+    if (!viewingProfile) return null;
+    return resolvedStaff.find((m) => m.id === viewingProfile.id) ?? viewingProfile;
+  }, [viewingProfile, resolvedStaff]);
 
-      // Department filter
-      const matchDept = selectedDept === "Everyone" || member.department === selectedDept;
+  const openProfileModal = (member: StaffMember) => {
+    setViewingProfile(member);
+    setIsEditingProfile(false);
+    setProfileForm(buildProfileForm(member));
+    setProfileError(null);
+  };
 
-      // Search query
-      const query = searchQuery.toLowerCase().trim();
-      if (!query) return matchDept;
+  const closeProfileModal = () => {
+    setViewingProfile(null);
+    setIsEditingProfile(false);
+    setProfileForm(null);
+    setProfileError(null);
+  };
 
-      const matchSearch =
-        member.name.toLowerCase().includes(query) ||
-        member.employeeId.toLowerCase().includes(query) ||
-        member.role.toLowerCase().includes(query) ||
-        member.department.toLowerCase().includes(query) ||
-        member.workCenter.toLowerCase().includes(query) ||
-        member.skills.some((s) => s.toLowerCase().includes(query)) ||
-        (member.certifications && member.certifications.some((c) => c.toLowerCase().includes(query)));
+  const handleSaveProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resolvedViewingProfile || !profileForm) return;
 
-      return matchDept && matchSearch;
+    const effectiveShift =
+      profileForm.shiftPreset === "__custom__"
+        ? profileForm.customShift.trim()
+        : profileForm.shiftPreset;
+
+    if (
+      !profileForm.name.trim() ||
+      !profileForm.employeeId.trim() ||
+      !profileForm.role.trim() ||
+      !profileForm.workCenter.trim() ||
+      !effectiveShift ||
+      !profileForm.location.trim() ||
+      !profileForm.tenure.trim()
+    ) {
+      setProfileError("Name, Employee ID, Role, Work Center, Shift, Location, and Tenure are required.");
+      return;
+    }
+
+    const parseTags = (raw: string) =>
+      raw
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+
+    updateProfile(resolvedViewingProfile.id, {
+      name: profileForm.name.trim(),
+      employeeId: profileForm.employeeId.trim(),
+      role: profileForm.role.trim(),
+      department: profileForm.department,
+      shift: effectiveShift,
+      workCenter: profileForm.workCenter.trim(),
+      location: profileForm.location.trim(),
+      tenure: profileForm.tenure.trim(),
+      badge: profileForm.badge || undefined,
+      certifications: parseTags(profileForm.certificationsText),
+      skills: parseTags(profileForm.skillsText),
     });
+
+    setIsEditingProfile(false);
+    setProfileError(null);
+    showToast(`Profile updated for ${profileForm.name.trim()}.`);
+  };
+
+  const filteredStaff = useMemo(() => {
+    return resolvedStaff
+      .filter((member) => {
+        // Sub-tab filter
+        if (activeTab === "present" && member.status !== "present") return false;
+        if (activeTab === "shift1" && !member.shift.includes("Shift 1")) return false;
+        if (activeTab === "shift2" && !member.shift.includes("Shift 2")) return false;
+        if (activeTab === "shift3" && !member.shift.includes("Shift 3")) return false;
+        if (activeTab === "offfloor" && member.status === "present") return false;
+
+        // Department filter
+        const matchDept = selectedDept === "Everyone" || member.department === selectedDept;
+
+        // Search query
+        const query = searchQuery.toLowerCase().trim();
+        if (!query) return matchDept;
+
+        const matchSearch =
+          member.name.toLowerCase().includes(query) ||
+          member.employeeId.toLowerCase().includes(query) ||
+          member.role.toLowerCase().includes(query) ||
+          member.department.toLowerCase().includes(query) ||
+          member.workCenter.toLowerCase().includes(query) ||
+          member.skills.some((s) => s.toLowerCase().includes(query)) ||
+          (member.certifications && member.certifications.some((c) => c.toLowerCase().includes(query)));
+
+        return matchDept && matchSearch;
+      })
+      .sort((a, b) => STATUS_SORT_PRIORITY[a.status] - STATUS_SORT_PRIORITY[b.status]);
   }, [resolvedStaff, activeTab, selectedDept, searchQuery]);
 
   // Aggregate metrics
@@ -502,7 +607,7 @@ export function Staff() {
                       <td className="py-2.5 px-2.5 min-w-[175px] max-w-[225px]">
                         <div 
                           className="flex items-center gap-2.5 cursor-pointer group"
-                          onClick={() => setViewingProfile(member)}
+                          onClick={() => openProfileModal(member)}
                         >
                           <div
                             className={`w-8 h-8 rounded-full font-bold text-xs flex items-center justify-center font-mono shrink-0 shadow-2xs ${member.avatarBg}`}
@@ -606,7 +711,7 @@ export function Staff() {
                         <div className="flex items-center justify-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => setViewingProfile(member)}
+                            onClick={() => openProfileModal(member)}
                             className="px-2.5 py-1 text-[11px] font-medium rounded-full text-slate-600 dark:text-stone-400 hover:text-slate-900 dark:hover:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                           >
                             Details
@@ -659,7 +764,7 @@ export function Staff() {
                     <div>
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <h3 
-                          onClick={() => setViewingProfile(member)}
+                          onClick={() => openProfileModal(member)}
                           className="text-sm font-bold text-slate-900 dark:text-stone-100 group-hover:text-blue-600 dark:group-hover:text-amber-400 transition-colors cursor-pointer"
                         >
                           {member.name}
@@ -751,7 +856,7 @@ export function Staff() {
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setViewingProfile(member)}
+                    onClick={() => openProfileModal(member)}
                     className="px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:text-stone-400 hover:text-slate-900 dark:hover:text-stone-100 transition-colors cursor-pointer"
                   >
                     Details
@@ -976,140 +1081,373 @@ export function Staff() {
         </div>
       )}
 
-      {/* ── Modal 2: Detailed Staff Profile Modal ── */}
-      {viewingProfile && (
+      {/* ── Modal 2: Detailed Staff Profile Modal (View & Edit) ── */}
+      {resolvedViewingProfile && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-[#18181B] rounded-2xl p-6 max-w-lg w-full border border-stone-200 dark:border-stone-800 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150">
+          <div className="bg-white dark:bg-[#18181B] rounded-2xl p-6 max-w-xl w-full max-h-[90vh] overflow-y-auto border border-stone-200 dark:border-stone-800 shadow-2xl space-y-4 animate-in zoom-in-95 duration-150">
             {/* Header */}
             <div className="flex items-start justify-between pb-3 border-b border-stone-100 dark:border-stone-800">
               <div className="flex items-center gap-3">
                 <div
-                  className={`w-12 h-12 rounded-full font-bold text-sm flex items-center justify-center font-mono shrink-0 shadow-2xs ${viewingProfile.avatarBg}`}
+                  className={`w-12 h-12 rounded-full font-bold text-sm flex items-center justify-center font-mono shrink-0 shadow-2xs ${resolvedViewingProfile.avatarBg}`}
                 >
-                  {viewingProfile.initials}
+                  {resolvedViewingProfile.initials}
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <h3 className="font-bold text-slate-900 dark:text-stone-100 text-base">
-                      {viewingProfile.name}
+                      {resolvedViewingProfile.name}
                     </h3>
                     <span className="font-mono text-xs font-bold text-slate-500 dark:text-stone-400">
-                      ({viewingProfile.employeeId})
+                      ({resolvedViewingProfile.employeeId})
                     </span>
-                    {viewingProfile.badge && (
+                    {resolvedViewingProfile.badge && (
                       <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full brand-bg">
-                        {viewingProfile.badge}
+                        {resolvedViewingProfile.badge}
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-slate-500 dark:text-stone-400 font-medium">
-                    {viewingProfile.role}
+                    {resolvedViewingProfile.role}
                   </p>
                 </div>
               </div>
 
               <button
                 type="button"
-                onClick={() => setViewingProfile(null)}
+                onClick={closeProfileModal}
                 className="text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 p-1 rounded-lg"
+                aria-label="Close profile modal"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Profile Grid Info */}
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-900/60 border border-stone-200/60 dark:border-stone-800/80 space-y-1">
-                <span className="text-[10px] font-bold text-slate-400 dark:text-stone-500 uppercase tracking-wider block">
-                  Department
-                </span>
-                <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border ${getDeptColor(viewingProfile.department)}`}>
-                  {viewingProfile.department}
-                </span>
-              </div>
+            {isEditingProfile && canEditStaff && profileForm ? (
+              <form onSubmit={handleSaveProfile} className="space-y-3 text-xs">
+                {profileError && (
+                  <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-medium">
+                    {profileError}
+                  </div>
+                )}
 
-              <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-900/60 border border-stone-200/60 dark:border-stone-800/80 space-y-1">
-                <span className="text-[10px] font-bold text-slate-400 dark:text-stone-500 uppercase tracking-wider block">
-                  Shift Hours
-                </span>
-                <span className="font-semibold text-slate-800 dark:text-stone-200 block">
-                  {viewingProfile.shift}
-                </span>
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+                      Full Name
+                    </label>
+                    <Input
+                      value={profileForm.name}
+                      onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
+                      placeholder="Full Name"
+                      className="text-xs py-1.5"
+                    />
+                  </div>
 
-              <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-900/60 border border-stone-200/60 dark:border-stone-800/80 space-y-1 col-span-2">
-                <span className="text-[10px] font-bold text-slate-400 dark:text-stone-500 uppercase tracking-wider block">
-                  Assigned Work Center & Facility
-                </span>
-                <div className="font-bold text-slate-800 dark:text-stone-100 text-xs">
-                  {viewingProfile.workCenter}
-                </div>
-                <div className="text-[11px] text-slate-500 dark:text-stone-400 flex items-center gap-1">
-                  <MapPin className="w-3 h-3" />
-                  <span>{viewingProfile.location} · Service Tenure: {viewingProfile.tenure}</span>
-                </div>
-              </div>
-            </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+                      Employee ID
+                    </label>
+                    <Input
+                      value={profileForm.employeeId}
+                      onChange={(e) => setProfileForm({ ...profileForm, employeeId: e.target.value })}
+                      placeholder="PMI-XXX-000"
+                      className="text-xs py-1.5 font-mono"
+                    />
+                  </div>
 
-            {/* Safety Certifications */}
-            {viewingProfile.certifications && viewingProfile.certifications.length > 0 && (
-              <div className="space-y-1.5">
-                <span className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
-                  Safety Licenses & Quality Certifications
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {viewingProfile.certifications.map((cert) => (
-                    <span
-                      key={cert}
-                      className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800/80"
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+                      Role / Job Title
+                    </label>
+                    <Input
+                      value={profileForm.role}
+                      onChange={(e) => setProfileForm({ ...profileForm, role: e.target.value })}
+                      placeholder="Role / Position"
+                      className="text-xs py-1.5"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+                      Department
+                    </label>
+                    <select
+                      value={profileForm.department}
+                      onChange={(e) =>
+                        setProfileForm({
+                          ...profileForm,
+                          department: e.target.value as StaffDepartment,
+                        })
+                      }
+                      className="w-full px-3 py-1.5 text-xs font-medium bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-1 focus:ring-slate-400"
                     >
-                      <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                      <span>{cert}</span>
-                    </span>
-                  ))}
+                      {STAFF_DEPARTMENTS.map((dept) => (
+                        <option key={dept} value={dept}>
+                          {dept}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+                      Shift Schedule
+                    </label>
+                    <select
+                      value={profileForm.shiftPreset}
+                      onChange={(e) =>
+                        setProfileForm({ ...profileForm, shiftPreset: e.target.value })
+                      }
+                      className="w-full px-3 py-1.5 text-xs font-medium bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-1 focus:ring-slate-400"
+                    >
+                      {SHIFT_PRESETS.map((preset) => (
+                        <option key={preset} value={preset}>
+                          {preset}
+                        </option>
+                      ))}
+                      <option value="__custom__">Custom Schedule...</option>
+                    </select>
+                    {profileForm.shiftPreset === "__custom__" && (
+                      <Input
+                        value={profileForm.customShift}
+                        onChange={(e) =>
+                          setProfileForm({ ...profileForm, customShift: e.target.value })
+                        }
+                        placeholder="e.g. Shift 1 (07:00 – 15:30 WIB)"
+                        className="text-xs py-1.5 mt-1"
+                      />
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+                      Work Center / Station
+                    </label>
+                    <Input
+                      value={profileForm.workCenter}
+                      onChange={(e) =>
+                        setProfileForm({ ...profileForm, workCenter: e.target.value })
+                      }
+                      placeholder="Work Center"
+                      className="text-xs py-1.5"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+                      Facility Location
+                    </label>
+                    <Input
+                      value={profileForm.location}
+                      onChange={(e) =>
+                        setProfileForm({ ...profileForm, location: e.target.value })
+                      }
+                      placeholder="Plant / Bay Location"
+                      className="text-xs py-1.5"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+                        Tenure
+                      </label>
+                      <Input
+                        value={profileForm.tenure}
+                        onChange={(e) =>
+                          setProfileForm({ ...profileForm, tenure: e.target.value })
+                        }
+                        placeholder="e.g. 3.5 yrs"
+                        className="text-xs py-1.5"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+                        Badge
+                      </label>
+                      <select
+                        value={profileForm.badge}
+                        onChange={(e) =>
+                          setProfileForm({
+                            ...profileForm,
+                            badge: e.target.value as ProfileFormState["badge"],
+                          })
+                        }
+                        className="w-full px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-1 focus:ring-slate-400"
+                      >
+                        <option value="">None</option>
+                        <option value="You">You</option>
+                        <option value="Part-time">Part-time</option>
+                        <option value="Contractor">Contractor</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            )}
 
-            {/* Technical Competencies */}
-            <div className="space-y-1.5">
-              <span className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
-                Technical Competencies & Machine Operations
-              </span>
-              <div className="flex flex-wrap gap-1">
-                {viewingProfile.skills.map((skill) => (
-                  <span
-                    key={skill}
-                    className="text-xs font-medium px-2 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 text-slate-700 dark:text-stone-300 border border-stone-200/80 dark:border-stone-700"
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+                    Safety Licenses & Certifications (comma-separated)
+                  </label>
+                  <Input
+                    value={profileForm.certificationsText}
+                    onChange={(e) =>
+                      setProfileForm({ ...profileForm, certificationsText: e.target.value })
+                    }
+                    placeholder="ISO 9001 Lead Auditor, Six Sigma Green Belt"
+                    className="text-xs py-1.5"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+                    Technical Competencies & Skills (comma-separated)
+                  </label>
+                  <Input
+                    value={profileForm.skillsText}
+                    onChange={(e) =>
+                      setProfileForm({ ...profileForm, skillsText: e.target.value })
+                    }
+                    placeholder="CNC Tube Bending, Line Balancing"
+                    className="text-xs py-1.5"
+                  />
+                </div>
+
+                <div className="pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      setIsEditingProfile(false);
+                      setProfileForm(buildProfileForm(resolvedViewingProfile));
+                      setProfileError(null);
+                    }}
+                    className="text-xs font-semibold"
                   >
-                    {skill}
+                    Cancel
+                  </Button>
+                  <Button type="submit" variant="primary" className="gap-1.5 text-xs font-semibold">
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Save Changes</span>
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <>
+                {/* Profile Grid Info */}
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-900/60 border border-stone-200/60 dark:border-stone-800/80 space-y-1">
+                    <span className="text-[10px] font-bold text-slate-400 dark:text-stone-500 uppercase tracking-wider block">
+                      Department
+                    </span>
+                    <span className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full border ${getDeptColor(resolvedViewingProfile.department)}`}>
+                      {resolvedViewingProfile.department}
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-900/60 border border-stone-200/60 dark:border-stone-800/80 space-y-1">
+                    <span className="text-[10px] font-bold text-slate-400 dark:text-stone-500 uppercase tracking-wider block">
+                      Shift Hours
+                    </span>
+                    <span className="font-semibold text-slate-800 dark:text-stone-200 block">
+                      {resolvedViewingProfile.shift}
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-900/60 border border-stone-200/60 dark:border-stone-800/80 space-y-1 col-span-2">
+                    <span className="text-[10px] font-bold text-slate-400 dark:text-stone-500 uppercase tracking-wider block">
+                      Assigned Work Center & Facility
+                    </span>
+                    <div className="font-bold text-slate-800 dark:text-stone-100 text-xs">
+                      {resolvedViewingProfile.workCenter}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-stone-400 flex items-center gap-1">
+                      <MapPin className="w-3 h-3" />
+                      <span>{resolvedViewingProfile.location} · Service Tenure: {resolvedViewingProfile.tenure}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Safety Certifications */}
+                {resolvedViewingProfile.certifications && resolvedViewingProfile.certifications.length > 0 && (
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+                      Safety Licenses & Quality Certifications
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {resolvedViewingProfile.certifications.map((cert) => (
+                        <span
+                          key={cert}
+                          className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800/80"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                          <span>{cert}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Technical Competencies */}
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+                    Technical Competencies & Machine Operations
                   </span>
-                ))}
-              </div>
-            </div>
+                  <div className="flex flex-wrap gap-1">
+                    {resolvedViewingProfile.skills.map((skill) => (
+                      <span
+                        key={skill}
+                        className="text-xs font-medium px-2 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 text-slate-700 dark:text-stone-300 border border-stone-200/80 dark:border-stone-700"
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
 
-            {/* Footer Buttons */}
-            <div className="pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between">
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setEditingMember(viewingProfile);
-                  setViewingProfile(null);
-                }}
-                className="gap-1.5 text-xs font-semibold"
-              >
-                <UserCheck className="w-3.5 h-3.5" />
-                <span>Update Status</span>
-              </Button>
+                {/* Footer Buttons */}
+                <div className="pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    {canEditStaff && (
+                      <>
+                        <Button
+                          variant="primary"
+                          onClick={() => {
+                            setProfileForm(buildProfileForm(resolvedViewingProfile));
+                            setProfileError(null);
+                            setIsEditingProfile(true);
+                          }}
+                          className="gap-1.5 text-xs font-semibold"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>Edit Profile</span>
+                        </Button>
 
-              <Button
-                variant="secondary"
-                onClick={() => setViewingProfile(null)}
-                className="text-xs font-semibold"
-              >
-                Close
-              </Button>
-            </div>
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            setEditingMember(resolvedViewingProfile);
+                            closeProfileModal();
+                          }}
+                          className="gap-1.5 text-xs font-semibold"
+                        >
+                          <UserCheck className="w-3.5 h-3.5" />
+                          <span>Update Status</span>
+                        </Button>
+                      </>
+                    )}
+                  </div>
+
+                  <Button
+                    variant="secondary"
+                    onClick={closeProfileModal}
+                    className="text-xs font-semibold ml-auto"
+                  >
+                    Close
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

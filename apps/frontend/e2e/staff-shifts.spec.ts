@@ -1,18 +1,21 @@
 import { test, expect, type Page } from "@playwright/test";
 
-async function mockAuthAndDashboard(page: Page) {
-  await page.addInitScript(() => {
-    localStorage.setItem("token", "superuser-token-123");
+async function mockAuthAndDashboard(
+  page: Page,
+  role: "Superuser" | "Admin" | "Manager" = "Superuser"
+) {
+  await page.addInitScript((userRole) => {
+    localStorage.setItem("token", `${userRole.toLowerCase()}-token-123`);
     localStorage.setItem(
       "user",
       JSON.stringify({
-        id: "usr-super",
+        id: `usr-${userRole.toLowerCase()}`,
         name: "Lead Operations Admin",
-        email: "superuser@mfg.com",
-        role: "Superuser",
+        email: `${userRole.toLowerCase()}@mfg.com`,
+        role: userRole,
       })
     );
-  });
+  }, role);
 
   await page.route("http://localhost:3001/api/**", async (route) => {
     const url = new URL(route.request().url());
@@ -127,5 +130,62 @@ test.describe("Workforce Directory — Automatic Shift Floor Status", () => {
     await page.clock.runFor(1100);
     await expect(felixRow).toContainText("Off Shift");
     await expect(felixRow).toContainText("Shift ended at 15:30 WIB");
+  });
+
+  test("places On Floor personnel at the top of the directory", async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-12-07T01:30:00") });
+    await mockAuthAndDashboard(page, "Admin");
+
+    await page.goto("/staff");
+
+    const rows = page.locator("tbody tr");
+    // At 01:30, only the 3 Shift 3 staff are On Floor, so they must appear as the first 3 rows
+    await expect(rows.nth(0)).toContainText("On Floor");
+    await expect(rows.nth(1)).toContainText("On Floor");
+    await expect(rows.nth(2)).toContainText("On Floor");
+    await expect(rows.nth(3)).not.toContainText("On Floor");
+  });
+
+  test("allows Manager, Admin, and Superuser to edit all employee profile fields", async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-12-06T09:00:00") });
+    await mockAuthAndDashboard(page, "Manager");
+
+    await page.goto("/staff");
+
+    const felixRow = page.locator("tbody tr", { hasText: "Felix Wagner" });
+    await felixRow.getByRole("button", { name: "Details" }).click();
+
+    await page.getByRole("button", { name: "Edit Profile" }).click();
+
+    const form = page.locator("form");
+    await form.getByPlaceholder("Full Name", { exact: true }).fill("Felix Wagner Sr.");
+    await form.getByPlaceholder("PMI-XXX-000", { exact: true }).fill("PMI-AC-902");
+    await form.getByPlaceholder("Role / Position", { exact: true }).fill("Senior AC Tooling Lead");
+    await form.getByPlaceholder("Work Center", { exact: true }).fill("WC-AC-09 · Automated Brazing Cell");
+    await form.getByPlaceholder("Plant / Bay Location", { exact: true }).fill("Plant 1 · Bay 9");
+    await form.getByPlaceholder("e.g. 3.5 yrs", { exact: true }).fill("6.5 yrs");
+    await form
+      .getByPlaceholder("ISO 9001 Lead Auditor, Six Sigma Green Belt", { exact: true })
+      .fill("CNC Master Level 3, ISO 9001");
+    await form
+      .getByPlaceholder("CNC Tube Bending, Line Balancing", { exact: true })
+      .fill("Automated Brazing, PLC Diagnostics");
+
+    // Reassign to Shift 2 so Floor Status immediately becomes Off Shift at 09:00
+    await form.locator("select").nth(1).selectOption("Shift 2 (15:30 – 23:00 WIB)");
+    await form.getByRole("button", { name: "Save Changes" }).click();
+
+    const updatedRow = page.locator("tbody tr", { hasText: "Felix Wagner Sr." });
+    await expect(updatedRow).toContainText("PMI-AC-902");
+    await expect(updatedRow).toContainText("Senior AC Tooling Lead");
+    await expect(updatedRow).toContainText("WC-AC-09 · Automated Brazing Cell");
+    await expect(updatedRow).toContainText("Shift 2 (15:30 – 23:00 WIB)");
+    await expect(updatedRow).toContainText("Off Shift");
+    await expect(updatedRow).toContainText("CNC Master Level 3");
+    await expect(updatedRow).toContainText("Automated Brazing");
+
+    // Verify edits persist across reload
+    await page.reload();
+    await expect(page.locator("tbody tr", { hasText: "Felix Wagner Sr." })).toContainText("PMI-AC-902");
   });
 });

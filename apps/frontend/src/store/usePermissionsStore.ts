@@ -33,7 +33,7 @@ export type RoleKey =
  * | Materials Master     | Edit      | View  | Edit    | Edit       | View      | View       | View    |
  * | Production Orders    | Edit      | View  | Edit    | None       | View      | Edit       | View    |
  * | Quality Control      | Edit      | View  | View    | None       | None      | View       | Edit    |
- * | Staff & Shifts       | Edit      | Edit  | View    | None       | None      | None       | None    |
+ * | Staff & Shifts       | Edit      | Edit  | Edit    | None       | None      | None       | None    |
  * | Reporting & OEE      | Edit      | View  | Edit    | View       | View      | View       | View    |
  * | Audit & Traceability | Edit      | View  | View    | None       | None      | None       | None    |
  * | System Settings      | Edit      | Edit  | View    | None       | None      | None       | None    |
@@ -45,13 +45,13 @@ export const DEFAULT_PERMISSIONS_MATRIX: ModulePermission[] = [
   { module: "Materials Master", superuser: "edit", admin: "view", manager: "edit", purchasing: "edit", warehouse: "view", production: "view", quality: "view" },
   { module: "Production Orders", superuser: "edit", admin: "view", manager: "edit", purchasing: "none", warehouse: "view", production: "edit", quality: "view" },
   { module: "Quality Control", superuser: "edit", admin: "view", manager: "view", purchasing: "none", warehouse: "none", production: "view", quality: "edit" },
-  { module: "Staff & Shifts", superuser: "edit", admin: "edit", manager: "view", purchasing: "none", warehouse: "none", production: "none", quality: "none" },
+  { module: "Staff & Shifts", superuser: "edit", admin: "edit", manager: "edit", purchasing: "none", warehouse: "none", production: "none", quality: "none" },
   { module: "Reporting & OEE", superuser: "edit", admin: "view", manager: "edit", purchasing: "view", warehouse: "view", production: "view", quality: "view" },
   { module: "Audit & Traceability", superuser: "edit", admin: "view", manager: "view", purchasing: "none", warehouse: "none", production: "none", quality: "none" },
   { module: "System Settings", superuser: "edit", admin: "edit", manager: "view", purchasing: "none", warehouse: "none", production: "none", quality: "none" },
 ];
 
-const STORAGE_KEY = "mfg-permissions-matrix-v3";
+const STORAGE_KEY = "mfg-permissions-matrix-v4";
 
 export function normalizeRoleKey(role?: string | null): RoleKey {
   if (!role) return "production";
@@ -94,6 +94,7 @@ interface PermissionsState {
 
 const loadInitialMatrix = (): ModulePermission[] => {
   try {
+    localStorage.removeItem("mfg-permissions-matrix-v3");
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
