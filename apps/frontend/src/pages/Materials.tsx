@@ -185,7 +185,7 @@ export function Materials() {
               <Th>HS Code</Th>
               <Th className="text-right">Min Stock</Th>
               <Th>Status</Th>
-              <Th className={`text-left ${STICKY_ACTION_TH}`}>Actions</Th>
+              <Th className={`text-center ${STICKY_ACTION_TH}`}>Actions</Th>
             </tr>
           </thead>
           <tbody>
@@ -210,9 +210,9 @@ export function Materials() {
                       {m.is_active ? 'Active' : 'Inactive'}
                     </Badge>
                   </Td>
-                  <Td className={`text-left ${STICKY_ACTION_TD}`}>
+                  <Td className={`text-center ${STICKY_ACTION_TD}`}>
                     {canEditMaterials ? (
-                      <button onClick={() => openForm(m)} className="text-slate-400 dark:text-stone-500 hover:text-amber-600 dark:hover:text-amber-400 transition-colors p-1 cursor-pointer" title="Edit Material">
+                      <button onClick={() => openForm(m)} className="inline-flex items-center justify-center text-slate-400 dark:text-stone-500 hover:text-amber-600 dark:hover:text-amber-400 transition-colors p-1 cursor-pointer" title="Edit Material">
                         <Edit className="w-4 h-4" />
                       </button>
                     ) : (

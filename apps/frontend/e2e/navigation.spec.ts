@@ -872,11 +872,27 @@ test.describe("Navigation & RBAC Operational Controls", () => {
           const container = table.parentElement;
           const headers = Array.from(table.querySelectorAll("thead th"));
           const lastHeader = headers[headers.length - 1];
+          const firstRowLastCell = table.querySelector("tbody tr td:last-child");
+          let headerCenterDelta: number | null = null;
+          if (lastHeader && firstRowLastCell) {
+            const headerRect = lastHeader.getBoundingClientRect();
+            const rects = Array.from(firstRowLastCell.querySelectorAll("button, a"))
+              .map((el) => el.getBoundingClientRect())
+              .filter((r) => r.width > 0);
+            if (rects.length > 0) {
+              const minLeft = Math.min(...rects.map((r) => r.left));
+              const maxRight = Math.max(...rects.map((r) => r.right));
+              const groupCenter = (minLeft + maxRight) / 2;
+              const headerCenter = headerRect.left + headerRect.width / 2;
+              headerCenterDelta = Math.abs(headerCenter - groupCenter);
+            }
+          }
           return {
             scrollWidth: container ? container.scrollWidth : table.scrollWidth,
             clientWidth: container ? container.clientWidth : table.clientWidth,
             actionText: lastHeader ? lastHeader.textContent?.trim() : "",
             actionAlign: lastHeader ? getComputedStyle(lastHeader).textAlign : "",
+            headerCenterDelta,
           };
         })
       );
@@ -884,7 +900,10 @@ test.describe("Navigation & RBAC Operational Controls", () => {
       for (const stat of overflowStats) {
         expect(stat.scrollWidth).toBeLessThanOrEqual(stat.clientWidth);
         if (stat.actionText && /Action/i.test(stat.actionText)) {
-          expect(stat.actionAlign).toBe("left");
+          expect(stat.actionAlign).toBe("center");
+          if (stat.headerCenterDelta !== null) {
+            expect(stat.headerCenterDelta).toBeLessThanOrEqual(2);
+          }
         }
       }
     };

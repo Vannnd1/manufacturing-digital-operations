@@ -1454,7 +1454,7 @@ export function Settings() {
                             <th className="py-2.5 px-3 font-semibold">Work Email</th>
                             <th className="py-2.5 px-3 font-semibold">Assigned Role</th>
                             <th className="py-2.5 px-3 font-semibold">Status</th>
-                            <th className="py-2.5 px-3 font-semibold text-right">Action</th>
+                            <th className="py-2.5 px-3 font-semibold text-center">Action</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
@@ -1499,7 +1499,7 @@ export function Settings() {
                                       {u.is_active ? "Active" : "Inactive"}
                                     </span>
                                   </td>
-                                  <td className="py-3 px-3 text-right">
+                                  <td className="py-3 px-3 text-center">
                                     <button
                                       type="button"
                                       disabled={isSelf}

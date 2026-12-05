@@ -341,7 +341,7 @@ export function Inventory() {
               <Th className="text-right">Reserved</Th>
               <Th className="text-right">Min</Th>
               <Th>Status</Th>
-              {canManageStock && <Th className={`text-left ${STICKY_ACTION_TH}`}>Actions</Th>}
+              {canManageStock && <Th className={`text-center ${STICKY_ACTION_TH}`}>Actions</Th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-stone-100 dark:divide-stone-800/60">
@@ -390,8 +390,8 @@ export function Inventory() {
                     )}
                   </Td>
                   {canManageStock && (
-                    <Td className={`text-left ${STICKY_ACTION_TD}`}>
-                      <div className="flex items-center gap-1.5">
+                    <Td className={`text-center ${STICKY_ACTION_TD}`}>
+                      <div className="flex items-center justify-center gap-1.5">
                         <button 
                           type="button"
                           onClick={() => openAdjustForm(m, "Receipt")} 

@@ -408,7 +408,7 @@ export function Staff() {
                   <th className="py-2.5 px-2.5">Shift Schedule</th>
                   <th className="py-2.5 px-2.5">Floor Status</th>
                   <th className="py-2.5 px-2.5">Competencies</th>
-                  <th className={`py-2.5 px-2.5 text-left ${STICKY_ACTION_TH}`}>Actions</th>
+                  <th className={`py-2.5 px-2.5 text-center ${STICKY_ACTION_TH}`}>Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100 dark:divide-stone-800/60 text-xs">
@@ -529,8 +529,8 @@ export function Staff() {
                       </td>
 
                       {/* Actions */}
-                      <td className={`py-2.5 px-2.5 text-left ${STICKY_ACTION_TD}`}>
-                        <div className="flex items-center gap-1.5">
+                      <td className={`py-2.5 px-2.5 text-center ${STICKY_ACTION_TD}`}>
+                        <div className="flex items-center justify-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => setViewingProfile(member)}

@@ -566,7 +566,7 @@ export function Dashboard() {
                   <Th className="text-left">Material</Th>
                   <Th className="text-right">Available / Min</Th>
                   <Th className="text-right">Deficit</Th>
-                  <Th className={`text-left ${STICKY_ACTION_TH}`}>Action</Th>
+                  <Th className={`text-center ${STICKY_ACTION_TH}`}>Action</Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -601,7 +601,7 @@ export function Dashboard() {
                           <span className="font-semibold text-red-600">{formatNumber(deficit)}</span>
                           <span className="text-slate-400 text-xs ml-1 font-mono">{unit}</span>
                         </Td>
-                        <Td className={`text-left ${STICKY_ACTION_TD}`}>
+                        <Td className={`text-center ${STICKY_ACTION_TD}`}>
                           {canCreatePR ? (
                             <Link
                               to="/procurement"
@@ -654,7 +654,7 @@ export function Dashboard() {
                   <Th className="text-left">Date</Th>
                   <Th className="text-left">Product</Th>
                   <Th className="text-right">Failed Qty</Th>
-                  <Th className={`text-left ${STICKY_ACTION_TH}`}>Action</Th>
+                  <Th className={`text-center ${STICKY_ACTION_TH}`}>Action</Th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -684,7 +684,7 @@ export function Dashboard() {
                           <span className="font-bold text-red-600">{formatNumber(failQty)}</span>
                           <span className="text-slate-400 text-xs ml-1 font-mono">units</span>
                         </Td>
-                        <Td className={`text-left ${STICKY_ACTION_TD}`}>
+                        <Td className={`text-center ${STICKY_ACTION_TD}`}>
                           {canAccessQuality ? (
                             <Link
                               to="/quality"

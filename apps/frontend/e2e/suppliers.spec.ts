@@ -81,10 +81,29 @@ test.describe("Procurement — Supplier Management UI & RBAC", () => {
 
     await page.goto("/procurement?tab=suppliers");
 
-    // 1. Purchasing sees active supplier and management buttons
+    // 1. Purchasing sees active supplier, centered Actions header over both buttons, and management controls
     await expect(page.getByRole("button", { name: "New Supplier" })).toBeVisible();
     await expect(page.getByRole("table").getByText("PT Metal Nusantara")).toBeVisible();
     await expect(page.getByRole("table").getByText("PT Legacy Valve")).toHaveCount(0);
+
+    const actionsAlignment = await page.evaluate(() => {
+      const th = document.querySelector("table thead th:last-child");
+      const td = document.querySelector("table tbody tr td:last-child");
+      if (!th || !td) return null;
+      const thRect = th.getBoundingClientRect();
+      const btnRects = Array.from(td.querySelectorAll("button"))
+        .map((b) => b.getBoundingClientRect())
+        .filter((r) => r.width > 0);
+      const minLeft = Math.min(...btnRects.map((r) => r.left));
+      const maxRight = Math.max(...btnRects.map((r) => r.right));
+      return {
+        textAlign: getComputedStyle(th).textAlign,
+        delta: Math.abs((thRect.left + thRect.width / 2) - (minLeft + maxRight) / 2),
+      };
+    });
+    expect(actionsAlignment).not.toBeNull();
+    expect(actionsAlignment!.textAlign).toBe("center");
+    expect(actionsAlignment!.delta).toBeLessThanOrEqual(2);
 
     // 2. Duplicate supplier name returns clean 409 error inside modal
     await page.getByRole("button", { name: "New Supplier" }).click();

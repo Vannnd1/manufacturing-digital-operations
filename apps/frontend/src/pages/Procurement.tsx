@@ -647,7 +647,7 @@ export function Procurement() {
                   <Th>Requester</Th>
                   <Th>Items</Th>
                   <Th>Status</Th>
-                  <Th className={`text-left ${STICKY_ACTION_TH}`}>Actions</Th>
+                  <Th className={`text-center ${STICKY_ACTION_TH}`}>Actions</Th>
                 </tr>
               </thead>
               <tbody>
@@ -696,15 +696,15 @@ export function Procurement() {
                         )}
                       </div>
                     </Td>
-                    <Td className={`text-left ${STICKY_ACTION_TD}`}>
+                    <Td className={`text-center ${STICKY_ACTION_TD}`}>
                       {pr.status === "Pending" && canApprovePR && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center justify-center gap-2">
                           <Button onClick={() => handleApprovePR(pr.id, "Approved")} variant="success" className="py-1 px-3 text-xs">Approve</Button>
                           <Button onClick={() => handleApprovePR(pr.id, "Rejected")} variant="danger" className="py-1 px-3 text-xs">Reject</Button>
                         </div>
                       )}
                       {pr.status === "Approved" && canCreatePO && (
-                        <div className="flex items-center">
+                        <div className="flex items-center justify-center">
                           <Button onClick={() => openCreatePO(pr)} variant="primary" className="py-1 px-3 text-xs">
                             Create PO
                           </Button>
@@ -762,7 +762,7 @@ export function Procurement() {
                   <Th>Supplier</Th>
                   <Th>Items</Th>
                   <Th>Status</Th>
-                  <Th className={`text-left ${STICKY_ACTION_TH}`}>Actions</Th>
+                  <Th className={`text-center ${STICKY_ACTION_TH}`}>Actions</Th>
                 </tr>
               </thead>
               <tbody>
@@ -814,7 +814,7 @@ export function Procurement() {
                         )}
                       </div>
                     </Td>
-                    <Td className={`text-left ${STICKY_ACTION_TD}`}>
+                    <Td className={`text-center ${STICKY_ACTION_TD}`}>
                       {(po.status === "Issued" || po.status === "Partially_Received") && canReceiveGoods && (
                         <Button onClick={() => openReceivePO(po)} variant="secondary" className="py-1 px-3 text-xs">
                           {po.status === "Partially_Received" ? "Receive Remaining" : "Receive Goods"}
@@ -865,7 +865,7 @@ export function Procurement() {
                 <Th>Name</Th>
                 <Th>Contact Info</Th>
                 <Th>Status</Th>
-                {canManageSuppliers && <Th className={`text-left ${STICKY_ACTION_TH}`}>Actions</Th>}
+                {canManageSuppliers && <Th className={`text-center ${STICKY_ACTION_TH}`}>Actions</Th>}
               </tr>
             </thead>
             <tbody>
@@ -891,8 +891,8 @@ export function Procurement() {
                     <Badge variant={sup.is_active ? "success" : "default"}>{sup.is_active ? "Active" : "Inactive"}</Badge>
                   </Td>
                   {canManageSuppliers && (
-                    <Td className={`text-left ${STICKY_ACTION_TD}`}>
-                      <div className="flex items-center gap-2">
+                    <Td className={`text-center ${STICKY_ACTION_TD}`}>
+                      <div className="flex items-center justify-center gap-2">
                         <Button
                           type="button"
                           onClick={() => openSupplierForm(sup)}

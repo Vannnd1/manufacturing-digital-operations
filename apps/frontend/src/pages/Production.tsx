@@ -765,7 +765,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                     <th className="py-2.5 px-2.5 text-right">Actual</th>
                     <th className="py-2.5 px-2.5">Progress</th>
                     <th className="py-2.5 px-2.5">Status</th>
-                    <th className={`py-2.5 px-2.5 text-left ${STICKY_ACTION_TH}`}>Actions</th>
+                    <th className={`py-2.5 px-2.5 text-center ${STICKY_ACTION_TH}`}>Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100 dark:divide-stone-800/60 text-xs">
@@ -911,8 +911,8 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                           </td>
 
                           {/* Actions */}
-                          <td className={`py-2.5 px-2.5 text-left ${STICKY_ACTION_TD}`}>
-                            <div className="flex items-center gap-1.5">
+                          <td className={`py-2.5 px-2.5 text-center ${STICKY_ACTION_TD}`}>
+                            <div className="flex items-center justify-center gap-1.5">
                               {order.status === "Planned" && canCreate && (
                                 <Button
                                   onClick={() => openCheck(order)}
@@ -1019,7 +1019,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                       <th className="py-3 px-4">Product / Assembly</th>
                       <th className="py-3 px-4">Production Date</th>
                       <th className="py-3 px-4 text-right">Produced Qty</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
+                      <th className="py-3 px-4 text-center">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100 dark:divide-stone-800/60 text-xs">
@@ -1054,7 +1054,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                             <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-900 dark:text-stone-100">
                               {Number(record.actual_quantity_produced).toLocaleString()} <span className="text-[10px] font-normal text-slate-400">units</span>
                             </td>
-                            <td className="py-3.5 px-4 text-right">
+                            <td className="py-3.5 px-4 text-center">
                               {canInspect ? (
                                 <button 
                                   type="button"
@@ -1093,7 +1093,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                       <th className="py-3 px-4 text-right">Pass Qty</th>
                       <th className="py-3 px-4 text-right">Defect Qty</th>
                       <th className="py-3 px-4 text-center">Yield Rate</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
+                      <th className="py-3 px-4 text-center">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100 dark:divide-stone-800/60 text-xs">
@@ -1150,7 +1150,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                                 {yieldPercent}%
                               </span>
                             </td>
-                            <td className="py-3.5 px-4 text-right">
+                            <td className="py-3.5 px-4 text-center">
                               <button 
                                 type="button"
                                 onClick={() => openDetails(i)} 
