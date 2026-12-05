@@ -45,17 +45,20 @@ test.describe("Workforce Directory — Automatic Shift Floor Status", () => {
     const graceRow = page.locator("tbody tr", { hasText: "Grace Liu" });
     const elifRow = page.locator("tbody tr", { hasText: "Elif Demir" });
     const zoeRow = page.locator("tbody tr", { hasText: "Zoe Martin" });
+    const nadiaRow = page.locator("tbody tr", { hasText: "Nadia Kusuma" });
 
-    // 09:00 — Shift 1 & General Shift are On Floor, while Shift 2 is inactive (Off Shift)
+    // 09:00 — Shift 1 & General Shift are On Floor, while Shift 2 & Shift 3 are inactive (Off Shift)
     await expect(felixRow).toContainText("On Floor");
     await expect(graceRow).toContainText("On Floor");
     await expect(lenaRow).toContainText("Off Shift");
     await expect(lenaRow).toContainText("Starts at 15:30 WIB");
+    await expect(nadiaRow).toContainText("Off Shift");
+    await expect(nadiaRow).toContainText("Shift ended at 07:00 WIB");
     await expect(elifRow).toContainText("Remote / Field Duty");
     await expect(zoeRow).toContainText("On Leave / Off Floor");
     await expect(telemetryPill).toContainText("18 on the floor");
 
-    // 15:35 — Shift 1 ended at 15:30; Shift 2 started at 15:30; General Shift still active until 17:00
+    // 15:35 — Shift 1 ended at 15:30; Shift 2 started at 15:30; Shift 3 starts tonight at 23:00
     await page.clock.setFixedTime(new Date("2026-12-06T15:35:00"));
     await page.clock.runFor(1100);
 
@@ -63,10 +66,12 @@ test.describe("Workforce Directory — Automatic Shift Floor Status", () => {
     await expect(felixRow).toContainText("Shift ended at 15:30 WIB");
     await expect(lenaRow).toContainText("On Floor");
     await expect(lenaRow).toContainText("Shift 2 Active");
+    await expect(nadiaRow).toContainText("Off Shift");
+    await expect(nadiaRow).toContainText("Starts at 23:00 WIB");
     await expect(graceRow).toContainText("On Floor");
     await expect(telemetryPill).toContainText("8 on the floor");
 
-    // 23:10 — All shifts have ended
+    // 23:10 — Shift 2 & General Shift ended; lean Shift 3 night crew (3 staff) becomes active
     await page.clock.setFixedTime(new Date("2026-12-06T23:10:00"));
     await page.clock.runFor(1100);
 
@@ -74,8 +79,28 @@ test.describe("Workforce Directory — Automatic Shift Floor Status", () => {
     await expect(graceRow).toContainText("Shift ended at 17:00 WIB");
     await expect(lenaRow).toContainText("Off Shift");
     await expect(lenaRow).toContainText("Shift ended at 23:00 WIB");
+    await expect(nadiaRow).toContainText("On Floor");
+    await expect(nadiaRow).toContainText("Shift 3 Night Active");
     await expect(zoeRow).toContainText("On Leave / Off Floor");
-    await expect(telemetryPill).toContainText("0 on the floor");
+    await expect(telemetryPill).toContainText("3 on the floor");
+
+    // 01:30 (early morning) — Shift 3 skeleton crew remains active, daytime shifts off
+    await page.clock.setFixedTime(new Date("2026-12-07T01:30:00"));
+    await page.clock.runFor(1100);
+
+    await expect(nadiaRow).toContainText("On Floor");
+    await expect(felixRow).toContainText("Off Shift");
+    await expect(felixRow).toContainText("Starts at 07:00 WIB");
+    await expect(telemetryPill).toContainText("3 on the floor");
+
+    // 07:05 — Shift 3 ends at 07:00 and Shift 1 starts at 07:00
+    await page.clock.setFixedTime(new Date("2026-12-07T07:05:00"));
+    await page.clock.runFor(1100);
+
+    await expect(nadiaRow).toContainText("Off Shift");
+    await expect(nadiaRow).toContainText("Shift ended at 07:00 WIB");
+    await expect(felixRow).toContainText("On Floor");
+    await expect(telemetryPill).toContainText("12 on the floor");
   });
 
   test("preserves manual status override during active shift and transitions to Off Shift when shift ends", async ({ page }) => {

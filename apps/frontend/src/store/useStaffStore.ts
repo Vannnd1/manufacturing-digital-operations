@@ -414,6 +414,57 @@ const DEFAULT_STAFF: StaffMember[] = [
     location: "Administrative Office",
     tenure: "2.4 yrs",
   },
+  {
+    id: "st-23",
+    employeeId: "PMI-ENG-023",
+    name: "Nadia Kusuma",
+    role: "Night Utility & CNC Monitor",
+    department: "Plant Engineering",
+    workCenter: "Plant Tooling & Maintenance Bay",
+    shift: "Shift 3 (23:00 – 07:00 WIB)",
+    initials: "NK",
+    avatarBg: "bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200",
+    status: "present",
+    statusText: "Shift 3 Night Active",
+    skills: ["24h Chiller & Boiler PLC", "Night Preventive Rounds", "Emergency Power Switchgear"],
+    certifications: ["PLC Automation Level 2", "Lockout/Tagout (LOTO)"],
+    location: "Plant 1 · Utility Control",
+    tenure: "3.2 yrs",
+  },
+  {
+    id: "st-24",
+    employeeId: "PMI-TV-024",
+    name: "Kenji Sato",
+    role: "Night SMT Automated Line Operator",
+    department: "Display & TV Line",
+    workCenter: "WC-TV-01 · SMT & Display Panel Lamination",
+    shift: "Shift 3 (23:00 – 07:00 WIB)",
+    initials: "KS",
+    avatarBg: "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200",
+    status: "present",
+    statusText: "Shift 3 Night Active",
+    skills: ["SMT Auto-Feeder Reload", "AOI Night Batch Check", "Reflow Thermal Monitoring"],
+    certifications: ["IPC-A-610 Class 3", "ESD Coordinator"],
+    location: "Plant 3 · Cleanroom Bay 1",
+    tenure: "2.9 yrs",
+  },
+  {
+    id: "st-25",
+    employeeId: "PMI-QAC-025",
+    name: "Budi Santoso",
+    role: "Night Shift QC & Safety Watch",
+    department: "Quality Assurance",
+    workCenter: "WC-QC-01 · High-Voltage Dielectric Gate",
+    shift: "Shift 3 (23:00 – 07:00 WIB)",
+    initials: "BS",
+    avatarBg: "bg-cyan-100 text-cyan-900 dark:bg-cyan-950 dark:text-cyan-200",
+    status: "present",
+    statusText: "Shift 3 Night Active",
+    skills: ["Night Lot Sampling", "Dielectric Safety Gate", "Line Handover Audit"],
+    certifications: ["IEC 60335 Safety Gate", "ISO 9001 Internal Auditor"],
+    location: "Central QC Testing Lab",
+    tenure: "4.0 yrs",
+  },
 ];
 
 interface StaffState {
@@ -423,7 +474,7 @@ interface StaffState {
   resetStaff: () => void;
 }
 
-const STORAGE_KEY = "mfg_staff_directory_v5";
+const STORAGE_KEY = "mfg_staff_directory_v6";
 
 const loadInitialStaff = (): StaffMember[] => {
   try {
@@ -433,6 +484,7 @@ const loadInitialStaff = (): StaffMember[] => {
     localStorage.removeItem("mfg_staff_directory_v2");
     localStorage.removeItem("mfg_staff_directory_v3");
     localStorage.removeItem("mfg_staff_directory_v4");
+    localStorage.removeItem("mfg_staff_directory_v5");
 
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
@@ -533,6 +585,7 @@ export const useStaffStore = create<StaffState>((set) => ({
       localStorage.removeItem("mfg_staff_directory_v2");
       localStorage.removeItem("mfg_staff_directory_v3");
       localStorage.removeItem("mfg_staff_directory_v4");
+      localStorage.removeItem("mfg_staff_directory_v5");
       localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_STAFF));
     } catch {
       // ignore

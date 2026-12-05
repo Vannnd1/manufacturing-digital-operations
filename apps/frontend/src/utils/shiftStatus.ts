@@ -136,12 +136,20 @@ export function resolveStaffFloorStatus(
   }
 
   if (!isActive) {
+    let statusText: string;
+    if (phase === "pre") {
+      statusText = `Starts at ${window.startLabel} WIB`;
+    } else if (phase === "post") {
+      statusText = `Shift ended at ${window.endLabel} WIB`;
+    } else {
+      statusText =
+        now.getHours() < 12
+          ? `Shift ended at ${window.endLabel} WIB`
+          : `Starts at ${window.startLabel} WIB`;
+    }
     return {
       status: "off_shift",
-      statusText:
-        phase === "pre"
-          ? `Starts at ${window.startLabel} WIB`
-          : `Shift ended at ${window.endLabel} WIB`,
+      statusText,
       isShiftActive: false,
       phaseKey,
     };

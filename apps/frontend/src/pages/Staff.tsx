@@ -58,7 +58,7 @@ export function Staff() {
   const { staff, updateStatus, syncCurrentUser, resetStaff } = useStaffStore();
   const { time } = useLiveTime();
   const minuteKey = Math.floor(time.getTime() / 60000);
-  const [activeTab, setActiveTab] = useState<"all" | "present" | "shift1" | "shift2" | "offfloor">("all");
+  const [activeTab, setActiveTab] = useState<"all" | "present" | "shift1" | "shift2" | "shift3" | "offfloor">("all");
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDept, setSelectedDept] = useState<string>("Everyone");
@@ -120,6 +120,7 @@ export function Staff() {
       if (activeTab === "present" && member.status !== "present") return false;
       if (activeTab === "shift1" && !member.shift.includes("Shift 1")) return false;
       if (activeTab === "shift2" && !member.shift.includes("Shift 2")) return false;
+      if (activeTab === "shift3" && !member.shift.includes("Shift 3")) return false;
       if (activeTab === "offfloor" && member.status === "present") return false;
 
       // Department filter
@@ -151,6 +152,8 @@ export function Staff() {
   const offFloorCount = offShiftCount + remoteCount + leaveCount;
   const shift1Count = resolvedStaff.filter((m) => m.shift.includes("Shift 1")).length;
   const shift2Count = resolvedStaff.filter((m) => m.shift.includes("Shift 2")).length;
+  const shift3Count = resolvedStaff.filter((m) => m.shift.includes("Shift 3")).length;
+  const generalShiftCount = resolvedStaff.filter((m) => m.shift.includes("General Shift")).length;
   const attendanceRate = total > 0 ? Math.round((presentCount / total) * 100) : 0;
 
   const getDeptColor = (dept: string) => {
@@ -276,18 +279,22 @@ export function Staff() {
           </div>
         </Card>
 
-        {/* Card 3: Shift Distribution */}
+        {/* Card 3: 24h 3-Shift Distribution */}
         <Card className="p-5 flex flex-col justify-between h-32 border-l-4 border-l-blue-500">
           <div className="flex items-center justify-between text-xs font-semibold text-blue-700 dark:text-blue-400">
-            <span>Shift Manning</span>
+            <span>24h Shift Manning</span>
             <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
           </div>
           <div>
-            <div className="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-slate-900 dark:text-stone-100">
-              {shift1Count} <span className="text-sm font-normal text-slate-500 dark:text-stone-400">Shift 1</span>
+            <div className="text-xl sm:text-2xl font-bold font-mono tracking-tight text-slate-900 dark:text-stone-100">
+              {shift1Count} <span className="text-xs font-normal text-slate-500 dark:text-stone-400">S1</span>
+              {" · "}
+              {shift2Count} <span className="text-xs font-normal text-slate-500 dark:text-stone-400">S2</span>
+              {" · "}
+              {shift3Count} <span className="text-xs font-normal text-slate-500 dark:text-stone-400">S3</span>
             </div>
             <p className="text-[11px] text-slate-500 dark:text-stone-400 mt-1 font-medium">
-              {shift2Count} scheduled for Shift 2 (15:30)
+              3-Shift 24h cycle · {generalShiftCount} General (08:00)
             </p>
           </div>
         </Card>
@@ -360,6 +367,17 @@ export function Staff() {
               }`}
             >
               Shift 2 Afternoon ({shift2Count})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("shift3")}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                activeTab === "shift3"
+                  ? "bg-white dark:bg-stone-800 text-slate-900 dark:text-white shadow-xs font-bold border border-transparent dark:border-stone-700"
+                  : "text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-white"
+              }`}
+            >
+              Shift 3 Night ({shift3Count})
             </button>
             <button
               type="button"
