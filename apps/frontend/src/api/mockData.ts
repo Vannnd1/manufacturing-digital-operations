@@ -183,6 +183,38 @@ export interface MockUserAccount {
   role_name: string;
 }
 
+export interface MockIntegration {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  auth_type: string;
+  status: "connected" | "attention" | "available";
+  endpoint_url: string | null;
+  secret_env_var: string | null;
+  env_configured: boolean;
+  requires_endpoint: boolean;
+  config: Record<string, string | number | boolean | string[]>;
+  meta: string;
+  last_sync_at: string | null;
+  last_error: string | null;
+  updated_at: string | null;
+}
+
+export interface MockIntegrationEvent {
+  id: string;
+  integration_id: string;
+  direction: "outbound" | "test" | "inbound";
+  event_type: string;
+  status: "success" | "failed" | "skipped";
+  http_status: number | null;
+  latency_ms: number | null;
+  target_url: string | null;
+  payload_summary: Record<string, unknown>;
+  error_message: string | null;
+  created_at: string;
+}
+
 interface MockState {
   materials: MockMaterial[];
   inventory: MockInventoryItem[];
@@ -197,6 +229,8 @@ interface MockState {
   transactions: MockInventoryTransaction[];
   auditLogs: MockAuditLog[];
   users: MockUserAccount[];
+  integrations: MockIntegration[];
+  integrationEvents: MockIntegrationEvent[];
   currentUser: { id: string; name: string; email: string; role: string };
 }
 
@@ -275,6 +309,145 @@ const SEED_MATERIAL_DEFS: Array<MockMaterial & { initStock: number }> = [
   { id: "mat-28", sku: "MAT-PKG-001", name: "Corrugated Cardboard Box (AC Outdoor Unit, 1050x420x430mm)", unit: "pcs", min_stock_threshold: 500, is_active: true, hs_code: "4819.10", initStock: 1600 },
 ];
 
+const SEED_INTEGRATIONS: MockIntegration[] = [
+  {
+    id: "opc-ua",
+    name: "OPC-UA / MQTT Telemetry",
+    category: "Industrial IoT",
+    description: "Streams live PLC sensor counts, machine vibration, and cycle telemetry directly from shop-floor edge nodes.",
+    auth_type: "mqtt",
+    status: "available",
+    endpoint_url: null,
+    secret_env_var: "OPCUA_MQTT_TOKEN",
+    env_configured: false,
+    requires_endpoint: true,
+    config: { topic_prefix: "plant/telemetry/#", polling_interval_sec: 15 },
+    meta: "Not connected · Ready for OPC-UA/MQTT edge URI",
+    last_sync_at: null,
+    last_error: null,
+    updated_at: null,
+  },
+  {
+    id: "sap-gateway",
+    name: "SAP & ERP Master Gateway",
+    category: "Enterprise Connector",
+    description: "Synchronizes official Purchase Orders, vendor master data, and general ledger journal postings.",
+    auth_type: "oauth2",
+    status: "available",
+    endpoint_url: null,
+    secret_env_var: "SAP_OAUTH_CLIENT_SECRET",
+    env_configured: false,
+    requires_endpoint: true,
+    config: { sync_mode: "bidirectional", company_code: "1000" },
+    meta: "Not connected · Configure OData/REST gateway URL",
+    last_sync_at: null,
+    last_error: null,
+    updated_at: null,
+  },
+  {
+    id: "barcode-rfid",
+    name: "Shop-Floor Barcode Scanners",
+    category: "Hardware Terminals",
+    description: "Direct socket feed from Honeywell & Zebra handhelds for instant goods receipt and batch scans.",
+    auth_type: "api_key",
+    status: "available",
+    endpoint_url: null,
+    secret_env_var: "BARCODE_TERMINAL_API_KEY",
+    env_configured: false,
+    requires_endpoint: false,
+    config: { scan_mode: "goods_receipt_and_lot", auto_submit: true },
+    meta: "Not connected · Ready for terminal bridge registration",
+    last_sync_at: null,
+    last_error: null,
+    updated_at: null,
+  },
+  {
+    id: "pallet-carrier",
+    name: "Logistics Freight Dispatch",
+    category: "Carrier Services",
+    description: "Automates pallet bill of lading, generates shipping labels, and retrieves inbound tracking numbers.",
+    auth_type: "api_key",
+    status: "available",
+    endpoint_url: null,
+    secret_env_var: "FREIGHT_CARRIER_API_KEY",
+    env_configured: false,
+    requires_endpoint: true,
+    config: { label_format: "ZPL", auto_bol: false },
+    meta: "Not connected · Configure carrier dispatch API",
+    last_sync_at: null,
+    last_error: null,
+    updated_at: null,
+  },
+  {
+    id: "alert-webhooks",
+    name: "Plant Notification Webhooks",
+    category: "Messaging",
+    description: "Dispatches critical machine stoppage and low-stock alerts to designated Slack / Teams operational channels.",
+    auth_type: "webhook",
+    status: "available",
+    endpoint_url: null,
+    secret_env_var: "ALERT_WEBHOOK_SECRET",
+    env_configured: false,
+    requires_endpoint: true,
+    config: { events: ["low_stock", "qc_fail", "po_issued"], timeout_ms: 5000 },
+    meta: "Not connected · Webhook target URL required",
+    last_sync_at: null,
+    last_error: null,
+    updated_at: null,
+  },
+  {
+    id: "weigh-scale",
+    name: "Digital Inline Weighing Scales",
+    category: "Hardware",
+    description: "Captures weight verification for raw metal ingots and finished goods packaging batches via RS232 bridge.",
+    auth_type: "serial_bridge",
+    status: "available",
+    endpoint_url: null,
+    secret_env_var: "WEIGH_SCALE_BRIDGE_KEY",
+    env_configured: false,
+    requires_endpoint: true,
+    config: { unit: "KG", baud_rate: 9600 },
+    meta: "Not connected · Configure RS232 HTTP bridge URL",
+    last_sync_at: null,
+    last_error: null,
+    updated_at: null,
+  },
+  {
+    id: "bi-data-lake",
+    name: "PowerBI / Live Data Lake",
+    category: "Reporting & BI",
+    description: "Exposes real-time OEE, defect yield rates, and inventory valuation to external corporate analytics.",
+    auth_type: "api_key",
+    status: "available",
+    endpoint_url: null,
+    secret_env_var: "BI_FEED_API_KEY",
+    env_configured: false,
+    requires_endpoint: false,
+    config: { format: "json", include_audit_summary: false },
+    meta: "Not connected · REST API feed ready to enable",
+    last_sync_at: null,
+    last_error: null,
+    updated_at: null,
+  },
+  {
+    id: "cmms-maintenance",
+    name: "CMMS Preventative Maintenance",
+    category: "Equipment",
+    description: "Triggers automated maintenance work orders when machine operating hours exceed calibration limits.",
+    auth_type: "webhook",
+    status: "available",
+    endpoint_url: null,
+    secret_env_var: "CMMS_WEBHOOK_SECRET",
+    env_configured: false,
+    requires_endpoint: true,
+    config: { trigger_on_defect_spike: true, timeout_ms: 5000 },
+    meta: "Not connected · Webhook sync ready",
+    last_sync_at: null,
+    last_error: null,
+    updated_at: null,
+  },
+];
+
 const SEED_PRODUCTS: MockProduct[] = [
   { id: "prod-1", sku: "PROD-AC-S10", name: "AC Split Standard 1PK (CS-PN10WKJ)", unit: "unit" },
   { id: "prod-2", sku: "PROD-AC-I10", name: "AC Split Inverter 1PK (CS-XU10WKPJ)", unit: "unit" },
@@ -306,6 +479,12 @@ export class MockDataStore {
           Array.isArray(parsed.goodsReceipts) &&
           Array.isArray(parsed.productionRecords)
         ) {
+          if (!Array.isArray(parsed.integrations)) {
+            parsed.integrations = SEED_INTEGRATIONS.map((i) => ({ ...i, config: { ...i.config } }));
+          }
+          if (!Array.isArray(parsed.integrationEvents)) {
+            parsed.integrationEvents = [];
+          }
           return parsed;
         }
       }
@@ -823,6 +1002,8 @@ export class MockDataStore {
       transactions,
       auditLogs,
       users: SEED_USERS.map((u) => ({ ...u })),
+      integrations: SEED_INTEGRATIONS.map((i) => ({ ...i, config: { ...i.config } })),
+      integrationEvents: [],
       currentUser: { id: "usr-admin", name: "Admin User", email: "admin@mfg.com", role: "Admin" },
     };
   }
@@ -1817,6 +1998,146 @@ export class MockDataStore {
       this.saveState();
     }
     return user;
+  }
+
+  getIntegrations() {
+    return [...this.state.integrations].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  updateIntegration(
+    id: string,
+    data: {
+      status?: "connected" | "attention" | "available";
+      endpoint_url?: string | null;
+      secret_env_var?: string | null;
+      config?: Record<string, string | number | boolean | string[]>;
+      meta?: string;
+    }
+  ) {
+    const item = this.state.integrations.find((i) => i.id === id);
+    if (!item) {
+      throw Object.assign(new Error("Integration connector not found"), { status: 404 });
+    }
+
+    const nextEndpoint = data.endpoint_url !== undefined ? data.endpoint_url : item.endpoint_url;
+    const nextStatus = data.status || item.status;
+
+    if (nextStatus === "connected" && item.requires_endpoint && !nextEndpoint) {
+      throw Object.assign(new Error("Endpoint URL is required before enabling this integration"), {
+        status: 400,
+      });
+    }
+
+    item.status = nextStatus;
+    item.endpoint_url = nextEndpoint;
+    if (data.secret_env_var !== undefined) {
+      item.secret_env_var = data.secret_env_var;
+    }
+    if (data.config !== undefined) {
+      item.config = { ...item.config, ...data.config };
+    }
+    if (data.meta) {
+      item.meta = data.meta;
+    } else if (nextStatus === "connected") {
+      item.meta = nextEndpoint ? `Configured · ${nextEndpoint}` : "Enabled · Ready for external requests";
+      item.last_error = null;
+    } else if (nextStatus === "available") {
+      item.meta = nextEndpoint ? "Disconnected · Endpoint saved" : "Not connected";
+    }
+    item.updated_at = new Date().toISOString();
+
+    this.appendAudit("UPDATE_INTEGRATION", "INTEGRATION", item.id, `Updated integration ${item.name} (${item.id}) status to ${item.status}`);
+    this.saveState();
+    return { ...item };
+  }
+
+  getIntegrationEvents(id: string, limit = 20) {
+    const item = this.state.integrations.find((i) => i.id === id);
+    if (!item) {
+      throw Object.assign(new Error("Integration connector not found"), { status: 404 });
+    }
+    return this.state.integrationEvents
+      .filter((e) => e.integration_id === id)
+      .slice(0, Math.min(Math.max(1, limit), 50));
+  }
+
+  testIntegration(id: string) {
+    const item = this.state.integrations.find((i) => i.id === id);
+    if (!item) {
+      throw Object.assign(new Error("Integration connector not found"), { status: 404 });
+    }
+    if (item.requires_endpoint && !item.endpoint_url) {
+      throw Object.assign(new Error("Endpoint URL is required before testing this integration"), {
+        status: 400,
+      });
+    }
+
+    const now = new Date().toISOString();
+    const isHttp = item.endpoint_url ? /^https?:\/\//i.test(item.endpoint_url) : false;
+    const mode = !item.endpoint_url
+      ? "inbound_readiness"
+      : isHttp
+      ? item.auth_type === "webhook"
+        ? "webhook_post"
+        : "http_get"
+      : "protocol_readiness";
+    const latency = isHttp ? 38 : 0;
+    const httpStatus = isHttp ? 200 : null;
+    const message = isHttp
+      ? `Simulated probe passed (HTTP 200 in ${latency}ms · static mock mode)`
+      : !item.endpoint_url
+      ? "Inbound endpoint readiness verified (mock mode)."
+      : `Protocol URI readiness verified (${item.endpoint_url.split(":")[0].toUpperCase()}).`;
+
+    item.last_sync_at = now;
+    item.last_error = null;
+    item.meta = isHttp ? `Test passed (200) · ${latency}ms` : `URI verified · mock mode`;
+    item.updated_at = now;
+
+    this.state.integrationEvents.unshift({
+      id: `ievt-${Date.now()}-${this.state.integrationEvents.length + 1}`,
+      integration_id: id,
+      direction: "test",
+      event_type: "connection_test",
+      status: "success",
+      http_status: httpStatus,
+      latency_ms: latency,
+      target_url: item.endpoint_url,
+      payload_summary: { mode },
+      error_message: null,
+      created_at: now,
+    });
+
+    this.appendAudit("TEST_INTEGRATION", "INTEGRATION", id, `Tested integration ${item.name} (${mode})`);
+    this.saveState();
+
+    return {
+      ok: true,
+      mode,
+      http_status: httpStatus,
+      latency_ms: latency,
+      message,
+      integration: { ...item },
+    };
+  }
+
+  getBiFeed(dataset: "summary" | "inventory" | "production" | "quality" = "summary", range = "30d") {
+    const data =
+      dataset === "inventory"
+        ? this.getInventoryReport()
+        : dataset === "production"
+        ? this.getProductionReport()
+        : dataset === "quality"
+        ? this.getQualityReport()
+        : this.getReportsSummary();
+
+    return {
+      source: "mfgops",
+      dataset,
+      range,
+      generated_at: new Date().toISOString(),
+      data,
+    };
   }
 }
 

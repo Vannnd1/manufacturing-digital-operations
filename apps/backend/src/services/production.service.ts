@@ -167,7 +167,7 @@ export class ProductionService {
     });
   }
 
-  static async recordProduction(userId: string, prodoId: string, actualQuantity: number) {
+  static async recordProduction(userId: string | null, prodoId: string, actualQuantity: number) {
     return await db.transaction(async (trx) => {
       const prodo = await lockForUpdate(trx("production_orders").where({ id: prodoId })).first();
       if (!prodo) throw new Error("NOT_FOUND");

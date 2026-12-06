@@ -183,5 +183,28 @@ export function handleMockRequest(url: string, method: string = "get", data?: an
     return mockStore.updateUser(userMatch[1], payload);
   }
 
+  // 11. Integrations Registry
+  if (pathname === "/integrations" && normMethod === "get") {
+    return mockStore.getIntegrations();
+  }
+  if (pathname === "/integrations/bi/feed" && normMethod === "get") {
+    const dataset = (query.get("dataset") as any) || "summary";
+    const range = query.get("range") || "30d";
+    return mockStore.getBiFeed(dataset, range);
+  }
+  const integrationEventsMatch = pathname.match(/^\/integrations\/([^/]+)\/events$/);
+  if (integrationEventsMatch && normMethod === "get") {
+    const limit = Number(query.get("limit")) || 20;
+    return mockStore.getIntegrationEvents(integrationEventsMatch[1], limit);
+  }
+  const integrationTestMatch = pathname.match(/^\/integrations\/([^/]+)\/test$/);
+  if (integrationTestMatch && normMethod === "post") {
+    return mockStore.testIntegration(integrationTestMatch[1]);
+  }
+  const integrationMatch = pathname.match(/^\/integrations\/([^/]+)$/);
+  if (integrationMatch && normMethod === "patch") {
+    return mockStore.updateIntegration(integrationMatch[1], payload);
+  }
+
   return [];
 }

@@ -1,8 +1,9 @@
 import db from "../db";
+import { IntegrationService } from "./integration.service";
 
 export class QualityService {
   static async createInspection(userId: string, data: { production_record_id: string; pass_quantity: number; fail_quantity: number; defects?: { defect_reason: string; quantity: number }[] }) {
-    return await db.transaction(async (trx) => {
+    const created = await db.transaction(async (trx) => {
       const prodRecord = await trx("production_records")
         .join("production_orders", "production_records.prodo_id", "production_orders.id")
         .where("production_records.id", data.production_record_id)
@@ -58,8 +59,21 @@ export class QualityService {
         description: `Recorded inspection for production record ${data.production_record_id}. Pass: ${data.pass_quantity}, Fail: ${data.fail_quantity}`,
       });
 
-      return inspection;
+      return { inspection, productId: prodRecord.product_id };
     });
+
+    if (data.fail_quantity > 0) {
+      void IntegrationService.emitOperationalEvent("qc_fail", {
+        inspection_id: created.inspection.id,
+        production_record_id: data.production_record_id,
+        product_id: created.productId,
+        pass_quantity: data.pass_quantity,
+        fail_quantity: data.fail_quantity,
+        defects: data.defects || [],
+      });
+    }
+
+    return created.inspection;
   }
 
   static async getInspections() {

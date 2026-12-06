@@ -1,5 +1,6 @@
 import db from "../db";
 import { lockForUpdate } from "../utils/dbLock";
+import { IntegrationService } from "./integration.service";
 
 export class InventoryService {
   static async getInventory() {
@@ -32,7 +33,7 @@ export class InventoryService {
     materialId: string,
     quantityChange: number,
     type: "Receipt" | "Adjustment" | "Reservation" | "Release" | "Consumption",
-    userId: string,
+    userId: string | null,
     referenceId?: string,
     providedTrx?: any
   ) {
@@ -115,14 +116,27 @@ export class InventoryService {
         description: `Inventory changed by ${actualChange} via ${type}`,
       });
 
-      return tx;
+      return { tx, material, newAvailable, actualChange };
     };
 
-    if (providedTrx) {
-      return await executeLogic(providedTrx);
-    } else {
-      return await db.transaction(executeLogic);
+    const result = providedTrx
+      ? await executeLogic(providedTrx)
+      : await db.transaction(executeLogic);
+
+    const threshold = Number(result.material.min_stock_threshold ?? 0);
+    if (result.actualChange < 0 && result.newAvailable < threshold) {
+      void IntegrationService.emitOperationalEvent("low_stock", {
+        material_id: materialId,
+        sku: result.material.sku,
+        name: result.material.name,
+        unit: result.material.unit,
+        available_stock: result.newAvailable,
+        min_stock_threshold: threshold,
+        reference_id: referenceId || null,
+      });
     }
+
+    return result.tx;
   }
 
   static async getTransactions(materialId?: string, limit: number = 100) {

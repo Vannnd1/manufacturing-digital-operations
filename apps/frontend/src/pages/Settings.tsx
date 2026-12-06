@@ -52,6 +52,14 @@ import {
   type SystemUser,
   type SystemRole,
 } from "../api/users";
+import {
+  getSystemIntegrations,
+  updateSystemIntegration,
+  testSystemIntegration,
+  getIntegrationEvents,
+  type SystemIntegration,
+  type IntegrationEvent,
+} from "../api/integrations";
 
 type SettingsTab = "company" | "roles" | "notifications" | "appearance" | "integrations" | "data";
 
@@ -769,99 +777,166 @@ export function Settings() {
   // ── Tab 5: Integrations State ─────────────────────────────────────────────
   const [integrationsFilter, setIntegrationsFilter] = useState<"all" | "connected" | "available">("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [integrations, setIntegrations] = useState<SystemIntegration[]>([]);
+  const [integrationsLoaded, setIntegrationsLoaded] = useState(false);
+  const [integrationsError, setIntegrationsError] = useState("");
+  const [integrationsRefresh, setIntegrationsRefresh] = useState(0);
+  const [editingIntegration, setEditingIntegration] = useState<SystemIntegration | null>(null);
+  const [integrationForm, setIntegrationForm] = useState({
+    endpoint_url: "",
+    secret_env_var: "",
+    config_json: "{}",
+  });
+  const [integrationSubmitting, setIntegrationSubmitting] = useState(false);
+  const [integrationFormError, setIntegrationFormError] = useState("");
+  const [testingIntegrationId, setTestingIntegrationId] = useState<string | null>(null);
+  const [integrationEvents, setIntegrationEvents] = useState<IntegrationEvent[]>([]);
+  const [integrationEventsLoading, setIntegrationEventsLoading] = useState(false);
 
-  const [integrations, setIntegrations] = useState([
-    {
-      id: "opc-ua",
-      name: "OPC-UA / MQTT Telemetry",
-      category: "Industrial IoT",
-      desc: "Streams live PLC sensor counts, machine vibration, and cycle telemetry directly from shop-floor edge nodes.",
-      status: "connected",
-      meta: "Synced 2 min ago · 4 edge nodes active"
-    },
-    {
-      id: "sap-gateway",
-      name: "SAP & ERP Master Gateway",
-      category: "Enterprise Connector",
-      desc: "Synchronizes official Purchase Orders, vendor master data, and general ledger journal postings.",
-      status: "attention",
-      meta: "OAuth token expired Oct 28 — reconnect to backfill 14 days"
-    },
-    {
-      id: "barcode-rfid",
-      name: "Shop-Floor Barcode Scanners",
-      category: "Hardware Terminals",
-      desc: "Direct socket feed from Honeywell & Zebra handhelds for instant goods receipt and batch scans.",
-      status: "connected",
-      meta: "Online · last scan at 10:14 AM (Dock 2)"
-    },
-    {
-      id: "pallet-carrier",
-      name: "Logistics Freight Dispatch",
-      category: "Carrier Services",
-      desc: "Automates pallet bill of lading, generates shipping labels, and retrieves inbound tracking numbers.",
-      status: "connected",
-      meta: "Next freight pickup: Thursday 2:00 PM"
-    },
-    {
-      id: "alert-webhooks",
-      name: "Plant Notification Webhooks",
-      category: "Messaging",
-      desc: "Dispatches critical machine stoppage and low-stock alerts to designated Slack / Teams operational channels.",
-      status: "connected",
-      meta: "42 alerts dispatched this week · 0 failed"
-    },
-    {
-      id: "weigh-scale",
-      name: "Digital Inline Weighing Scales",
-      category: "Hardware",
-      desc: "Captures weight verification for raw metal ingots and finished goods packaging batches via RS232 bridge.",
-      status: "connected",
-      meta: "Calibrated today at 06:30 AM"
-    },
-    {
-      id: "bi-data-lake",
-      name: "PowerBI / Live Data Lake",
-      category: "Reporting & BI",
-      desc: "Exposes real-time OEE, defect yield rates, and inventory valuation to external corporate analytics.",
-      status: "available",
-      meta: "Not connected · REST API ready"
-    },
-    {
-      id: "cmms-maintenance",
-      name: "CMMS Preventative Maintenance",
-      category: "Equipment",
-      desc: "Triggers automated maintenance work orders when machine operating hours exceed calibration limits.",
-      status: "available",
-      meta: "Not connected · Webhook sync ready"
-    }
-  ]);
-
-  const toggleIntegration = (id: string) => {
-    setIntegrations((prev) =>
-      prev.map((item) => {
-        if (item.id === id) {
-          const nextStatus = item.status === "available" ? "connected" : "available";
-          showToast(`${item.name} is now ${nextStatus === "connected" ? "connected" : "disconnected"}.`);
-          return {
-            ...item,
-            status: nextStatus,
-            meta: nextStatus === "connected" ? "Connected just now" : "Not connected"
-          };
-        }
-        return item;
+  useEffect(() => {
+    if (activeTab !== "integrations") return;
+    let cancelled = false;
+    getSystemIntegrations()
+      .then((rows) => {
+        if (cancelled) return;
+        setIntegrations(Array.isArray(rows) ? rows : []);
+        setIntegrationsError("");
       })
-    );
+      .catch((err: any) => {
+        if (cancelled) return;
+        setIntegrationsError(err.userMessage || err.response?.data?.error || "Failed to load integrations.");
+      })
+      .finally(() => {
+        if (!cancelled) setIntegrationsLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, integrationsRefresh]);
+
+  const integrationsLoading = !integrationsLoaded && !integrationsError;
+
+  const loadEventsForModal = async (id: string) => {
+    setIntegrationEventsLoading(true);
+    try {
+      const rows = await getIntegrationEvents(id, 10);
+      setIntegrationEvents(Array.isArray(rows) ? rows : []);
+    } catch {
+      setIntegrationEvents([]);
+    } finally {
+      setIntegrationEventsLoading(false);
+    }
+  };
+
+  const openIntegrationModal = (item: SystemIntegration) => {
+    setEditingIntegration(item);
+    setIntegrationForm({
+      endpoint_url: item.endpoint_url || "",
+      secret_env_var: item.secret_env_var || "",
+      config_json: JSON.stringify(item.config || {}, null, 2),
+    });
+    setIntegrationFormError("");
+    setIntegrationEvents([]);
+    void loadEventsForModal(item.id);
+  };
+
+  const handleTestIntegration = async (item: SystemIntegration) => {
+    if (!isAdmin) return;
+    if (item.requires_endpoint && !item.endpoint_url) {
+      openIntegrationModal(item);
+      setIntegrationFormError("Save an endpoint URL first before running a connection test.");
+      return;
+    }
+    setTestingIntegrationId(item.id);
+    try {
+      const result = await testSystemIntegration(item.id);
+      if (result.integration) {
+        setIntegrations((prev) => prev.map((row) => (row.id === result.integration.id ? result.integration : row)));
+        if (editingIntegration?.id === result.integration.id) {
+          setEditingIntegration(result.integration);
+        }
+      }
+      if (editingIntegration?.id === item.id) {
+        void loadEventsForModal(item.id);
+      }
+      showToast(`${item.name}: ${result.message}`);
+    } catch (err: any) {
+      showToast(err.response?.data?.error || err.message || "Connection test failed.");
+    } finally {
+      setTestingIntegrationId(null);
+    }
+  };
+
+  const toggleIntegration = async (item: SystemIntegration) => {
+    if (!isAdmin) {
+      showToast("Only Administrators or Superusers can modify integrations.");
+      return;
+    }
+    const nextStatus = item.status === "available" ? "connected" : "available";
+    if (nextStatus === "connected" && item.requires_endpoint && !item.endpoint_url) {
+      openIntegrationModal(item);
+      setIntegrationFormError("Enter a valid endpoint URL before enabling this connector.");
+      return;
+    }
+    try {
+      const updated = await updateSystemIntegration(item.id, { status: nextStatus });
+      setIntegrations((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
+      showToast(`${item.name} is now ${nextStatus === "connected" ? "connected" : "disconnected"}.`);
+    } catch (err: any) {
+      showToast(err.response?.data?.error || err.message || "Failed to update integration.");
+    }
+  };
+
+  const handleSaveIntegrationConfig = async (connectAfterSave: boolean) => {
+    if (!editingIntegration || !isAdmin) return;
+    setIntegrationFormError("");
+
+    let parsedConfig: Record<string, any> = {};
+    try {
+      const raw = integrationForm.config_json.trim() || "{}";
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        setIntegrationFormError("Advanced config must be a JSON object.");
+        return;
+      }
+      parsedConfig = parsed;
+    } catch {
+      setIntegrationFormError("Invalid JSON syntax in configuration parameters.");
+      return;
+    }
+
+    setIntegrationSubmitting(true);
+    try {
+      const updated = await updateSystemIntegration(editingIntegration.id, {
+        endpoint_url: integrationForm.endpoint_url.trim() || null,
+        secret_env_var: integrationForm.secret_env_var.trim() || null,
+        config: parsedConfig,
+        ...(connectAfterSave ? { status: "connected" as const } : {}),
+      });
+      setIntegrations((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
+      setEditingIntegration(null);
+      showToast(
+        connectAfterSave
+          ? `${updated.name} configured and enabled.`
+          : `Saved configuration for ${updated.name}.`
+      );
+    } catch (err: any) {
+      setIntegrationFormError(
+        err.response?.data?.error || err.message || "Failed to save integration configuration."
+      );
+    } finally {
+      setIntegrationSubmitting(false);
+    }
   };
 
   const filteredIntegrations = integrations.filter((item) => {
-    const matchesFilter = 
+    const matchesFilter =
       integrationsFilter === "all" ||
       (integrationsFilter === "connected" && (item.status === "connected" || item.status === "attention")) ||
       (integrationsFilter === "available" && item.status === "available");
-    const matchesSearch = 
+    const matchesSearch =
       item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.desc.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      item.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
       item.category.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesFilter && matchesSearch;
   });
@@ -2101,104 +2176,164 @@ export function Settings() {
               </div>
 
               {/* Integrations Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {filteredIntegrations.map((item) => (
-                  <div
-                    key={item.id}
-                    className={`border rounded-2xl p-4 flex flex-col justify-between transition-all ${
-                      item.status === "attention"
-                        ? "border-rose-200/90 dark:border-rose-900/60 bg-rose-50/30 dark:bg-rose-950/20"
-                        : "border-stone-200/90 dark:border-stone-800 bg-stone-50/40 dark:bg-stone-900/40"
-                    }`}
+              {integrationsLoading ? (
+                <div className="py-10 text-center text-xs text-stone-500 dark:text-stone-400">
+                  Loading integration registry from server...
+                </div>
+              ) : integrationsError ? (
+                <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 flex items-center justify-between">
+                  <span>{integrationsError}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIntegrationsLoaded(false);
+                      setIntegrationsError("");
+                      setIntegrationsRefresh((v) => v + 1);
+                    }}
+                    className="px-3 py-1 rounded-full bg-rose-700 text-white font-semibold cursor-pointer"
                   >
-                    <div>
-                      <div className="flex items-start justify-between gap-2 mb-2">
-                        <div className="flex items-center gap-2.5">
-                          <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                            item.status === "connected"
-                              ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
-                              : item.status === "attention"
-                              ? "bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800"
-                              : "bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 border border-stone-200 dark:border-stone-700"
-                          }`}>
-                            <Server className="w-4 h-4" />
+                    Retry
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {filteredIntegrations.map((item) => (
+                    <div
+                      key={item.id}
+                      className={`border rounded-2xl p-4 flex flex-col justify-between transition-all ${
+                        item.status === "attention"
+                          ? "border-rose-200/90 dark:border-rose-900/60 bg-rose-50/30 dark:bg-rose-950/20"
+                          : "border-stone-200/90 dark:border-stone-800 bg-stone-50/40 dark:bg-stone-900/40"
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2 mb-2">
+                          <div className="flex items-center gap-2.5">
+                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                              item.status === "connected"
+                                ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
+                                : item.status === "attention"
+                                ? "bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800"
+                                : "bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 border border-stone-200 dark:border-stone-700"
+                            }`}>
+                              <Server className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <h3 className="text-xs font-bold text-slate-900 dark:text-stone-100 leading-tight">
+                                {item.name}
+                              </h3>
+                              <span className="text-[10px] text-stone-400 dark:text-stone-500 font-mono">
+                                {item.category} · {item.auth_type}
+                              </span>
+                            </div>
                           </div>
-                          <div>
-                            <h3 className="text-xs font-bold text-slate-900 dark:text-stone-100 leading-tight">
-                              {item.name}
-                            </h3>
-                            <span className="text-[10px] text-stone-400 dark:text-stone-500 font-mono">
-                              {item.category}
+
+                          {item.status === "connected" && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                              Connected
                             </span>
-                          </div>
+                          )}
+                          {item.status === "attention" && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+                              <AlertTriangle className="w-2.5 h-2.5" />
+                              Needs attention
+                            </span>
+                          )}
+                          {item.status === "available" && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-stone-100 dark:bg-stone-800 text-stone-500">
+                              Available
+                            </span>
+                          )}
                         </div>
 
-                        {item.status === "connected" && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                            Connected
-                          </span>
-                        )}
-                        {item.status === "attention" && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
-                            <AlertTriangle className="w-2.5 h-2.5" />
-                            Needs attention
-                          </span>
-                        )}
-                        {item.status === "available" && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-stone-100 dark:bg-stone-800 text-stone-500">
-                            Available
-                          </span>
+                        <p className="text-xs text-slate-600 dark:text-stone-400 leading-relaxed mb-2.5">
+                          {item.description}
+                        </p>
+
+                        {isAdmin && (
+                          <div className="flex flex-wrap items-center gap-1.5 mb-3">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${
+                              item.endpoint_url
+                                ? "bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800"
+                                : "bg-stone-100 dark:bg-stone-800 text-stone-500 border-stone-200 dark:border-stone-700"
+                            }`}>
+                              {item.endpoint_url ? "Endpoint set" : item.requires_endpoint ? "Endpoint required" : "Inbound ready"}
+                            </span>
+                            {item.secret_env_var && (
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono border ${
+                                item.env_configured
+                                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+                                  : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
+                              }`}>
+                                {item.secret_env_var}: {item.env_configured ? "ready" : "unset"}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
 
-                      <p className="text-xs text-slate-600 dark:text-stone-400 leading-relaxed mb-3">
-                        {item.desc}
-                      </p>
+                      <div className="pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between gap-2">
+                        <span className="text-[10px] text-stone-400 dark:text-stone-500 font-mono truncate max-w-[180px]">
+                          {item.meta}
+                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {isAdmin ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={testingIntegrationId === item.id}
+                                onClick={() => handleTestIntegration(item)}
+                                className="px-2.5 py-1 rounded-full border border-stone-200 dark:border-stone-700 text-xs font-semibold text-slate-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                {testingIntegrationId === item.id ? "Testing..." : "Test"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openIntegrationModal(item)}
+                                className="px-2.5 py-1 rounded-full border border-stone-200 dark:border-stone-700 text-xs font-semibold text-slate-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                              >
+                                Configure
+                              </button>
+                              {item.status === "connected" && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleIntegration(item)}
+                                  className="px-3 py-1 rounded-full border border-stone-200 dark:border-stone-700 text-xs font-semibold text-slate-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
+                                >
+                                  Disconnect
+                                </button>
+                              )}
+                              {item.status === "attention" && (
+                                <button
+                                  type="button"
+                                  onClick={() => openIntegrationModal(item)}
+                                  className="px-3 py-1 rounded-full bg-slate-900 dark:bg-amber-600 text-white text-xs font-semibold hover:bg-slate-800 dark:hover:bg-amber-500 transition-colors flex items-center gap-1 cursor-pointer"
+                                >
+                                  <RefreshCw className="w-3 h-3" />
+                                  Reconnect
+                                </button>
+                              )}
+                              {item.status === "available" && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleIntegration(item)}
+                                  className="px-3 py-1 rounded-full bg-slate-900 dark:bg-amber-600 text-white text-xs font-semibold hover:bg-slate-800 dark:hover:bg-amber-500 transition-colors flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Plus className="w-3 h-3" />
+                                  Connect
+                                </button>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-[10px] font-mono text-stone-400">Admin only</span>
+                          )}
+                        </div>
+                      </div>
                     </div>
-
-                    <div className="pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between">
-                      <span className="text-[10px] text-stone-400 dark:text-stone-500 font-mono truncate max-w-[200px]">
-                        {item.meta}
-                      </span>
-                      {item.status === "connected" && (
-                        <button
-                          type="button"
-                          onClick={() => toggleIntegration(item.id)}
-                          className="px-3 py-1 rounded-full border border-stone-200 dark:border-stone-700 text-xs font-semibold text-slate-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
-                        >
-                          Disconnect
-                        </button>
-                      )}
-                      {item.status === "attention" && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            showToast("SAP Gateway OAuth re-authenticated successfully.");
-                            setIntegrations((prev) =>
-                              prev.map((i) => (i.id === item.id ? { ...i, status: "connected", meta: "Connected & synced just now" } : i))
-                            );
-                          }}
-                          className="px-3 py-1 rounded-full bg-slate-900 dark:bg-amber-600 text-white text-xs font-semibold hover:bg-slate-800 dark:hover:bg-amber-500 transition-colors flex items-center gap-1 cursor-pointer"
-                        >
-                          <RefreshCw className="w-3 h-3" />
-                          Reconnect
-                        </button>
-                      )}
-                      {item.status === "available" && (
-                        <button
-                          type="button"
-                          onClick={() => toggleIntegration(item.id)}
-                          className="px-3 py-1 rounded-full bg-slate-900 dark:bg-amber-600 text-white text-xs font-semibold hover:bg-slate-800 dark:hover:bg-amber-500 transition-colors flex items-center gap-1 cursor-pointer"
-                        >
-                          <Plus className="w-3 h-3" />
-                          Connect
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -2753,6 +2888,7 @@ export function Settings() {
                   className="w-full px-3.5 py-2 text-xs rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white"
                 />
               </div>
+
               <div className="pt-2 flex justify-end gap-2">
                 <button
                   type="button"
@@ -2770,6 +2906,187 @@ export function Settings() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL: CONFIGURE INTEGRATION CONNECTOR ── */}
+      {editingIntegration && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setEditingIntegration(null)}
+        >
+          <div
+            className="bg-white dark:bg-[#18181B] border border-stone-200 dark:border-stone-800 rounded-3xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl animate-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-stone-100">
+                  Configure {editingIntegration.name}
+                </h3>
+                <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                  Stored in PostgreSQL ({editingIntegration.category} · {editingIntegration.auth_type}). Secrets stay in server env vars.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingIntegration(null)}
+                className="w-8 h-8 rounded-full border border-stone-200 dark:border-stone-700 flex items-center justify-center text-stone-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {integrationFormError && (
+              <div className="mb-3 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs border border-red-200 dark:border-red-900">
+                {integrationFormError}
+              </div>
+            )}
+
+            <div className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-stone-300 mb-1">
+                  Endpoint URL {editingIntegration.requires_endpoint ? "(Required to connect)" : "(Optional)"}
+                </label>
+                <input
+                  type="text"
+                  value={integrationForm.endpoint_url}
+                  onChange={(e) => setIntegrationForm((f) => ({ ...f, endpoint_url: e.target.value }))}
+                  placeholder="https://hooks.example.com/... or opc.tcp://10.0.1.25:4840"
+                  className="w-full px-3.5 py-2 text-xs font-mono rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-stone-300 mb-1">
+                  Secret Environment Variable Name
+                </label>
+                <input
+                  type="text"
+                  value={integrationForm.secret_env_var}
+                  onChange={(e) =>
+                    setIntegrationForm((f) => ({ ...f, secret_env_var: e.target.value.toUpperCase() }))
+                  }
+                  placeholder="e.g. ALERT_WEBHOOK_SECRET"
+                  className="w-full px-3.5 py-2 text-xs font-mono rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white"
+                />
+                <p className="text-[10px] text-stone-400 mt-1">
+                  Server checks <code className="font-mono">process.env[NAME]</code> without storing raw secrets in the database.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-stone-300 mb-1">
+                  Connector Parameters (JSON)
+                </label>
+                <textarea
+                  rows={4}
+                  value={integrationForm.config_json}
+                  onChange={(e) => setIntegrationForm((f) => ({ ...f, config_json: e.target.value }))}
+                  className="w-full px-3.5 py-2 text-xs font-mono rounded-xl border border-stone-300 dark:border-stone-700 bg-stone-50/50 dark:bg-stone-900/60 text-slate-900 dark:text-white"
+                />
+              </div>
+
+              {(editingIntegration.id === "barcode-rfid" ||
+                editingIntegration.id === "weigh-scale" ||
+                editingIntegration.id === "opc-ua" ||
+                editingIntegration.id === "bi-data-lake") && (
+                <div className="rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-900/50 p-3 space-y-1.5">
+                  <div className="text-[11px] font-bold text-slate-700 dark:text-stone-200">
+                    {editingIntegration.id === "bi-data-lake"
+                      ? "BI Read-Only Feed Endpoint"
+                      : "Inbound Ingestion Endpoint"}
+                  </div>
+                  <div className="text-[11px] font-mono text-sky-700 dark:text-sky-300 break-all">
+                    {editingIntegration.id === "bi-data-lake"
+                      ? "GET /api/integrations/bi/feed?dataset=summary&range=30d"
+                      : `POST /api/integrations/ingest/${editingIntegration.id}`}
+                  </div>
+                  <div className="text-[10px] font-mono text-stone-500 dark:text-stone-400">
+                    Header: X-API-Key: &lt;process.env.{editingIntegration.secret_env_var || "INTEGRATION_API_KEY"}&gt;
+                  </div>
+                  {editingIntegration.id !== "bi-data-lake" && (
+                    <pre className="text-[10px] font-mono text-slate-600 dark:text-stone-300 bg-white/80 dark:bg-stone-950/60 rounded-lg p-2 overflow-x-auto border border-stone-200/70 dark:border-stone-800">
+{editingIntegration.id === "opc-ua"
+  ? `{ "action": "production_output", "prodo_id": "<uuid>", "actual_quantity": 50 }`
+  : `{ "action": "inventory_receipt", "sku": "MAT-COP-001", "quantity": 25, "reference_id": "DOCK-2" }`}
+                    </pre>
+                  )}
+                </div>
+              )}
+
+              <div className="pt-1">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-xs font-semibold text-slate-700 dark:text-stone-300">
+                    Recent Delivery & Test Logs
+                  </span>
+                  <button
+                    type="button"
+                    disabled={testingIntegrationId === editingIntegration.id}
+                    onClick={() => handleTestIntegration(editingIntegration)}
+                    className="px-2.5 py-1 rounded-full border border-stone-200 dark:border-stone-700 text-[11px] font-semibold text-slate-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer disabled:opacity-50"
+                  >
+                    {testingIntegrationId === editingIntegration.id ? "Testing..." : "Test Saved Target"}
+                  </button>
+                </div>
+                <div className="max-h-28 overflow-y-auto rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-50/60 dark:bg-stone-900/50 p-2 space-y-1">
+                  {integrationEventsLoading ? (
+                    <div className="text-[11px] text-stone-400 px-1 py-1">Loading delivery history...</div>
+                  ) : integrationEvents.length === 0 ? (
+                    <div className="text-[11px] text-stone-400 px-1 py-1">No test or webhook deliveries recorded yet.</div>
+                  ) : (
+                    integrationEvents.map((ev) => (
+                      <div key={ev.id} className="flex items-center justify-between gap-2 text-[11px] px-1.5 py-1 rounded-lg bg-white/70 dark:bg-stone-950/40">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold ${
+                            ev.status === "success"
+                              ? "bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300"
+                              : "bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300"
+                          }`}>
+                            {ev.status}
+                          </span>
+                          <span className="font-mono text-slate-700 dark:text-stone-300 truncate">
+                            {ev.event_type}
+                          </span>
+                        </div>
+                        <span className="font-mono text-[10px] text-stone-400 shrink-0">
+                          {ev.http_status ? `HTTP ${ev.http_status}` : ev.direction}
+                          {ev.latency_ms !== null ? ` · ${ev.latency_ms}ms` : ""}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingIntegration(null)}
+                  className="px-4 py-2 rounded-full border border-stone-200 dark:border-stone-700 text-xs font-semibold text-slate-700 dark:text-stone-300 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={integrationSubmitting}
+                  onClick={() => handleSaveIntegrationConfig(false)}
+                  className="px-4 py-2 rounded-full border border-stone-300 dark:border-stone-700 text-xs font-semibold text-slate-800 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800 cursor-pointer disabled:opacity-50"
+                >
+                  Save Draft
+                </button>
+                <button
+                  type="button"
+                  disabled={integrationSubmitting}
+                  onClick={() => handleSaveIntegrationConfig(true)}
+                  className="px-5 py-2 rounded-full bg-slate-950 dark:bg-white text-white dark:text-slate-950 font-semibold text-xs cursor-pointer disabled:opacity-50"
+                >
+                  {integrationSubmitting ? "Saving..." : "Save & Connect"}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

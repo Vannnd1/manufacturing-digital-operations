@@ -1,6 +1,7 @@
 import db from "../db";
 import { lockForUpdate } from "../utils/dbLock";
 import { InventoryService } from "./inventory.service";
+import { IntegrationService } from "./integration.service";
 
 export class ProcurementService {
   // PR
@@ -96,7 +97,7 @@ export class ProcurementService {
 
   // PO
   static async createPO(userId: string, prId: string, supplierId: string, items: { material_id: string; quantity: number, unit_price: number }[]) {
-    return await db.transaction(async (trx) => {
+    const created = await db.transaction(async (trx) => {
       const pr = await trx("purchase_requests").where({ id: prId }).first();
       if (!pr) throw new Error("PR_NOT_FOUND");
       if (pr.status !== "Approved") throw new Error("PR_NOT_APPROVED");
@@ -134,8 +135,18 @@ export class ProcurementService {
         description: `Created PO for PR ${prId}`,
       });
 
-      return po;
+      return { po, supplierName: supplier.name };
     });
+
+    void IntegrationService.emitOperationalEvent("po_issued", {
+      po_id: created.po.id,
+      pr_id: prId,
+      supplier_id: supplierId,
+      supplier_name: created.supplierName,
+      item_count: items.length,
+    });
+
+    return created.po;
   }
 
   private static roundQty(value: number): number {
