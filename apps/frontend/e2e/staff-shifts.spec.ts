@@ -190,7 +190,7 @@ test.describe("Workforce Directory — Automatic Shift Floor Status", () => {
   });
 
   test("clicking telemetry pill opens On Floor staff view and pill stays visible when scrolling", async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.setViewportSize({ width: 1280, height: 500 });
     await page.clock.install({ time: new Date("2026-12-07T01:30:00") });
     await mockAuthAndDashboard(page, "Superuser");
 
@@ -234,5 +234,70 @@ test.describe("Workforce Directory — Automatic Shift Floor Status", () => {
     expect(afterScroll).not.toBeNull();
     expect(afterScroll!.y).toBeGreaterThanOrEqual(64);
     expect(afterScroll!.y).toBeLessThan(150);
+  });
+
+  test("allows authorized roles to add a new staff member and reset roster to defaults", async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-12-06T09:00:00") });
+    await mockAuthAndDashboard(page, "Manager");
+
+    await page.goto("/staff");
+
+    const telemetryPill = page.getByLabel("Live floor telemetry");
+    await expect(telemetryPill).toContainText("18 on the floor");
+    await expect(page.getByRole("button", { name: /All Personnel \(25\)/i })).toBeVisible();
+
+    await page.getByRole("button", { name: "Add Staff" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add New Staff Member" });
+    await expect(dialog).toBeVisible();
+
+    // 1. Validation: submitting empty form shows error
+    await dialog.getByRole("button", { name: "Add Staff Member" }).click();
+    await expect(
+      dialog.getByText("Name, Employee ID, Role, Work Center, Shift, Location, and Tenure are required.")
+    ).toBeVisible();
+
+    // 2. Duplicate Employee ID check
+    await dialog.getByPlaceholder("Full Name").fill("Rina Kusuma");
+    await dialog.getByPlaceholder("PMI-XXX-000").fill("PMI-AC-002");
+    await dialog.getByPlaceholder("Role / Position").fill("HVAC Assembly Technician");
+    await dialog.locator("select").nth(0).selectOption("AC Manufacturing");
+    await dialog.locator("select").nth(1).selectOption("Shift 1 (07:00 – 15:30 WIB)");
+    await dialog.getByPlaceholder("Work Center").fill("WC-AC-04 · Final Leak Test");
+    await dialog.getByPlaceholder("Plant / Bay Location").fill("Line 1 · Bay B");
+    await dialog.getByPlaceholder("e.g. 3.5 yrs").fill("1.0 yrs");
+    await dialog.getByRole("button", { name: "Add Staff Member" }).click();
+    await expect(
+      dialog.getByText('Employee ID "PMI-AC-002" is already assigned to another staff member.')
+    ).toBeVisible();
+
+    // 3. Submit valid new staff member
+    await dialog.getByPlaceholder("PMI-XXX-000").fill("PMI-AC-026");
+    await dialog
+      .getByPlaceholder("ISO 9001 Lead Auditor, Six Sigma Green Belt")
+      .fill("Refrigerant Handling License");
+    await dialog
+      .getByPlaceholder("CNC Tube Bending, Line Balancing")
+      .fill("Helium Leak Testing, Brazing");
+    await dialog.getByRole("button", { name: "Add Staff Member" }).click();
+
+    await expect(dialog).not.toBeVisible();
+    await expect(page.getByRole("button", { name: /All Personnel \(26\)/i })).toBeVisible();
+    await expect(telemetryPill).toContainText("19 on the floor");
+
+    const newRow = page.locator("tbody tr", { hasText: "Rina Kusuma" });
+    await expect(newRow).toContainText("PMI-AC-026");
+    await expect(newRow).toContainText("On Floor");
+    await expect(newRow).toContainText("Shift 1 (07:00 – 15:30 WIB)");
+
+    // 4. Persists across reload
+    await page.reload();
+    await expect(page.getByRole("button", { name: /All Personnel \(26\)/i })).toBeVisible();
+    await expect(page.locator("tbody tr", { hasText: "Rina Kusuma" })).toBeVisible();
+
+    // 5. Reset Roster restores factory default 25 staff
+    await page.getByRole("button", { name: "Reset Roster" }).click();
+    await expect(page.getByRole("button", { name: /All Personnel \(25\)/i })).toBeVisible();
+    await expect(page.locator("tbody tr", { hasText: "Rina Kusuma" })).toHaveCount(0);
+    await expect(telemetryPill).toContainText("18 on the floor");
   });
 });

@@ -15,6 +15,7 @@ import {
   Award,
   X,
   UserCheck,
+  UserPlus,
   Pencil
 } from "lucide-react";
 import { PageHeader, Card, Button, Input, STICKY_ACTION_TH, STICKY_ACTION_TD } from "../components/ui";
@@ -109,11 +110,289 @@ const VALID_STAFF_TABS: ReadonlySet<string> = new Set([
   "offfloor",
 ]);
 
+function buildEmptyProfileForm(): ProfileFormState {
+  return {
+    name: "",
+    employeeId: "",
+    role: "",
+    department: STAFF_DEPARTMENTS[0],
+    shiftPreset: SHIFT_PRESETS[0],
+    customShift: "",
+    workCenter: "",
+    location: "",
+    tenure: "0.1 yrs",
+    badge: "",
+    certificationsText: "",
+    skillsText: "",
+  };
+}
+
+function parseProfileForm(
+  form: ProfileFormState,
+  existingStaff: StaffMember[],
+  excludeMemberId?: string
+): { error: string } | {
+  data: {
+    name: string;
+    employeeId: string;
+    role: string;
+    department: StaffDepartment;
+    shift: string;
+    workCenter: string;
+    location: string;
+    tenure: string;
+    badge: StaffMember["badge"];
+    certifications: string[];
+    skills: string[];
+  };
+} {
+  const effectiveShift =
+    form.shiftPreset === "__custom__" ? form.customShift.trim() : form.shiftPreset;
+  const cleanName = form.name.trim();
+  const cleanEmployeeId = form.employeeId.trim();
+  const cleanRole = form.role.trim();
+  const cleanWorkCenter = form.workCenter.trim();
+  const cleanLocation = form.location.trim();
+  const cleanTenure = form.tenure.trim();
+
+  if (
+    !cleanName ||
+    !cleanEmployeeId ||
+    !cleanRole ||
+    !cleanWorkCenter ||
+    !effectiveShift ||
+    !cleanLocation ||
+    !cleanTenure
+  ) {
+    return {
+      error: "Name, Employee ID, Role, Work Center, Shift, Location, and Tenure are required.",
+    };
+  }
+
+  const normalizedId = cleanEmployeeId.toLowerCase();
+  const duplicate = existingStaff.some(
+    (m) => m.id !== excludeMemberId && m.employeeId.trim().toLowerCase() === normalizedId
+  );
+  if (duplicate) {
+    return { error: `Employee ID "${cleanEmployeeId}" is already assigned to another staff member.` };
+  }
+
+  const parseTags = (raw: string) =>
+    raw
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+  return {
+    data: {
+      name: cleanName,
+      employeeId: cleanEmployeeId,
+      role: cleanRole,
+      department: form.department,
+      shift: effectiveShift,
+      workCenter: cleanWorkCenter,
+      location: cleanLocation,
+      tenure: cleanTenure,
+      badge: form.badge || undefined,
+      certifications: parseTags(form.certificationsText),
+      skills: parseTags(form.skillsText),
+    },
+  };
+}
+
+function StaffProfileFields({
+  form,
+  onChange,
+  error,
+}: {
+  form: ProfileFormState;
+  onChange: (next: ProfileFormState) => void;
+  error: string | null;
+}) {
+  return (
+    <>
+      {error && (
+        <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-medium">
+          {error}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+            Full Name
+          </label>
+          <Input
+            value={form.name}
+            onChange={(e) => onChange({ ...form, name: e.target.value })}
+            placeholder="Full Name"
+            className="text-xs py-1.5"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+            Employee ID
+          </label>
+          <Input
+            value={form.employeeId}
+            onChange={(e) => onChange({ ...form, employeeId: e.target.value })}
+            placeholder="PMI-XXX-000"
+            className="text-xs py-1.5 font-mono"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+            Role / Job Title
+          </label>
+          <Input
+            value={form.role}
+            onChange={(e) => onChange({ ...form, role: e.target.value })}
+            placeholder="Role / Position"
+            className="text-xs py-1.5"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+            Department
+          </label>
+          <select
+            value={form.department}
+            onChange={(e) =>
+              onChange({
+                ...form,
+                department: e.target.value as StaffDepartment,
+              })
+            }
+            className="w-full px-3 py-1.5 text-xs font-medium bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-1 focus:ring-slate-400"
+          >
+            {STAFF_DEPARTMENTS.map((dept) => (
+              <option key={dept} value={dept}>
+                {dept}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+            Shift Schedule
+          </label>
+          <select
+            value={form.shiftPreset}
+            onChange={(e) => onChange({ ...form, shiftPreset: e.target.value })}
+            className="w-full px-3 py-1.5 text-xs font-medium bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-1 focus:ring-slate-400"
+          >
+            {SHIFT_PRESETS.map((preset) => (
+              <option key={preset} value={preset}>
+                {preset}
+              </option>
+            ))}
+            <option value="__custom__">Custom Schedule...</option>
+          </select>
+          {form.shiftPreset === "__custom__" && (
+            <Input
+              value={form.customShift}
+              onChange={(e) => onChange({ ...form, customShift: e.target.value })}
+              placeholder="e.g. Shift 1 (07:00 – 15:30 WIB)"
+              className="text-xs py-1.5 mt-1"
+            />
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+            Work Center / Station
+          </label>
+          <Input
+            value={form.workCenter}
+            onChange={(e) => onChange({ ...form, workCenter: e.target.value })}
+            placeholder="Work Center"
+            className="text-xs py-1.5"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+            Facility Location
+          </label>
+          <Input
+            value={form.location}
+            onChange={(e) => onChange({ ...form, location: e.target.value })}
+            placeholder="Plant / Bay Location"
+            className="text-xs py-1.5"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+              Tenure
+            </label>
+            <Input
+              value={form.tenure}
+              onChange={(e) => onChange({ ...form, tenure: e.target.value })}
+              placeholder="e.g. 3.5 yrs"
+              className="text-xs py-1.5"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+              Badge
+            </label>
+            <select
+              value={form.badge}
+              onChange={(e) =>
+                onChange({
+                  ...form,
+                  badge: e.target.value as ProfileFormState["badge"],
+                })
+              }
+              className="w-full px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-1 focus:ring-slate-400"
+            >
+              <option value="">None</option>
+              <option value="You">You</option>
+              <option value="Part-time">Part-time</option>
+              <option value="Contractor">Contractor</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-1">
+        <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+          Safety Licenses & Certifications (comma-separated)
+        </label>
+        <Input
+          value={form.certificationsText}
+          onChange={(e) => onChange({ ...form, certificationsText: e.target.value })}
+          placeholder="ISO 9001 Lead Auditor, Six Sigma Green Belt"
+          className="text-xs py-1.5"
+        />
+      </div>
+
+      <div className="space-y-1">
+        <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
+          Technical Competencies & Skills (comma-separated)
+        </label>
+        <Input
+          value={form.skillsText}
+          onChange={(e) => onChange({ ...form, skillsText: e.target.value })}
+          placeholder="CNC Tube Bending, Line Balancing"
+          className="text-xs py-1.5"
+        />
+      </div>
+    </>
+  );
+}
+
 export function Staff() {
   const { user } = useAuthStore();
   const { canEdit } = usePermissionsStore();
   const canEditStaff = canEdit(user?.role, "Staff & Shifts");
-  const { staff, updateStatus, updateProfile, syncCurrentUser, resetStaff } = useStaffStore();
+  const { staff, addStaff, updateStatus, updateProfile, syncCurrentUser, resetStaff } = useStaffStore();
   const { time } = useLiveTime();
   const minuteKey = Math.floor(time.getTime() / 60000);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -134,6 +413,9 @@ export function Staff() {
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState<ProfileFormState | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [addStaffOpen, setAddStaffOpen] = useState(false);
+  const [newStaffForm, setNewStaffForm] = useState<ProfileFormState>(() => buildEmptyProfileForm());
+  const [newStaffError, setNewStaffError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -194,47 +476,37 @@ export function Staff() {
     e.preventDefault();
     if (!resolvedViewingProfile || !profileForm) return;
 
-    const effectiveShift =
-      profileForm.shiftPreset === "__custom__"
-        ? profileForm.customShift.trim()
-        : profileForm.shiftPreset;
-
-    if (
-      !profileForm.name.trim() ||
-      !profileForm.employeeId.trim() ||
-      !profileForm.role.trim() ||
-      !profileForm.workCenter.trim() ||
-      !effectiveShift ||
-      !profileForm.location.trim() ||
-      !profileForm.tenure.trim()
-    ) {
-      setProfileError("Name, Employee ID, Role, Work Center, Shift, Location, and Tenure are required.");
+    const parsed = parseProfileForm(profileForm, staff, resolvedViewingProfile.id);
+    if ("error" in parsed) {
+      setProfileError(parsed.error);
       return;
     }
 
-    const parseTags = (raw: string) =>
-      raw
-        .split(",")
-        .map((item) => item.trim())
-        .filter(Boolean);
-
-    updateProfile(resolvedViewingProfile.id, {
-      name: profileForm.name.trim(),
-      employeeId: profileForm.employeeId.trim(),
-      role: profileForm.role.trim(),
-      department: profileForm.department,
-      shift: effectiveShift,
-      workCenter: profileForm.workCenter.trim(),
-      location: profileForm.location.trim(),
-      tenure: profileForm.tenure.trim(),
-      badge: profileForm.badge || undefined,
-      certifications: parseTags(profileForm.certificationsText),
-      skills: parseTags(profileForm.skillsText),
-    });
+    updateProfile(resolvedViewingProfile.id, parsed.data);
 
     setIsEditingProfile(false);
     setProfileError(null);
-    showToast(`Profile updated for ${profileForm.name.trim()}.`);
+    showToast(`Profile updated for ${parsed.data.name}.`);
+  };
+
+  const openAddStaffModal = () => {
+    setNewStaffForm(buildEmptyProfileForm());
+    setNewStaffError(null);
+    setAddStaffOpen(true);
+  };
+
+  const handleCreateStaff = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = parseProfileForm(newStaffForm, staff);
+    if ("error" in parsed) {
+      setNewStaffError(parsed.error);
+      return;
+    }
+
+    const created = addStaff(parsed.data);
+    setAddStaffOpen(false);
+    setNewStaffError(null);
+    showToast(`Added ${created.name} (${created.employeeId}) to workforce directory.`);
   };
 
   const filteredStaff = useMemo(() => {
@@ -339,7 +611,7 @@ export function Staff() {
         description="Monitor staff attendance, shift assignments, active shop-floor work centers, and technical competencies."
         action={
           canEditStaff ? (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center flex-wrap gap-2">
               <Button
                 variant="secondary"
                 onClick={resetStaff}
@@ -351,12 +623,21 @@ export function Staff() {
               </Button>
 
               <Button
-                variant="primary"
+                variant="secondary"
                 onClick={() => setEditingMember(resolvedStaff[0])}
                 className="gap-1.5 text-xs font-semibold"
               >
                 <UserCheck className="w-4 h-4" />
                 <span>Update Attendance</span>
+              </Button>
+
+              <Button
+                variant="primary"
+                onClick={openAddStaffModal}
+                className="gap-1.5 text-xs font-semibold"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>Add Staff</span>
               </Button>
             </div>
           ) : null
@@ -1145,193 +1426,11 @@ export function Staff() {
 
             {isEditingProfile && canEditStaff && profileForm ? (
               <form onSubmit={handleSaveProfile} className="space-y-3 text-xs">
-                {profileError && (
-                  <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-medium">
-                    {profileError}
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
-                      Full Name
-                    </label>
-                    <Input
-                      value={profileForm.name}
-                      onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
-                      placeholder="Full Name"
-                      className="text-xs py-1.5"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
-                      Employee ID
-                    </label>
-                    <Input
-                      value={profileForm.employeeId}
-                      onChange={(e) => setProfileForm({ ...profileForm, employeeId: e.target.value })}
-                      placeholder="PMI-XXX-000"
-                      className="text-xs py-1.5 font-mono"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
-                      Role / Job Title
-                    </label>
-                    <Input
-                      value={profileForm.role}
-                      onChange={(e) => setProfileForm({ ...profileForm, role: e.target.value })}
-                      placeholder="Role / Position"
-                      className="text-xs py-1.5"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
-                      Department
-                    </label>
-                    <select
-                      value={profileForm.department}
-                      onChange={(e) =>
-                        setProfileForm({
-                          ...profileForm,
-                          department: e.target.value as StaffDepartment,
-                        })
-                      }
-                      className="w-full px-3 py-1.5 text-xs font-medium bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-1 focus:ring-slate-400"
-                    >
-                      {STAFF_DEPARTMENTS.map((dept) => (
-                        <option key={dept} value={dept}>
-                          {dept}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
-                      Shift Schedule
-                    </label>
-                    <select
-                      value={profileForm.shiftPreset}
-                      onChange={(e) =>
-                        setProfileForm({ ...profileForm, shiftPreset: e.target.value })
-                      }
-                      className="w-full px-3 py-1.5 text-xs font-medium bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-1 focus:ring-slate-400"
-                    >
-                      {SHIFT_PRESETS.map((preset) => (
-                        <option key={preset} value={preset}>
-                          {preset}
-                        </option>
-                      ))}
-                      <option value="__custom__">Custom Schedule...</option>
-                    </select>
-                    {profileForm.shiftPreset === "__custom__" && (
-                      <Input
-                        value={profileForm.customShift}
-                        onChange={(e) =>
-                          setProfileForm({ ...profileForm, customShift: e.target.value })
-                        }
-                        placeholder="e.g. Shift 1 (07:00 – 15:30 WIB)"
-                        className="text-xs py-1.5 mt-1"
-                      />
-                    )}
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
-                      Work Center / Station
-                    </label>
-                    <Input
-                      value={profileForm.workCenter}
-                      onChange={(e) =>
-                        setProfileForm({ ...profileForm, workCenter: e.target.value })
-                      }
-                      placeholder="Work Center"
-                      className="text-xs py-1.5"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
-                      Facility Location
-                    </label>
-                    <Input
-                      value={profileForm.location}
-                      onChange={(e) =>
-                        setProfileForm({ ...profileForm, location: e.target.value })
-                      }
-                      placeholder="Plant / Bay Location"
-                      className="text-xs py-1.5"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
-                        Tenure
-                      </label>
-                      <Input
-                        value={profileForm.tenure}
-                        onChange={(e) =>
-                          setProfileForm({ ...profileForm, tenure: e.target.value })
-                        }
-                        placeholder="e.g. 3.5 yrs"
-                        className="text-xs py-1.5"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
-                        Badge
-                      </label>
-                      <select
-                        value={profileForm.badge}
-                        onChange={(e) =>
-                          setProfileForm({
-                            ...profileForm,
-                            badge: e.target.value as ProfileFormState["badge"],
-                          })
-                        }
-                        className="w-full px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-1 focus:ring-slate-400"
-                      >
-                        <option value="">None</option>
-                        <option value="You">You</option>
-                        <option value="Part-time">Part-time</option>
-                        <option value="Contractor">Contractor</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
-                    Safety Licenses & Certifications (comma-separated)
-                  </label>
-                  <Input
-                    value={profileForm.certificationsText}
-                    onChange={(e) =>
-                      setProfileForm({ ...profileForm, certificationsText: e.target.value })
-                    }
-                    placeholder="ISO 9001 Lead Auditor, Six Sigma Green Belt"
-                    className="text-xs py-1.5"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-500 dark:text-stone-400 uppercase tracking-wide block">
-                    Technical Competencies & Skills (comma-separated)
-                  </label>
-                  <Input
-                    value={profileForm.skillsText}
-                    onChange={(e) =>
-                      setProfileForm({ ...profileForm, skillsText: e.target.value })
-                    }
-                    placeholder="CNC Tube Bending, Line Balancing"
-                    className="text-xs py-1.5"
-                  />
-                </div>
+                <StaffProfileFields
+                  form={profileForm}
+                  onChange={setProfileForm}
+                  error={profileError}
+                />
 
                 <div className="pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center justify-end gap-2">
                   <Button
@@ -1468,6 +1567,68 @@ export function Staff() {
                 </div>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal 3: Add Staff Member Modal ── */}
+      {addStaffOpen && canEditStaff && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-staff-modal-title"
+            className="bg-white dark:bg-[#18181B] border border-stone-200 dark:border-stone-800 rounded-2xl max-w-lg w-full shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-start justify-between border-b border-stone-100 dark:border-stone-800 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full brand-bg flex items-center justify-center shrink-0">
+                  <UserPlus className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3
+                    id="add-staff-modal-title"
+                    className="font-bold text-slate-900 dark:text-white text-base"
+                  >
+                    Add New Staff Member
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-stone-400">
+                    Register a new employee into the workforce directory and shift roster.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAddStaffOpen(false)}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-stone-200 cursor-pointer"
+                aria-label="Close add staff modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateStaff} className="space-y-3 text-xs">
+              <StaffProfileFields
+                form={newStaffForm}
+                onChange={setNewStaffForm}
+                error={newStaffError}
+              />
+
+              <div className="pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setAddStaffOpen(false)}
+                  className="text-xs font-semibold"
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" className="gap-1.5 text-xs font-semibold">
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>Add Staff Member</span>
+                </Button>
+              </div>
+            </form>
           </div>
         </div>
       )}

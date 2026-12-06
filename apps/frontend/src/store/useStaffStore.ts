@@ -78,6 +78,37 @@ export type StaffProfileUpdate = Partial<
   >
 >;
 
+export interface NewStaffInput {
+  employeeId: string;
+  name: string;
+  role: string;
+  department: StaffDepartment;
+  workCenter: string;
+  shift: string;
+  location: string;
+  tenure: string;
+  skills: string[];
+  certifications: string[];
+  badge?: "You" | "Part-time" | "Contractor";
+}
+
+const AVATAR_BG_PALETTE = [
+  "bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200",
+  "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200",
+  "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200",
+  "bg-purple-100 text-purple-800 dark:bg-purple-900/60 dark:text-purple-200",
+  "bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-200",
+  "bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200",
+] as const;
+
+function persistStaff(staff: StaffMember[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(staff));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 function computeInitials(name: string, fallback = "ST"): string {
   const initials = name
     .trim()
@@ -521,6 +552,7 @@ const DEFAULT_STAFF: StaffMember[] = [
 
 interface StaffState {
   staff: StaffMember[];
+  addStaff: (input: NewStaffInput) => StaffMember;
   updateStatus: (id: string, status: FloorStatus) => void;
   updateProfile: (id: string, updates: StaffProfileUpdate) => void;
   syncCurrentUser: (name: string, role?: string) => void;
@@ -583,13 +615,39 @@ export const useStaffStore = create<StaffState>((set) => ({
         }
         return m;
       });
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      } catch {
-        // ignore
-      }
+      persistStaff(updated);
       return { staff: updated };
     });
+  },
+  addStaff: (input) => {
+    const cleanName = input.name.trim();
+    let createdMember: StaffMember | null = null;
+    set((state) => {
+      const newMember: StaffMember = {
+        id: `st-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        employeeId: input.employeeId.trim(),
+        name: cleanName,
+        role: input.role.trim(),
+        department: input.department,
+        workCenter: input.workCenter.trim(),
+        shift: input.shift.trim(),
+        initials: computeInitials(cleanName),
+        avatarBg: AVATAR_BG_PALETTE[state.staff.length % AVATAR_BG_PALETTE.length],
+        status: "off_shift",
+        statusText: "Off Shift",
+        skills: input.skills,
+        certifications: input.certifications,
+        location: input.location.trim(),
+        tenure: input.tenure.trim(),
+        badge: input.badge,
+        profileCustomized: true,
+      };
+      createdMember = newMember;
+      const updated = [...state.staff, newMember];
+      persistStaff(updated);
+      return { staff: updated };
+    });
+    return createdMember!;
   },
   updateStatus: (id, status) => {
     const now = new Date();
@@ -625,11 +683,7 @@ export const useStaffStore = create<StaffState>((set) => ({
         }
         return member;
       });
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      } catch {
-        // ignore
-      }
+      persistStaff(updated);
       return { staff: updated };
     });
   },
@@ -665,11 +719,7 @@ export const useStaffStore = create<StaffState>((set) => ({
           profileCustomized: true,
         };
       });
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      } catch {
-        // ignore
-      }
+      persistStaff(updated);
       return { staff: updated };
     });
   },
@@ -679,7 +729,7 @@ export const useStaffStore = create<StaffState>((set) => ({
       localStorage.removeItem("mfg_staff_directory_v3");
       localStorage.removeItem("mfg_staff_directory_v4");
       localStorage.removeItem("mfg_staff_directory_v5");
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_STAFF));
+      persistStaff(DEFAULT_STAFF);
     } catch {
       // ignore
     }
