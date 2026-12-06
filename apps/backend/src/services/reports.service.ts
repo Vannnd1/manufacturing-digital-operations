@@ -636,7 +636,7 @@ export class ReportsService {
   }
 
   private static async getQualitySummaryMetrics(dateRange: { start: string | null; end: string | null }) {
-    const inspQuery = db("quality_inspections").select("pass_quantity", "fail_quantity");
+    const inspQuery = db("quality_inspections").select("id", "pass_quantity", "fail_quantity");
     if (dateRange.start) inspQuery.where("inspection_date", ">=", dateRange.start);
     if (dateRange.end) inspQuery.where("inspection_date", "<=", dateRange.end);
     const inspections = await inspQuery;
@@ -653,15 +653,29 @@ export class ReportsService {
       if (f > 0) incidents++;
     }
 
+    const inspIds = inspections.map((i) => i.id).filter(Boolean);
+    let totalDefectsRecorded = 0;
+    if (inspIds.length > 0) {
+      const defects = await db("defect_records")
+        .whereIn("inspection_id", inspIds)
+        .select("defect_reason", "quantity");
+      for (const d of defects) {
+        totalDefectsRecorded += Number(d.quantity) || 0;
+      }
+    }
+
     const totalInspected = totalPass + totalFail;
     const defectRate = totalInspected > 0 ? Number(((totalFail / totalInspected) * 100).toFixed(2)) : 0;
+    const firstPassYield = totalInspected > 0 ? Number(((totalPass / totalInspected) * 100).toFixed(2)) : 0;
 
     return {
       total_inspections: inspections.length,
       total_inspected_quantity: totalInspected,
       total_passed_quantity: totalPass,
       total_failed_quantity: totalFail,
+      total_defects_recorded: totalDefectsRecorded,
       defect_rate_percent: defectRate,
+      first_pass_yield_percent: firstPassYield,
       quality_incident_count: incidents,
     };
   }

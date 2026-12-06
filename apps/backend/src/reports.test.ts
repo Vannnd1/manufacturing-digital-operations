@@ -336,6 +336,8 @@ describe("Operational Reporting & Insights API", () => {
       expect(res.body.quality.total_inspections).toBe(1);
       expect(res.body.quality.total_inspected_quantity).toBe(95);
       expect(res.body.quality.total_failed_quantity).toBe(5);
+      expect(res.body.quality.total_defects_recorded).toBe(5);
+      expect(res.body.quality.first_pass_yield_percent).toBe(94.74);
     });
   });
 

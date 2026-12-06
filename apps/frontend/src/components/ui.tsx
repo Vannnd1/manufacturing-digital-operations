@@ -27,8 +27,8 @@ export const PageHeader = ({ title, description, badge, action, className = '' }
 );
 
 // Card (Modern Industrial: Soft rounded corners, subtle warm border, clean depth)
-export const Card = ({ children, className = '', onClick }: { children: React.ReactNode; className?: string; onClick?: () => void }) => (
-  <div onClick={onClick} className={`bg-white dark:bg-[#18181B] border border-stone-200/80 dark:border-stone-800 rounded-2xl shadow-xs transition-shadow text-slate-800 dark:text-stone-100 ${className}`}>
+export const Card = ({ children, className = '', ...props }: React.HTMLAttributes<HTMLDivElement>) => (
+  <div {...props} className={`bg-white dark:bg-[#18181B] border border-stone-200/80 dark:border-stone-800 rounded-2xl shadow-xs transition-shadow text-slate-800 dark:text-stone-100 ${className}`}>
     {children}
   </div>
 );
@@ -220,27 +220,50 @@ export const RoutePipeline = ({ steps, className = '' }: RoutePipelineProps) => 
 // Semicircular Industrial Gauge Meter
 interface GaugeMeterProps {
   value: number; // 0 - 100
+  displayValue?: string;
   title: string;
   target?: number;
-  subtitle?: string;
+  warningThreshold?: number;
+  color?: string;
+  subtitle?: React.ReactNode;
   className?: string;
 }
 
-export const GaugeMeter = ({ value, title, target = 95, subtitle, className = '' }: GaugeMeterProps) => {
-  const clamped = Math.max(0, Math.min(100, Math.round(Number(value) || 0)));
+export const GaugeMeter = ({
+  value,
+  displayValue,
+  title,
+  target = 95,
+  warningThreshold,
+  color: explicitColor,
+  subtitle,
+  className = '',
+}: GaugeMeterProps) => {
+  const numericValue = Math.max(0, Number(value) || 0);
+  const clamped = Math.min(100, numericValue);
   const radius = 52;
   const arcLength = Math.PI * radius; // ~163.36
   const strokeDashoffset = arcLength * (1 - clamped / 100);
 
-  // Status colors: >= target: Emerald green (#059669), >= target - 10: Warm Amber (#D97706), else: Crimson (#DC2626)
-  const color = clamped >= target ? '#059669' : clamped >= target - 10 ? '#d97706' : '#dc2626';
+  const warnAt = warningThreshold ?? target - 10;
+  const color =
+    explicitColor ??
+    (numericValue >= target ? '#059669' : numericValue >= warnAt ? '#d97706' : '#dc2626');
+
+  const formattedDisplay =
+    displayValue ??
+    (Number.isInteger(Math.round(numericValue * 10) / 10)
+      ? `${Math.round(numericValue)}%`
+      : `${numericValue.toFixed(1)}%`);
 
   return (
     <div className={`flex flex-col items-center select-none ${className}`}>
-      <div className="relative w-48 h-28 flex items-end justify-center">
-        <svg 
-          className="w-48 h-28 overflow-visible" 
+      <div className="relative w-52 sm:w-56 h-28 sm:h-32 flex items-end justify-center">
+        <svg
+          className="w-full h-full overflow-visible"
           viewBox="0 0 130 75"
+          role="img"
+          aria-label={`${title}: ${formattedDisplay}${target > 0 && target < 100 ? `, Target ${target}%` : ''}`}
         >
           {/* Background track arc (180 degrees semicircle) */}
           <path
@@ -251,27 +274,6 @@ export const GaugeMeter = ({ value, title, target = 95, subtitle, className = ''
             strokeLinecap="round"
           />
 
-          {/* Target indicator tick (if specified) */}
-          {target > 0 && target < 100 && (() => {
-            const angle = Math.PI * (1 - target / 100);
-            const tx1 = 65 + 46 * Math.cos(angle);
-            const ty1 = 65 - 46 * Math.sin(angle);
-            const tx2 = 65 + 58 * Math.cos(angle);
-            const ty2 = 65 - 58 * Math.sin(angle);
-            return (
-              <line
-                key="target-tick"
-                x1={tx1}
-                y1={ty1}
-                x2={tx2}
-                y2={ty2}
-                className="stroke-slate-400 dark:stroke-stone-600"
-                strokeWidth="2"
-                strokeDasharray="2 1"
-              />
-            );
-          })()}
-
           {/* Active progress arc */}
           <path
             d="M 13,65 A 52,52 0 0,1 117,65"
@@ -281,16 +283,52 @@ export const GaugeMeter = ({ value, title, target = 95, subtitle, className = ''
             strokeLinecap="round"
             strokeDasharray={arcLength}
             strokeDashoffset={strokeDashoffset}
+            data-testid="gauge-progress-arc"
             style={{ transition: "stroke-dashoffset 0.8s ease-out, stroke 0.4s ease" }}
           />
+
+          {/* Target indicator tick rendered above progress arc so it stays visible past target */}
+          {target > 0 && target < 100 && (() => {
+            const angle = Math.PI * (1 - target / 100);
+            const tx1 = 65 + 45 * Math.cos(angle);
+            const ty1 = 65 - 45 * Math.sin(angle);
+            const tx2 = 65 + 59 * Math.cos(angle);
+            const ty2 = 65 - 59 * Math.sin(angle);
+            return (
+              <g data-testid="gauge-target-marker">
+                <title>{`Target: ${target}%`}</title>
+                <line
+                  x1={tx1}
+                  y1={ty1}
+                  x2={tx2}
+                  y2={ty2}
+                  className="stroke-white dark:stroke-[#18181B]"
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                />
+                <line
+                  x1={tx1}
+                  y1={ty1}
+                  x2={tx2}
+                  y2={ty2}
+                  className="stroke-slate-700 dark:stroke-stone-200"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                />
+              </g>
+            );
+          })()}
         </svg>
 
         {/* Center numerical readout & title */}
         <div className="absolute bottom-1.5 flex flex-col items-center text-center">
-          <span className="text-2xl font-bold font-mono tracking-tight text-slate-900 dark:text-stone-100 leading-none">
-            {clamped}%
+          <span
+            data-testid="gauge-value"
+            className="text-3xl sm:text-4xl font-bold font-mono tracking-tight text-slate-900 dark:text-stone-100 leading-none tabular-nums"
+          >
+            {formattedDisplay}
           </span>
-          <span className="text-[11px] text-slate-500 dark:text-stone-400 font-semibold mt-1">
+          <span className="text-[11px] text-slate-500 dark:text-stone-400 font-semibold uppercase tracking-wider mt-1.5">
             {title}
           </span>
         </div>
@@ -298,9 +336,9 @@ export const GaugeMeter = ({ value, title, target = 95, subtitle, className = ''
 
       {/* Subtitle / breakdown label */}
       {subtitle && (
-        <p className="text-xs text-slate-400 dark:text-stone-500 mt-2.5 text-center font-medium max-w-xs">
+        <div className="text-xs text-slate-500 dark:text-stone-400 mt-3 text-center font-medium max-w-xs">
           {subtitle}
-        </p>
+        </div>
       )}
     </div>
   );

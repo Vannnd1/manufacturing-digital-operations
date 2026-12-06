@@ -18,8 +18,8 @@ import {
   Table,
   Th,
   Td,
-  GaugeMeter,
 } from "../components/ui";
+import { ManufacturingKpiDashboard } from "../components/ManufacturingKpiDashboard";
 import {
   Download,
   Calendar,
@@ -343,31 +343,7 @@ export function Reports() {
           </div>
 
           {/* Industrial Performance Gauges */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <Card className="p-6 flex flex-col items-center justify-center bg-white border border-stone-200/80 rounded-2xl shadow-xs">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">
-                Production Floor Yield
-              </span>
-              <GaugeMeter 
-                value={Number(summaryData.production?.yield_rate_percent) || 0}
-                title="Yield Rate"
-                target={95}
-                subtitle={`${summaryData.production?.total_actual_quantity ?? 0} actual / ${summaryData.production?.total_planned_quantity ?? 0} planned units`}
-              />
-            </Card>
-
-            <Card className="p-6 flex flex-col items-center justify-center bg-white border border-stone-200/80 rounded-2xl shadow-xs">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">
-                Quality First-Pass Yield
-              </span>
-              <GaugeMeter 
-                value={Math.max(0, 100 - (Number(summaryData.quality?.defect_rate_percent) || 0))}
-                title="Pass Rate"
-                target={98}
-                subtitle={`${summaryData.quality?.total_failed_quantity ?? 0} defects recorded across ${summaryData.quality?.total_inspected_quantity ?? 0} inspected units`}
-              />
-            </Card>
-          </div>
+          <ManufacturingKpiDashboard summaryData={summaryData} />
 
           {/* Quick Actions / Jump to Detail */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

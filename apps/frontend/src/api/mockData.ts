@@ -1469,7 +1469,9 @@ export class MockDataStore {
         total_inspected_quantity: qualReport.summary.total_inspected_quantity,
         total_passed_quantity: qualReport.summary.total_passed_quantity,
         total_failed_quantity: qualReport.summary.total_failed_quantity,
+        total_defects_recorded: qualReport.summary.total_defects_recorded,
         defect_rate_percent: qualReport.summary.defect_rate_percent,
+        first_pass_yield_percent: qualReport.summary.first_pass_yield_percent,
         quality_incident_count: qualReport.summary.recent_incident_count,
       },
     };
@@ -1640,6 +1642,8 @@ export class MockDataStore {
 
     const totalInspected = totalPass + totalFail;
     const defectRate = totalInspected > 0 ? Number(((totalFail / totalInspected) * 100).toFixed(2)) : 0;
+    const firstPassYield = totalInspected > 0 ? Number(((totalPass / totalInspected) * 100).toFixed(2)) : 0;
+    const totalDefectsRecorded = Object.values(defectTotals).reduce((sum, item) => sum + item.quantity, 0);
 
     const defectBreakdown = Object.entries(defectTotals)
       .map(([reason, vals]) => ({
@@ -1657,7 +1661,9 @@ export class MockDataStore {
         total_inspected_quantity: totalInspected,
         total_passed_quantity: totalPass,
         total_failed_quantity: totalFail,
+        total_defects_recorded: totalDefectsRecorded,
         defect_rate_percent: defectRate,
+        first_pass_yield_percent: firstPassYield,
         recent_incident_count: inspections.filter((i) => i.fail_quantity > 0).length,
       },
       defect_breakdown: defectBreakdown,
