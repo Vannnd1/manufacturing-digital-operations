@@ -188,4 +188,51 @@ test.describe("Workforce Directory — Automatic Shift Floor Status", () => {
     await page.reload();
     await expect(page.locator("tbody tr", { hasText: "Felix Wagner Sr." })).toContainText("PMI-AC-902");
   });
+
+  test("clicking telemetry pill opens On Floor staff view and pill stays visible when scrolling", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.clock.install({ time: new Date("2026-12-07T01:30:00") });
+    await mockAuthAndDashboard(page, "Superuser");
+
+    await page.goto("/");
+
+    const telemetryPill = page.getByLabel("Live floor telemetry");
+    await expect(telemetryPill).toBeVisible();
+    await expect(telemetryPill).toContainText("3 on the floor");
+
+    // Clicking the telemetry pill navigates to /staff?tab=present
+    await telemetryPill.click();
+    await expect(page).toHaveURL(/\/staff\?tab=present/);
+
+    // Only the 3 On Floor staff members should be shown in the filtered table
+    const rows = page.locator("tbody tr");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toContainText("On Floor");
+
+    // Switch to All Personnel tab so page is tall enough to scroll
+    await page.getByRole("button", { name: /All Personnel/i }).click();
+    await expect(page).toHaveURL("/staff");
+
+    const beforeScroll = await telemetryPill.boundingBox();
+    expect(beforeScroll).not.toBeNull();
+
+    // Scroll the main content container down
+    await page.evaluate(() => {
+      const scroller = document.querySelector("main > div.overflow-y-auto");
+      if (scroller) scroller.scrollTop = 600;
+    });
+
+    const scrolledTop = await page.evaluate(() => {
+      const scroller = document.querySelector("main > div.overflow-y-auto");
+      return scroller ? scroller.scrollTop : 0;
+    });
+    expect(scrolledTop).toBeGreaterThan(200);
+
+    // Telemetry pill remains pinned inside the visible viewport below the top header
+    await expect(telemetryPill).toBeVisible();
+    const afterScroll = await telemetryPill.boundingBox();
+    expect(afterScroll).not.toBeNull();
+    expect(afterScroll!.y).toBeGreaterThanOrEqual(64);
+    expect(afterScroll!.y).toBeLessThan(150);
+  });
 });

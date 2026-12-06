@@ -1,6 +1,9 @@
 import { useMemo } from "react";
+import { Link } from "react-router-dom";
 import { useLiveTime } from "../utils/useLiveTime";
 import { useStaffStore } from "../store/useStaffStore";
+import { useAuthStore } from "../store/useAuthStore";
+import { usePermissionsStore } from "../store/usePermissionsStore";
 import { resolveStaffFloorStatus } from "../utils/shiftStatus";
 
 /**
@@ -9,11 +12,15 @@ import { resolveStaffFloorStatus } from "../utils/shiftStatus";
  * 1. Live system clock with pulsing active indicator (e.g. "3:15 PM")
  * 2. Active shop floor operator staffing ("5 on the floor")
  * 3. Assembly execution health ("4 on track · 1 behind")
- * 4. Operational progress meter bar (amber)
+ * 4. Operational progress meter bar (brand accent)
+ * Clicking navigates directly to On-Floor Staff & Shifts when the user has access.
  */
 export function LiveTelemetryPill({ className = "" }: { className?: string }) {
   const { time, formattedShort } = useLiveTime();
   const staff = useStaffStore((s) => s.staff);
+  const user = useAuthStore((s) => s.user);
+  const canAccess = usePermissionsStore((s) => s.canAccess);
+  const canOpenStaff = canAccess(user?.role, "Staff & Shifts");
   const minuteKey = Math.floor(time.getTime() / 60000);
 
   // Compute active on-floor staff count based on live shift schedule
@@ -27,11 +34,10 @@ export function LiveTelemetryPill({ className = "" }: { className?: string }) {
   const progressPercent =
     presentCount > 0 ? Math.min(100, Math.round((onTrackCount / presentCount) * 100)) : 0;
 
-  return (
-    <div
-      aria-label="Live floor telemetry"
-      className={`inline-flex items-center gap-2.5 sm:gap-3 px-3.5 py-1.5 bg-white dark:bg-[#18181B] border border-stone-200/90 dark:border-stone-800 rounded-full shadow-2xs text-xs transition-colors shrink-0 ${className}`}
-    >
+  const baseClassName = `inline-flex items-center gap-2.5 sm:gap-3 px-3.5 py-1.5 bg-white/95 dark:bg-[#18181B]/95 backdrop-blur-md border border-stone-200/90 dark:border-stone-800 rounded-full shadow-xs text-xs transition-all shrink-0 ${className}`;
+
+  const content = (
+    <>
       {/* 1. Live Clock with Status Dot */}
       <div className="flex items-center gap-1.5 shrink-0">
         <span
@@ -71,6 +77,25 @@ export function LiveTelemetryPill({ className = "" }: { className?: string }) {
           style={{ width: `${progressPercent}%` }}
         />
       </div>
+    </>
+  );
+
+  if (canOpenStaff) {
+    return (
+      <Link
+        to="/staff?tab=present"
+        aria-label="Live floor telemetry"
+        title="View On-Floor Staff & Shifts"
+        className={`${baseClassName} hover:border-stone-300 dark:hover:border-stone-700 hover:shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/50`}
+      >
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <div aria-label="Live floor telemetry" className={baseClassName}>
+      {content}
     </div>
   );
 }

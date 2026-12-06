@@ -598,46 +598,50 @@ function MainLayout() {
 
         {/* ── Page Content Canvas (with clearance for floating dock on md screens) ── */}
         <div className="flex-1 overflow-y-auto [scrollbar-gutter:stable] bg-[#FAF9F6] dark:bg-[#0F1013] p-4 md:p-8 md:pl-20 transition-colors duration-150">
-          <div className="max-w-[1536px] mx-auto space-y-4">
-            {/* Top Operational Bar (Below Dashboard Header): Breadcrumb Rollback (Left) + Live Telemetry Clock Pill (Right) */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
-              {/* Navigation Breadcrumb */}
-              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs font-medium">
-                <Link
-                  to="/"
-                  className="text-stone-400 dark:text-stone-500 brand-hover-text hover:underline transition-colors cursor-pointer"
-                  title="Back to Dashboard"
-                >
-                  Operations
-                </Link>
-                <span className="text-stone-300 dark:text-stone-700 select-none">/</span>
+          <div className="max-w-[1536px] mx-auto">
+            {/* Navigation Breadcrumb (Top-Left, reserves height & right space for desktop telemetry pill) */}
+            <nav
+              aria-label="Breadcrumb"
+              className="flex items-center gap-1.5 text-xs font-medium min-h-[42px] sm:pr-72 pb-2 sm:pb-0"
+            >
+              <Link
+                to="/"
+                className="text-stone-400 dark:text-stone-500 brand-hover-text hover:underline transition-colors cursor-pointer"
+                title="Back to Dashboard"
+              >
+                Operations
+              </Link>
+              <span className="text-stone-300 dark:text-stone-700 select-none">/</span>
 
-                {breadcrumb.domain && breadcrumb.domain.name !== breadcrumb.current && (
-                  <>
-                    {breadcrumb.domain.isLink ? (
-                      <Link
-                        to={breadcrumb.domain.path}
-                        className="text-stone-500 dark:text-stone-400 brand-hover-text hover:underline font-semibold transition-colors cursor-pointer"
-                        title={`Back to ${breadcrumb.domain.name}`}
-                      >
-                        {breadcrumb.domain.name}
-                      </Link>
-                    ) : (
-                      <span className="text-stone-500 dark:text-stone-400 font-semibold">
-                        {breadcrumb.domain.name}
-                      </span>
-                    )}
-                    <span className="text-stone-300 dark:text-stone-700 select-none">/</span>
-                  </>
-                )}
+              {breadcrumb.domain && breadcrumb.domain.name !== breadcrumb.current && (
+                <>
+                  {breadcrumb.domain.isLink ? (
+                    <Link
+                      to={breadcrumb.domain.path}
+                      className="text-stone-500 dark:text-stone-400 brand-hover-text hover:underline font-semibold transition-colors cursor-pointer"
+                      title={`Back to ${breadcrumb.domain.name}`}
+                    >
+                      {breadcrumb.domain.name}
+                    </Link>
+                  ) : (
+                    <span className="text-stone-500 dark:text-stone-400 font-semibold">
+                      {breadcrumb.domain.name}
+                    </span>
+                  )}
+                  <span className="text-stone-300 dark:text-stone-700 select-none">/</span>
+                </>
+              )}
 
-                <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white tracking-tight">
-                  {breadcrumb.current}
-                </span>
-              </nav>
+              <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white tracking-tight">
+                {breadcrumb.current}
+              </span>
+            </nav>
 
-              {/* Live Operational Shift Clock & Floor Telemetry Capsule */}
-              <LiveTelemetryPill />
+            {/* Sticky Live Operational Shift Clock & Floor Telemetry Capsule (Follows Scroll) */}
+            <div className="sticky top-0 z-20 flex justify-end sm:-mt-[42px] mb-4 pointer-events-none">
+              <div className="pointer-events-auto">
+                <LiveTelemetryPill className="shadow-sm" />
+              </div>
             </div>
 
             <ErrorBoundary fallbackTitle="Operational Module Error">

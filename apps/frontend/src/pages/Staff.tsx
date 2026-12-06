@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import { 
   Users, 
   Building2, 
@@ -98,6 +99,16 @@ function buildProfileForm(member: StaffMember): ProfileFormState {
   };
 }
 
+type StaffTab = "all" | "present" | "shift1" | "shift2" | "shift3" | "offfloor";
+const VALID_STAFF_TABS: ReadonlySet<string> = new Set([
+  "all",
+  "present",
+  "shift1",
+  "shift2",
+  "shift3",
+  "offfloor",
+]);
+
 export function Staff() {
   const { user } = useAuthStore();
   const { canEdit } = usePermissionsStore();
@@ -105,7 +116,16 @@ export function Staff() {
   const { staff, updateStatus, updateProfile, syncCurrentUser, resetStaff } = useStaffStore();
   const { time } = useLiveTime();
   const minuteKey = Math.floor(time.getTime() / 60000);
-  const [activeTab, setActiveTab] = useState<"all" | "present" | "shift1" | "shift2" | "shift3" | "offfloor">("all");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const activeTab: StaffTab =
+    tabParam && VALID_STAFF_TABS.has(tabParam) ? (tabParam as StaffTab) : "all";
+  const setActiveTab = (tab: StaffTab) => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === "all") next.delete("tab");
+    else next.set("tab", tab);
+    setSearchParams(next, { replace: true });
+  };
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDept, setSelectedDept] = useState<string>("Everyone");
