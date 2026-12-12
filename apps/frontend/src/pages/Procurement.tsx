@@ -110,7 +110,12 @@ export function Procurement() {
         if (prRes.status === "fulfilled") setPrs(Array.isArray(prRes.value) ? prRes.value : []);
         if (poRes.status === "fulfilled") setPos(Array.isArray(poRes.value) ? poRes.value : []);
         if (prRes.status === "rejected" && poRes.status === "rejected") {
-          console.warn("Procurement data notice:", prRes.reason, poRes.reason);
+          const reason: any = prRes.reason || poRes.reason;
+          setError(
+            reason?.userMessage ||
+              reason?.response?.data?.error ||
+              "Failed to load procurement data. Please verify backend connectivity."
+          );
         }
       } catch (err: any) {
         console.warn("Procurement data notice:", err);

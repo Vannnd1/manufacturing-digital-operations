@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { BrowserRouter, Routes, Route, Link, Navigate, useLocation } from "react-router-dom";
-import { useAuthStore } from "./store/useAuthStore";
+import { useAuthStore, isSessionValid } from "./store/useAuthStore";
 import { Login } from "./pages/Login";
 import { Materials } from "./pages/Materials";
 import { Inventory } from "./pages/Inventory";
@@ -72,9 +72,18 @@ const ALERT_BADGE_STYLES: Record<
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const token = useAuthStore((state) => state.token);
+  const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
   const location = useLocation();
+  const valid = isSessionValid(token, user);
 
-  if (!token) {
+  useEffect(() => {
+    if (!valid && (token || user)) {
+      logout();
+    }
+  }, [valid, token, user, logout]);
+
+  if (!valid) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
   return <>{children}</>;

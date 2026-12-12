@@ -168,4 +168,52 @@ test.describe("Authentication & RBAC Flows", () => {
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("button", { name: "Quality", exact: true })).not.toBeVisible();
   });
+
+  test("expired JWT in localStorage is cleared and redirects to /login", async ({ page }) => {
+    await page.addInitScript(() => {
+      const header = btoa(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+      const payload = btoa(
+        JSON.stringify({
+          userId: "u-exp",
+          role: "Superuser",
+          exp: Math.floor(Date.now() / 1000) - 3600,
+        })
+      );
+      localStorage.setItem("token", `${header}.${payload}.fakesig`);
+      localStorage.setItem(
+        "user",
+        JSON.stringify({
+          id: "u-exp",
+          name: "Superuser User",
+          email: "superuser@mfg.com",
+          role: "Superuser",
+        })
+      );
+    });
+
+    await page.goto("/");
+    await expect(page).toHaveURL(/.*\/login/);
+    const storedToken = await page.evaluate(() => localStorage.getItem("token"));
+    expect(storedToken).toBeNull();
+  });
+
+  test("stale mock token in non-mock mode is cleared and redirects to /login", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("token", `demo-jwt-token-${Date.now()}`);
+      localStorage.setItem(
+        "user",
+        JSON.stringify({
+          id: "usr-super",
+          name: "Superuser User",
+          email: "superuser@mfg.com",
+          role: "Superuser",
+        })
+      );
+    });
+
+    await page.goto("/");
+    await expect(page).toHaveURL(/.*\/login/);
+    const storedToken = await page.evaluate(() => localStorage.getItem("token"));
+    expect(storedToken).toBeNull();
+  });
 });

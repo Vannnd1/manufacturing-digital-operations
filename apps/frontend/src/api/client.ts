@@ -1,36 +1,28 @@
 import axios, { type InternalAxiosRequestConfig, type AxiosResponse } from "axios";
 import { useAuthStore } from "../store/useAuthStore";
 import { handleMockRequest } from "./mockHandler";
+import { IS_MOCK_MODE, resolveApiBaseUrl } from "./env";
 
-// Use built-in standalone simulation when VITE_USE_MOCK=true, or when hosted as a
-// standalone static frontend on *.vercel.app without a configured VITE_API_URL backend.
-const isStaticVercelWithoutBackend =
-  typeof window !== "undefined" &&
-  window.location.hostname.endsWith(".vercel.app") &&
-  !import.meta.env.VITE_API_URL &&
-  import.meta.env.VITE_USE_MOCK !== "false";
-
-export const IS_MOCK_MODE =
-  import.meta.env.VITE_USE_MOCK === "true" || isStaticVercelWithoutBackend;
-
-function resolveApiBaseUrl(): string {
-  if (import.meta.env.VITE_API_URL) {
-    return import.meta.env.VITE_API_URL;
-  }
-  if (
-    typeof window !== "undefined" &&
-    window.location.hostname !== "localhost" &&
-    window.location.hostname !== "127.0.0.1"
-  ) {
-    return "/api";
-  }
-  return "http://localhost:3001/api";
-}
+export { IS_MOCK_MODE };
 
 export const apiClient = axios.create({
   baseURL: resolveApiBaseUrl(),
-  timeout: IS_MOCK_MODE ? 2000 : 15000,
+  timeout: IS_MOCK_MODE ? 2000 : 45000,
 });
+
+function isUnexpectedHtmlPayload(response: AxiosResponse): boolean {
+  if (IS_MOCK_MODE || response.config?.responseType === "blob") {
+    return false;
+  }
+  const contentType = String(response.headers?.["content-type"] || "").toLowerCase();
+  if (contentType.includes("text/html")) {
+    return true;
+  }
+  return (
+    typeof response.data === "string" &&
+    /^\s*(<!doctype\s+html|<html[\s>])/i.test(response.data)
+  );
+}
 
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   const token = useAuthStore.getState().token;
@@ -57,6 +49,15 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 
 apiClient.interceptors.response.use(
   (response) => {
+    if (isUnexpectedHtmlPayload(response)) {
+      const err: any = new Error(
+        "API endpoint returned an HTML page instead of JSON. Please verify VITE_API_URL or backend routing."
+      );
+      err.isInvalidApiResponse = true;
+      err.userMessage = err.message;
+      return Promise.reject(err);
+    }
+
     const method = (response.config?.method || "get").toLowerCase();
     const url = response.config?.url || "";
     if (method !== "get" && !url.includes("/auth/") && typeof window !== "undefined") {
@@ -74,11 +75,20 @@ apiClient.interceptors.response.use(
     }
 
     if (!error.response) {
-      error.isNetworkError = true;
-      error.userMessage = "Backend server unreachable. Please verify network connectivity and API service status.";
+      if (error.code === "ECONNABORTED") {
+        error.isTimeout = true;
+        error.userMessage =
+          "Backend server timed out while waking up. Please retry in a few seconds.";
+      } else {
+        error.isNetworkError = true;
+        error.userMessage =
+          "Backend server unreachable. Please verify network connectivity and API service status.";
+      }
     } else if (error.response.status === 401 && !isAuthEndpoint) {
       useAuthStore.getState().logout();
-      window.location.href = "/login";
+      if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+        window.location.href = "/login";
+      }
     } else if (error.response.status === 403) {
       error.userMessage = error.response.data?.error || "Access restricted: your account lacks permission for this action.";
       error.isForbidden = true;

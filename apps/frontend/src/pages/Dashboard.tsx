@@ -33,8 +33,16 @@ function formatNumber(val: number | string | null | undefined): string {
     : num.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
+function extractErrorMessage(err: any): string {
+  return (
+    err?.userMessage ||
+    err?.response?.data?.error ||
+    "Unable to load operational metrics. Please verify network connection or server status."
+  );
+}
+
 export function Dashboard() {
-  const { user } = useAuthStore();
+  const { user, logout } = useAuthStore();
   const { canAccess, canEdit } = usePermissionsStore();
   const canAccessInventory = canAccess(user?.role, "Inventory & Stock");
   const canAccessProcurement = canAccess(user?.role, "Procurement & POs");
@@ -46,6 +54,7 @@ export function Dashboard() {
   const canAccessReports = canAccess(user?.role, "Reporting & OEE");
   const [summary, setSummary] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [slowLoading, setSlowLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -61,22 +70,38 @@ export function Dashboard() {
   };
 
   useEffect(() => {
+    if (!loading) return;
+    const timer = window.setTimeout(() => setSlowLoading(true), 2500);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
+
+  const applySummaryResponse = (data: unknown): boolean => {
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      setError("Invalid operational summary response received from server.");
+      return false;
+    }
+    setSummary(data);
+    setError("");
+    setLastUpdated(new Date());
+    return true;
+  };
+
+  useEffect(() => {
     let ignore = false;
     async function load() {
       try {
         const data = await getDashboardSummary();
         if (!ignore) {
-          setSummary(data);
-          setError("");
-          setLastUpdated(new Date());
+          applySummaryResponse(data);
         }
-      } catch {
+      } catch (err: any) {
         if (!ignore) {
-          setError("Unable to load operational metrics. Please verify network connection or server status.");
+          setError(extractErrorMessage(err));
         }
       } finally {
         if (!ignore) {
           setLoading(false);
+          setSlowLoading(false);
         }
       }
     }
@@ -90,11 +115,9 @@ export function Dashboard() {
     setRefreshing(true);
     try {
       const data = await getDashboardSummary();
-      setSummary(data);
-      setError("");
-      setLastUpdated(new Date());
-    } catch {
-      setError("Unable to load operational metrics. Please verify network connection or server status.");
+      applySummaryResponse(data);
+    } catch (err: any) {
+      setError(extractErrorMessage(err));
     } finally {
       setRefreshing(false);
     }
@@ -102,45 +125,65 @@ export function Dashboard() {
 
   const handleRetry = async () => {
     setLoading(true);
+    setSlowLoading(false);
     setError("");
     try {
       const data = await getDashboardSummary();
-      setSummary(data);
-      setLastUpdated(new Date());
-    } catch {
-      setError("Unable to load operational metrics. Please verify network connection or server status.");
+      applySummaryResponse(data);
+    } catch (err: any) {
+      setError(extractErrorMessage(err));
     } finally {
       setLoading(false);
+      setSlowLoading(false);
     }
   };
 
   // Loading Skeleton State — eliminates layout shift by mimicking the dashboard layout
   if (loading) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="space-y-2">
-            <div className="h-7 w-64 bg-slate-200 rounded-none"></div>
-            <div className="h-4 w-96 bg-slate-100 rounded-none"></div>
-          </div>
-          <div className="h-8 w-36 bg-slate-200 rounded-none self-start sm:self-auto"></div>
-        </div>
-
-        {/* Skeleton KPI row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-32 bg-white border border-slate-200 p-5 flex flex-col justify-between">
-              <div className="h-4 w-28 bg-slate-200"></div>
-              <div className="h-8 w-16 bg-slate-300"></div>
-              <div className="h-3 w-36 bg-slate-100"></div>
+      <div className="space-y-6">
+        {slowLoading && (
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-xs text-amber-900 dark:text-amber-200">
+            <div className="flex items-center gap-2.5">
+              <RefreshCw className="w-4 h-4 animate-spin shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>
+                Connecting to operations server… If the backend was idle, waking it up may take 20–40 seconds.
+              </span>
             </div>
-          ))}
-        </div>
+            <button
+              type="button"
+              onClick={logout}
+              className="text-xs font-semibold underline underline-offset-2 text-amber-800 dark:text-amber-300 hover:text-amber-950 self-start sm:self-auto shrink-0 cursor-pointer"
+            >
+              Sign Out
+            </button>
+          </div>
+        )}
+        <div className="space-y-6 animate-pulse">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="space-y-2">
+              <div className="h-7 w-64 bg-slate-200 rounded-none"></div>
+              <div className="h-4 w-96 bg-slate-100 rounded-none"></div>
+            </div>
+            <div className="h-8 w-36 bg-slate-200 rounded-none self-start sm:self-auto"></div>
+          </div>
 
-        {/* Skeleton Detail Tables row */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="h-72 bg-white border border-slate-200 p-4"></div>
-          <div className="h-72 bg-white border border-slate-200 p-4"></div>
+          {/* Skeleton KPI row */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-32 bg-white border border-slate-200 p-5 flex flex-col justify-between">
+                <div className="h-4 w-28 bg-slate-200"></div>
+                <div className="h-8 w-16 bg-slate-300"></div>
+                <div className="h-3 w-36 bg-slate-100"></div>
+              </div>
+            ))}
+          </div>
+
+          {/* Skeleton Detail Tables row */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="h-72 bg-white border border-slate-200 p-4"></div>
+            <div className="h-72 bg-white border border-slate-200 p-4"></div>
+          </div>
         </div>
       </div>
     );
@@ -160,14 +203,22 @@ export function Dashboard() {
           </div>
           <h2 className="text-base font-bold text-slate-900 mb-2">Failed to Load Dashboard Data</h2>
           <p className="text-sm text-slate-600 mb-6">{error}</p>
-          <Button 
-            onClick={handleRetry} 
-            variant="primary"
-            className="inline-flex items-center gap-2"
-          >
-            <RefreshCw className="w-4 h-4" />
-            <span>Retry Connection</span>
-          </Button>
+          <div className="flex items-center justify-center gap-3">
+            <Button 
+              onClick={handleRetry} 
+              variant="primary"
+              className="inline-flex items-center gap-2"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>Retry Connection</span>
+            </Button>
+            <Button
+              onClick={logout}
+              variant="secondary"
+            >
+              Sign Out
+            </Button>
+          </div>
         </Card>
       </div>
     );

@@ -117,4 +117,18 @@ test.describe("Dashboard & Manufacturing Operations Explorer", () => {
     // Confirm reload occurred
     await expect.poll(() => callCount).toBeGreaterThanOrEqual(2);
   });
+
+  test("rejects HTML SPA fallback responses instead of showing empty dashboard", async ({ page }) => {
+    await page.route("http://localhost:3001/api/dashboard/summary", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "text/html",
+        body: "<!doctype html><html><body><div id='root'></div></body></html>",
+      });
+    });
+
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Failed to Load Dashboard Data" })).toBeVisible();
+    await expect(page.getByText(/HTML page instead of JSON/i)).toBeVisible();
+  });
 });

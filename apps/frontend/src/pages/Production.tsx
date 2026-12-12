@@ -286,8 +286,16 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
         if (inspectionsRes.status === "fulfilled") {
           setInspections(Array.isArray(inspectionsRes.value) ? inspectionsRes.value : []);
         }
+        if (pendingRes.status === "rejected" && inspectionsRes.status === "rejected") {
+          const reason: any = pendingRes.reason || inspectionsRes.reason;
+          setQualityError(
+            reason?.userMessage ||
+              reason?.response?.data?.error ||
+              "Failed to load quality inspection records."
+          );
+        }
       } catch (err: any) {
-        console.warn("Quality records fetch notice:", err);
+        setQualityError(err?.userMessage || "Failed to load quality inspection records.");
       } finally {
         setQualityLoading(false);
       }
