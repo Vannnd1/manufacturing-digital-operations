@@ -8,8 +8,8 @@ test.describe("Procurement — Supplier Management UI & RBAC", () => {
     ];
 
     await page.addInitScript(() => {
-      localStorage.setItem("token", "purchasing-token-123");
-      localStorage.setItem(
+      sessionStorage.setItem("token", "purchasing-token-123");
+      sessionStorage.setItem(
         "user",
         JSON.stringify({
           id: "usr-purchasing",
@@ -142,8 +142,8 @@ test.describe("Procurement — Supplier Management UI & RBAC", () => {
 
   test("Manager sees Suppliers in read-only mode without create or edit actions", async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem("token", "manager-token-123");
-      localStorage.setItem(
+      sessionStorage.setItem("token", "manager-token-123");
+      sessionStorage.setItem(
         "user",
         JSON.stringify({
           id: "usr-manager",

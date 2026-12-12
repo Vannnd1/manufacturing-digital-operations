@@ -5,8 +5,8 @@ async function mockAuthAndDashboard(
   role: "Superuser" | "Admin" | "Manager" = "Superuser"
 ) {
   await page.addInitScript((userRole) => {
-    localStorage.setItem("token", `${userRole.toLowerCase()}-token-123`);
-    localStorage.setItem(
+    sessionStorage.setItem("token", `${userRole.toLowerCase()}-token-123`);
+    sessionStorage.setItem(
       "user",
       JSON.stringify({
         id: `usr-${userRole.toLowerCase()}`,

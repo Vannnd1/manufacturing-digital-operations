@@ -3,8 +3,8 @@ import { test, expect } from "@playwright/test";
 test.describe("Brand Accent Colour System", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem("token", "superuser-token-123");
-      localStorage.setItem(
+      sessionStorage.setItem("token", "superuser-token-123");
+      sessionStorage.setItem(
         "user",
         JSON.stringify({
           id: "u-super",

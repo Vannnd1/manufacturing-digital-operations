@@ -79,22 +79,30 @@ export function isSessionValid(
   return isTokenValidForSession(token) && isValidUser(user);
 }
 
+function clearLegacyLocalAuth(): void {
+  localStorage.removeItem("token");
+  localStorage.removeItem("user");
+}
+
 function getInitialAuth(): { token: string | null; user: AuthUser | null } {
   try {
-    const token = localStorage.getItem("token")?.trim() || null;
-    const rawUser = localStorage.getItem("user");
+    // Always purge legacy persistent localStorage auth so fresh visits start at /login
+    clearLegacyLocalAuth();
+
+    const token = sessionStorage.getItem("token")?.trim() || null;
+    const rawUser = sessionStorage.getItem("user");
     const user = rawUser ? JSON.parse(rawUser) : null;
 
     if (!isSessionValid(token, user)) {
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
+      sessionStorage.removeItem("token");
+      sessionStorage.removeItem("user");
       return { token: null, user: null };
     }
 
     return { token, user };
   } catch {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+    sessionStorage.removeItem("token");
+    sessionStorage.removeItem("user");
     return { token: null, user: null };
   }
 }
@@ -105,14 +113,16 @@ export const useAuthStore = create<AuthState>((set) => ({
   token: initialAuth.token,
   user: initialAuth.user,
   setAuth: (token, user) => {
-    localStorage.setItem("token", token);
-    localStorage.setItem("user", JSON.stringify(user));
+    clearLegacyLocalAuth();
+    sessionStorage.setItem("token", token);
+    sessionStorage.setItem("user", JSON.stringify(user));
     useStockStore.getState().reset();
     set({ token, user });
   },
   logout: () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
+    clearLegacyLocalAuth();
+    sessionStorage.removeItem("token");
+    sessionStorage.removeItem("user");
     useStockStore.getState().reset();
     set({ token: null, user: null });
   },

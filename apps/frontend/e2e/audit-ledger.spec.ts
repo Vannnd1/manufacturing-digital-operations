@@ -3,8 +3,8 @@ import { test, expect } from "@playwright/test";
 test.describe("Audit Trail - Inventory Transaction Ledger", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem("token", "admin-token-123");
-      localStorage.setItem(
+      sessionStorage.setItem("token", "admin-token-123");
+      sessionStorage.setItem(
         "user",
         JSON.stringify({
           id: "u-1",

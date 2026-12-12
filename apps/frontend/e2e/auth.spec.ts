@@ -4,6 +4,7 @@ test.describe("Authentication & RBAC Flows", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.clear();
+      sessionStorage.clear();
     });
   });
 
@@ -114,8 +115,8 @@ test.describe("Authentication & RBAC Flows", () => {
 
   test("sign out button clears session and redirects back to /login", async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem("token", "mock-token-abc");
-      localStorage.setItem(
+      sessionStorage.setItem("token", "mock-token-abc");
+      sessionStorage.setItem(
         "user",
         JSON.stringify({
           id: "u-admin",
@@ -146,7 +147,7 @@ test.describe("Authentication & RBAC Flows", () => {
     await page.getByRole("button", { name: "Sign out" }).click();
 
     await expect(page).toHaveURL("/login");
-    const token = await page.evaluate(() => localStorage.getItem("token"));
+    const token = await page.evaluate(() => sessionStorage.getItem("token"));
     expect(token).toBeNull();
   });
 
@@ -169,7 +170,7 @@ test.describe("Authentication & RBAC Flows", () => {
     await expect(page.getByRole("button", { name: "Quality", exact: true })).not.toBeVisible();
   });
 
-  test("expired JWT in localStorage is cleared and redirects to /login", async ({ page }) => {
+  test("expired JWT in sessionStorage is cleared and redirects to /login", async ({ page }) => {
     await page.addInitScript(() => {
       const header = btoa(JSON.stringify({ alg: "HS256", typ: "JWT" }));
       const payload = btoa(
@@ -179,8 +180,8 @@ test.describe("Authentication & RBAC Flows", () => {
           exp: Math.floor(Date.now() / 1000) - 3600,
         })
       );
-      localStorage.setItem("token", `${header}.${payload}.fakesig`);
-      localStorage.setItem(
+      sessionStorage.setItem("token", `${header}.${payload}.fakesig`);
+      sessionStorage.setItem(
         "user",
         JSON.stringify({
           id: "u-exp",
@@ -193,13 +194,33 @@ test.describe("Authentication & RBAC Flows", () => {
 
     await page.goto("/");
     await expect(page).toHaveURL(/.*\/login/);
-    const storedToken = await page.evaluate(() => localStorage.getItem("token"));
+    const storedToken = await page.evaluate(() => sessionStorage.getItem("token"));
     expect(storedToken).toBeNull();
   });
 
   test("stale mock token in non-mock mode is cleared and redirects to /login", async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem("token", `demo-jwt-token-${Date.now()}`);
+      sessionStorage.setItem("token", `demo-jwt-token-${Date.now()}`);
+      sessionStorage.setItem(
+        "user",
+        JSON.stringify({
+          id: "usr-super",
+          name: "Superuser User",
+          email: "superuser@mfg.com",
+          role: "Superuser",
+        })
+      );
+    });
+
+    await page.goto("/");
+    await expect(page).toHaveURL(/.*\/login/);
+    const storedToken = await page.evaluate(() => sessionStorage.getItem("token"));
+    expect(storedToken).toBeNull();
+  });
+
+  test("legacy localStorage session does not auto-login and redirects to /login", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("token", "legacy-persistent-token");
       localStorage.setItem(
         "user",
         JSON.stringify({
@@ -213,7 +234,7 @@ test.describe("Authentication & RBAC Flows", () => {
 
     await page.goto("/");
     await expect(page).toHaveURL(/.*\/login/);
-    const storedToken = await page.evaluate(() => localStorage.getItem("token"));
-    expect(storedToken).toBeNull();
+    const legacyToken = await page.evaluate(() => localStorage.getItem("token"));
+    expect(legacyToken).toBeNull();
   });
 });
