@@ -5,6 +5,7 @@ import { getMaterials } from "../api/inventory";
 import { useAuthStore } from "../store/useAuthStore";
 import { usePermissionsStore } from "../store/usePermissionsStore";
 import { PageHeader, Card, Table, Th, Td, Button, Badge, Input, Label, STICKY_ACTION_TH, STICKY_ACTION_TD } from "../components/ui";
+import { SegmentedStrip } from "../components/Charts";
 import { sanitizeNumberInput } from "../utils/number";
 import { Plus, Trash2, X, Edit, Search } from "lucide-react";
 
@@ -643,6 +644,19 @@ export function Procurement() {
             ))}
           </div>
 
+          {prs.length > 0 && (
+            <SegmentedStrip
+              title="Requisition Funnel Breakdown"
+              totalLabel="PRs"
+              segments={[
+                { label: "Pending", value: pendingPrCount, color: "#F59E0B" },
+                { label: "Approved", value: approvedPrCount, color: "#2563EB" },
+                { label: "Fulfilled", value: prs.filter((p) => p.status === "Fulfilled").length, color: "#059669" },
+                { label: "Rejected", value: prs.filter((p) => p.status === "Rejected").length, color: "#E11D48" },
+              ]}
+            />
+          )}
+
           <Card>
             <Table>
               <thead>
@@ -757,6 +771,18 @@ export function Procurement() {
               </button>
             ))}
           </div>
+
+          {pos.length > 0 && (
+            <SegmentedStrip
+              title="Purchase Order Receiving Progress"
+              totalLabel="POs"
+              segments={[
+                { label: "Issued", value: pos.filter((p) => p.status === "Issued").length, color: "#F59E0B" },
+                { label: "Partially Received", value: pos.filter((p) => p.status === "Partially_Received").length, color: "#2563EB" },
+                { label: "Completed", value: completedPoCount, color: "#059669" },
+              ]}
+            />
+          )}
 
           <Card>
             <Table>

@@ -300,4 +300,11 @@ test.describe("Workforce Directory — Automatic Shift Floor Status", () => {
     await expect(page.locator("tbody tr", { hasText: "Rina Kusuma" })).toHaveCount(0);
     await expect(telemetryPill).toContainText("18 on the floor");
   });
+
+  test("renders workforce department headcount and live floor status charts", async ({ page }) => {
+    await mockAuthAndDashboard(page, "Manager");
+    await page.goto("/staff");
+    await expect(page.getByRole("img", { name: "Workforce headcount by department" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Workforce live floor status distribution" })).toBeVisible();
+  });
 });

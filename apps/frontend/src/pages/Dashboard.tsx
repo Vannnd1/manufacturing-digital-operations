@@ -18,6 +18,7 @@ import {
   AlertCircle
 } from "lucide-react";
 import { PageHeader, Card, CardHeader, Table, Th, Td, Badge, Button, STICKY_ACTION_TH, STICKY_ACTION_TD } from "../components/ui";
+import { DonutChart, HorizontalBarChart, SegmentedStrip } from "../components/Charts";
 
 /**
  * Standardized numerical formatter for industrial metrics:
@@ -589,6 +590,85 @@ export function Dashboard() {
               <span className="text-xs font-medium text-slate-400 uppercase tracking-wider flex justify-between items-center">
                 <span>Managed by Quality Control</span>
               </span>
+            )}
+          </div>
+        </Card>
+      </div>
+
+      {/* ── Operational Analytics Charts (2-Column Grid) ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card className="flex flex-col">
+          <CardHeader
+            title="Production & Requisition Pipeline"
+            action={
+              <Badge variant="info">{formatNumber(totalProdOrders)} Orders</Badge>
+            }
+          />
+          <div className="p-5 space-y-5 flex-1 flex flex-col justify-between">
+            <DonutChart
+              ariaLabel="Work order status distribution"
+              centerValue={formatNumber(totalProdOrders)}
+              centerLabel="Orders"
+              emptyMessage="No production orders scheduled yet."
+              segments={[
+                { label: "Completed", value: completedOrders, color: "#059669" },
+                { label: "In Progress", value: inProgressOrders, color: "#2563EB" },
+                { label: "Ready", value: readyOrders, color: "#0284C7" },
+                { label: "Planned", value: plannedOrders, color: "#F59E0B" },
+              ]}
+            />
+            <SegmentedStrip
+              title="Purchase Requisitions"
+              totalLabel="PRs"
+              segments={[
+                { label: "Pending", value: pendingPRs, color: "#F59E0B" },
+                { label: "Approved", value: approvedPRs, color: "#2563EB" },
+                { label: "Fulfilled", value: fulfilledPRs, color: "#059669" },
+                { label: "Rejected", value: rejectedPRs, color: "#E11D48" },
+              ]}
+            />
+          </div>
+        </Card>
+
+        <Card className="flex flex-col">
+          <CardHeader
+            title="Critical Stock vs Safety Threshold"
+            action={
+              <Badge variant={lowStockCount > 0 ? "warning" : "success"}>
+                {lowStockCount > 0 ? `${lowStockCount} Below Min` : "Healthy"}
+              </Badge>
+            }
+          />
+          <div className="p-5 flex-1">
+            {lowStockItems.length === 0 ? (
+              <div className="h-full min-h-[180px] flex flex-col items-center justify-center text-center gap-2 text-xs text-slate-500 dark:text-stone-400">
+                <CheckCircle2 className="w-8 h-8 text-emerald-500" />
+                <p className="font-semibold text-slate-700 dark:text-stone-200">
+                  All Material Stocks Above Threshold
+                </p>
+                <p className="text-[11px] text-slate-400 dark:text-stone-500">
+                  No critical inventory deficits require replenishment right now.
+                </p>
+              </div>
+            ) : (
+              <HorizontalBarChart
+                ariaLabel="Low stock materials compared to safety thresholds"
+                defaultColor="#D97706"
+                items={lowStockItems.slice(0, 5).map((item: any) => {
+                  const available = Number(item.available_stock) || 0;
+                  const threshold = Number(item.min_stock_threshold) || 0;
+                  const unit = item.unit || "units";
+                  return {
+                    label: item.name,
+                    subLabel: item.sku,
+                    value: available,
+                    maxValue: Math.max(threshold, available, 1),
+                    formattedValue: `${formatNumber(available)} ${unit}`,
+                    secondaryLabel: `/ min ${formatNumber(threshold)}`,
+                    color: available <= 0 ? "#E11D48" : "#EA580C",
+                  };
+                })}
+              />
             )}
           </div>
         </Card>

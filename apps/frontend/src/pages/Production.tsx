@@ -35,6 +35,7 @@ import { PageHeader, Card, Button, Input, Label, STICKY_ACTION_TH, STICKY_ACTION
 import { sanitizeNumberInput } from "../utils/number";
 import { InteractiveGanttSchedule } from "../components/InteractiveGanttSchedule";
 import { ModuleGuard } from "../components/ModuleGuard";
+import { SegmentedStrip } from "../components/Charts";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -758,6 +759,19 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
             ))}
           </div>
 
+          {orders.length > 0 && (
+            <SegmentedStrip
+              title="Work Order Pipeline Status"
+              totalLabel="orders"
+              segments={[
+                { label: "Planned", value: plannedCount, color: "#F59E0B" },
+                { label: "Ready", value: orders.filter((o) => o.status === "Ready").length, color: "#0284C7" },
+                { label: "In Progress", value: orders.filter((o) => o.status === "In_Progress").length, color: "#2563EB" },
+                { label: "Completed", value: completedCount, color: "#059669" },
+              ]}
+            />
+          )}
+
           {/* Orders Table Container */}
           {error && <div className="p-4 bg-red-50 text-red-700 rounded-xl border border-red-200 text-xs">{error}</div>}
           {loading && <div className="p-8 text-slate-500 animate-pulse text-xs">Loading production orders...</div>}
@@ -975,6 +989,25 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
       {activeSubPage === "quality" && canAccessQuality && (
         <div className="space-y-6 animate-in fade-in duration-150">
           
+          {inspections.length > 0 && (
+            <SegmentedStrip
+              title="Inspection Yield Distribution"
+              totalLabel="units"
+              segments={[
+                {
+                  label: "Passed",
+                  value: inspections.reduce((sum, i) => sum + (Number(i.pass_quantity) || 0), 0),
+                  color: "#059669",
+                },
+                {
+                  label: "Failed / Defects",
+                  value: inspections.reduce((sum, i) => sum + (Number(i.fail_quantity) || 0), 0),
+                  color: "#E11D48",
+                },
+              ]}
+            />
+          )}
+
           {/* Quality Sub-Tabs (Pending vs Inspection Records) */}
           <div className="flex items-center gap-1.5 p-1 bg-stone-100 dark:bg-stone-900 rounded-full border border-stone-200/80 dark:border-stone-800 w-fit shadow-2xs">
             <button 

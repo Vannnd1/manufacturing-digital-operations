@@ -19,6 +19,7 @@ import {
   Pencil
 } from "lucide-react";
 import { PageHeader, Card, Button, Input, STICKY_ACTION_TH, STICKY_ACTION_TD } from "../components/ui";
+import { DonutChart, HorizontalBarChart } from "../components/Charts";
 import {
   useStaffStore,
   STAFF_DEPARTMENTS,
@@ -719,6 +720,56 @@ export function Staff() {
               {offShiftCount} Off Shift · {remoteCount} Field · {leaveCount} Leave
             </p>
           </div>
+        </Card>
+      </div>
+
+      {/* ── Workforce Analytics Charts (Department & Live Shift Status) ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card className="p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-stone-300">
+              Headcount by Department
+            </h2>
+            <span className="text-[11px] font-mono text-slate-400 dark:text-stone-500">
+              {STAFF_DEPARTMENTS.length} departments
+            </span>
+          </div>
+          <HorizontalBarChart
+            ariaLabel="Workforce headcount by department"
+            defaultColor="#2563EB"
+            items={STAFF_DEPARTMENTS.map((dept) => {
+              const count = resolvedStaff.filter((m) => m.department === dept).length;
+              return {
+                label: dept,
+                value: count,
+                maxValue: total,
+                formattedValue: `${count}`,
+                secondaryLabel: total > 0 ? `(${Math.round((count / total) * 100)}%)` : undefined,
+              };
+            }).filter((item) => item.value > 0)}
+          />
+        </Card>
+
+        <Card className="p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-stone-300">
+              Live Floor &amp; Shift Status
+            </h2>
+            <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
+              {attendanceRate}% on floor
+            </span>
+          </div>
+          <DonutChart
+            ariaLabel="Workforce live floor status distribution"
+            centerValue={total}
+            centerLabel="Staff"
+            segments={[
+              { label: "On Floor", value: presentCount, color: "#059669" },
+              { label: "Remote / Field", value: remoteCount, color: "#F59E0B" },
+              { label: "On Leave", value: leaveCount, color: "#E11D48" },
+              { label: "Off Shift", value: offShiftCount, color: "#94A3B8" },
+            ]}
+          />
         </Card>
       </div>
 

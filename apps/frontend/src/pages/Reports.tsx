@@ -20,6 +20,7 @@ import {
   Td,
 } from "../components/ui";
 import { ManufacturingKpiDashboard } from "../components/ManufacturingKpiDashboard";
+import { DonutChart, HorizontalBarChart, GroupedBarChart } from "../components/Charts";
 import {
   Download,
   Calendar,
@@ -345,6 +346,77 @@ export function Reports() {
           {/* Industrial Performance Gauges */}
           <ManufacturingKpiDashboard summaryData={summaryData} />
 
+          {/* Executive Visual Charts */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader title="Production Order Mix" />
+              <div className="p-5">
+                <DonutChart
+                  ariaLabel="Executive production order breakdown"
+                  centerValue={summaryData.production?.total_orders ?? 0}
+                  centerLabel="Orders"
+                  emptyMessage="No production orders in this reporting period."
+                  segments={[
+                    {
+                      label: "Completed",
+                      value: Number(summaryData.production?.completed_orders) || 0,
+                      color: "#059669",
+                    },
+                    {
+                      label: "Active (Ready / In Progress)",
+                      value: Number(summaryData.production?.active_orders) || 0,
+                      color: "#2563EB",
+                    },
+                    {
+                      label: "Planned / Other",
+                      value: Math.max(
+                        0,
+                        (Number(summaryData.production?.total_orders) || 0) -
+                          (Number(summaryData.production?.completed_orders) || 0) -
+                          (Number(summaryData.production?.active_orders) || 0)
+                      ),
+                      color: "#F59E0B",
+                    },
+                  ]}
+                />
+              </div>
+            </Card>
+
+            <Card>
+              <CardHeader title="Inventory Health Distribution" />
+              <div className="p-5">
+                <DonutChart
+                  ariaLabel="Inventory stock health distribution"
+                  centerValue={summaryData.inventory?.total_materials ?? 0}
+                  centerLabel="Materials"
+                  emptyMessage="No materials tracked in inventory."
+                  segments={[
+                    {
+                      label: "Healthy Stock",
+                      value: Math.max(
+                        0,
+                        (Number(summaryData.inventory?.total_materials) || 0) -
+                          (Number(summaryData.inventory?.low_stock_count) || 0) -
+                          (Number(summaryData.inventory?.out_of_stock_count) || 0)
+                      ),
+                      color: "#059669",
+                    },
+                    {
+                      label: "Low Stock",
+                      value: Number(summaryData.inventory?.low_stock_count) || 0,
+                      color: "#F59E0B",
+                    },
+                    {
+                      label: "Out of Stock",
+                      value: Number(summaryData.inventory?.out_of_stock_count) || 0,
+                      color: "#E11D48",
+                    },
+                  ]}
+                />
+              </div>
+            </Card>
+          </div>
+
           {/* Quick Actions / Jump to Detail */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Card>
@@ -420,6 +492,67 @@ export function Reports() {
             </Card>
           </div>
 
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader title="Stock Health Composition" />
+              <div className="p-5">
+                <DonutChart
+                  ariaLabel="Inventory movement health breakdown"
+                  centerValue={inventoryData?.summary?.total_materials ?? 0}
+                  centerLabel="SKUs"
+                  segments={[
+                    {
+                      label: "Healthy",
+                      value: Math.max(
+                        0,
+                        (Number(inventoryData?.summary?.total_materials) || 0) -
+                          (Number(inventoryData?.summary?.low_stock_count) || 0) -
+                          (Number(inventoryData?.summary?.out_of_stock_count) || 0)
+                      ),
+                      color: "#059669",
+                    },
+                    {
+                      label: "Low Stock",
+                      value: Number(inventoryData?.summary?.low_stock_count) || 0,
+                      color: "#F59E0B",
+                    },
+                    {
+                      label: "Out of Stock",
+                      value: Number(inventoryData?.summary?.out_of_stock_count) || 0,
+                      color: "#E11D48",
+                    },
+                  ]}
+                />
+              </div>
+            </Card>
+
+            <Card>
+              <CardHeader title="Lowest Safety-Margin Materials (Available vs Min)" />
+              <div className="p-5">
+                <GroupedBarChart
+                  ariaLabel="Lowest safety margin materials compared to threshold"
+                  primaryLabel="Min Threshold"
+                  secondaryLabel="Available"
+                  primaryColor="#94A3B8"
+                  secondaryColor="#0284C7"
+                  emptyMessage="No inventory balance records available."
+                  items={[...(inventoryData.stock_levels || [])]
+                    .sort((a: any, b: any) => {
+                      const ratioA = (Number(a.available_stock) || 0) / Math.max(Number(a.min_stock_threshold) || 1, 1);
+                      const ratioB = (Number(b.available_stock) || 0) / Math.max(Number(b.min_stock_threshold) || 1, 1);
+                      return ratioA - ratioB;
+                    })
+                    .slice(0, 6)
+                    .map((item: any) => ({
+                      label: item.sku || item.name,
+                      primary: Number(item.min_stock_threshold) || 0,
+                      secondary: Number(item.available_stock) || 0,
+                    }))}
+                />
+              </div>
+            </Card>
+          </div>
+
           <Card>
             <CardHeader title="Current Material Stock Balances & Safety Margins" />
             <Table>
@@ -489,6 +622,46 @@ export function Reports() {
             <Card className="p-4">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Goods Receipts</span>
               <div className="text-2xl font-bold text-emerald-600 mt-1">{procurementData?.summary?.total_goods_receipts ?? 0}</div>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader title="Supplier Spend Visualization" />
+              <div className="p-5">
+                <HorizontalBarChart
+                  ariaLabel="Supplier spend bar chart"
+                  defaultColor="#2563EB"
+                  emptyMessage="No supplier spend recorded in this period."
+                  items={(procurementData.supplier_spend || []).slice(0, 6).map((sup: any) => ({
+                    label: sup.supplier_name,
+                    subLabel: `${sup.po_count} POs`,
+                    value: Number(sup.total_spend) || 0,
+                    formattedValue: `$${(Number(sup.total_spend) || 0).toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}`,
+                  }))}
+                />
+              </div>
+            </Card>
+
+            <Card>
+              <CardHeader title="Requisition Funnel Distribution" />
+              <div className="p-5">
+                <DonutChart
+                  ariaLabel="Purchase request status distribution"
+                  centerValue={procurementData?.summary?.total_prs ?? 0}
+                  centerLabel="PRs"
+                  emptyMessage="No purchase requests in this period."
+                  segments={[
+                    { label: "Pending", value: Number(procurementData.pr_status_breakdown?.Pending) || 0, color: "#F59E0B" },
+                    { label: "Approved", value: Number(procurementData.pr_status_breakdown?.Approved) || 0, color: "#2563EB" },
+                    { label: "Fulfilled", value: Number(procurementData.pr_status_breakdown?.Fulfilled) || 0, color: "#059669" },
+                    { label: "Rejected", value: Number(procurementData.pr_status_breakdown?.Rejected) || 0, color: "#E11D48" },
+                  ]}
+                />
+              </div>
             </Card>
           </div>
 
@@ -571,6 +744,25 @@ export function Reports() {
           </div>
 
           <Card>
+            <CardHeader title="Planned vs Actual Output by Work Order" />
+            <div className="p-5">
+              <GroupedBarChart
+                ariaLabel="Planned versus actual production output"
+                primaryLabel="Planned Qty"
+                secondaryLabel="Actual Output"
+                primaryColor="#94A3B8"
+                secondaryColor="#2563EB"
+                emptyMessage="No production orders recorded for the selected period."
+                items={(productionData.orders || []).slice(0, 8).map((o: any) => ({
+                  label: o.product_sku || o.product_name,
+                  primary: Number(o.planned_quantity) || 0,
+                  secondary: Number(o.actual_quantity_produced) || 0,
+                }))}
+              />
+            </div>
+          </Card>
+
+          <Card>
             <CardHeader title="Production Orders & Output Yield Analysis" />
             <Table>
               <thead>
@@ -636,6 +828,52 @@ export function Reports() {
             <Card className="p-4">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Failed Units</span>
               <div className="text-2xl font-bold text-red-600 mt-1">{qualityData?.summary?.total_failed_quantity ?? 0}</div>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader title="Defect Root-Cause Pareto" />
+              <div className="p-5">
+                <HorizontalBarChart
+                  ariaLabel="Defect root cause pareto chart"
+                  defaultColor="#E11D48"
+                  emptyMessage="No defects logged in this period."
+                  items={(qualityData.defect_breakdown || []).slice(0, 6).map((d: any) => ({
+                    label: d.reason,
+                    value: Number(d.quantity) || 0,
+                    formattedValue: `${Number(d.quantity) || 0} units`,
+                    secondaryLabel: `(${d.share_percent}%)`,
+                  }))}
+                />
+              </div>
+            </Card>
+
+            <Card>
+              <CardHeader title="Inspection Pass vs Fail Ratio" />
+              <div className="p-5">
+                <DonutChart
+                  ariaLabel="Inspection pass versus fail breakdown"
+                  centerValue={
+                    (Number(qualityData?.summary?.total_passed_quantity) || 0) +
+                    (Number(qualityData?.summary?.total_failed_quantity) || 0)
+                  }
+                  centerLabel="Units"
+                  emptyMessage="No quality inspection units recorded in this period."
+                  segments={[
+                    {
+                      label: "Passed Units",
+                      value: Number(qualityData?.summary?.total_passed_quantity) || 0,
+                      color: "#059669",
+                    },
+                    {
+                      label: "Failed / Defect Units",
+                      value: Number(qualityData?.summary?.total_failed_quantity) || 0,
+                      color: "#E11D48",
+                    },
+                  ]}
+                />
+              </div>
             </Card>
           </div>
 

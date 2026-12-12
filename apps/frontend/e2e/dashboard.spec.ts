@@ -131,4 +131,27 @@ test.describe("Dashboard & Manufacturing Operations Explorer", () => {
     await expect(page.getByRole("heading", { name: "Failed to Load Dashboard Data" })).toBeVisible();
     await expect(page.getByText(/HTML page instead of JSON/i)).toBeVisible();
   });
+
+  test("renders pipeline donut and low-stock threshold comparison charts", async ({ page }) => {
+    await page.route("http://localhost:3001/api/dashboard/summary", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          inventory: {
+            low_stock_items: [
+              { id: "1", sku: "RES-10K", name: "Resistor 10k", available_stock: 5, min_stock_threshold: 50, unit: "pcs" },
+            ],
+          },
+          procurement: { pr_status_counts: { Pending: 2, Approved: 1 } },
+          production: { order_status_counts: { Ready: 2, Completed: 3 } },
+          quality: { recent_failed_inspections: [] },
+        }),
+      });
+    });
+
+    await page.goto("/");
+    await expect(page.getByRole("img", { name: "Work order status distribution" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Low stock materials compared to safety thresholds" })).toBeVisible();
+  });
 });

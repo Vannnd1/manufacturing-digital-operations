@@ -6,6 +6,7 @@ import { getInventoryTransactions } from "../api/inventory";
 import { getProductionOrders } from "../api/production";
 import { IS_MOCK_MODE } from "../api/client";
 import { PageHeader, Card, Badge, Input } from "../components/ui";
+import { SegmentedStrip } from "../components/Charts";
 import { useAuthStore } from "../store/useAuthStore";
 import { 
   GitCommit, 
@@ -813,6 +814,19 @@ export function AuditTrail() {
       {/* ── TAB 2: Inventory Transaction Ledger ─────────────────────────────── */}
       {activeTab === "LEDGER" && (
         <div className="space-y-4">
+          {ledger.length > 0 && (
+            <SegmentedStrip
+              title="Stock Ledger Movement Mix"
+              totalLabel="entries"
+              segments={[
+                { label: "Receipt", value: ledger.filter((l) => l.transaction_type === "Receipt").length, color: "#059669" },
+                { label: "Reservation", value: ledger.filter((l) => l.transaction_type === "Reservation").length, color: "#0284C7" },
+                { label: "Consumption", value: ledger.filter((l) => l.transaction_type === "Consumption").length, color: "#2563EB" },
+                { label: "Release", value: ledger.filter((l) => l.transaction_type === "Release").length, color: "#F59E0B" },
+                { label: "Adjustment", value: ledger.filter((l) => l.transaction_type === "Adjustment").length, color: "#64748B" },
+              ]}
+            />
+          )}
           <Card className="overflow-hidden border border-stone-200/80 dark:border-stone-800 shadow-2xs">
             <div className="p-4 border-b border-stone-200 dark:border-stone-800 bg-stone-50/50 dark:bg-stone-900/60 flex flex-col md:flex-row gap-3 items-center justify-between">
               <div className="relative w-full md:max-w-md">

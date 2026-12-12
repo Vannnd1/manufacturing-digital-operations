@@ -149,4 +149,86 @@ test.describe("Manufacturing KPI Dashboard on Reports", () => {
     );
     expect(hasOverflow).toBe(false);
   });
+
+  test("renders domain charts across Inventory, Procurement, Production, and Quality report tabs", async ({ page }) => {
+    await page.route("http://localhost:3001/api/reports/**", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/api/reports/summary") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            period: { range: "30d" },
+            inventory: { total_materials: 10, low_stock_count: 2, out_of_stock_count: 1 },
+            procurement: { total_pos: 3, total_spend_commitment: 12000, pending_prs: 1 },
+            production: { total_orders: 4, completed_orders: 2, active_orders: 1, total_planned_quantity: 100, total_actual_quantity: 95, yield_rate_percent: 95 },
+            quality: { total_inspections: 2, total_inspected_quantity: 95, total_passed_quantity: 92, total_failed_quantity: 3, total_defects_recorded: 3, defect_rate_percent: 3.16, first_pass_yield_percent: 96.84 },
+          }),
+        });
+      }
+      if (url.pathname === "/api/reports/inventory-movements") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            summary: { total_materials: 2, low_stock_count: 1, out_of_stock_count: 0, total_receipts_qty: 100, total_consumptions_qty: 40 },
+            stock_levels: [
+              { id: "m1", sku: "MAT-1", name: "Copper Coil", unit: "kg", available_stock: 15, reserved_stock: 5, total_stock: 20, min_stock_threshold: 30, status: "LOW_STOCK" },
+            ],
+          }),
+        });
+      }
+      if (url.pathname === "/api/reports/procurement-spend") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            summary: { total_pos: 2, total_procurement_spend: 5500, pending_prs: 1, total_goods_receipts: 1, total_prs: 3 },
+            supplier_spend: [{ supplier_name: "PT Metal", po_count: 2, total_spend: 5500 }],
+            pr_status_breakdown: { Pending: 1, Approved: 1, Fulfilled: 1 },
+          }),
+        });
+      }
+      if (url.pathname === "/api/reports/production-yield") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            summary: { total_orders: 1, yield_rate_percent: 95, total_planned_quantity: 100, total_actual_quantity: 95 },
+            orders: [{ prodo_id: "wo-1", product_sku: "PROD-AC", product_name: "AC Unit", product_unit: "unit", planned_quantity: 100, actual_quantity_produced: 95, status: "Completed" }],
+          }),
+        });
+      }
+      if (url.pathname === "/api/reports/quality-defects") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            summary: { total_inspections: 1, defect_rate_percent: 3.16, total_passed_quantity: 92, total_failed_quantity: 3 },
+            defect_breakdown: [{ reason: "Surface Scratch", quantity: 3, share_percent: 100 }],
+            inspections: [],
+          }),
+        });
+      }
+      return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+    });
+
+    await page.goto("/reports");
+    await expect(page.getByRole("img", { name: "Executive production order breakdown" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Inventory stock health distribution" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Inventory Movements" }).click();
+    await expect(page.getByRole("img", { name: "Lowest safety margin materials compared to threshold" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Procurement & Spend" }).click();
+    await expect(page.getByRole("img", { name: "Supplier spend bar chart" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Purchase request status distribution" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Production Yield" }).click();
+    await expect(page.getByRole("img", { name: "Planned versus actual production output" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Quality & Defects" }).click();
+    await expect(page.getByRole("img", { name: "Defect root cause pareto chart" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Inspection pass versus fail breakdown" })).toBeVisible();
+  });
 });

@@ -910,7 +910,7 @@ test.describe("Navigation & RBAC Operational Controls", () => {
 
     // 1. Dashboard Critical Inventory Shortages
     await page.goto("/");
-    await expect(page.getByText("Refrigerant R32 (Difluoromethane, 10kg Cylinder)")).toBeVisible();
+    await expect(page.getByRole("table").getByText("Refrigerant R32 (Difluoromethane, 10kg Cylinder)")).toBeVisible();
     await assertNoTableOverflow();
 
     // 2. Inventory Stock & Material Master smooth switching + persistent tab badges
