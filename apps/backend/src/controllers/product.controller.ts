@@ -24,4 +24,36 @@ export class ProductController {
       res.status(500).json({ error: "Internal Server Error", code: "INTERNAL_ERROR" });
     }
   }
+
+  static async getBom(req: Request, res: Response) {
+    try {
+      const items = await ProductService.getProductBom(req.params.id);
+      res.json(items);
+    } catch (error: any) {
+      if (error.message === "PRODUCT_NOT_FOUND") {
+        res.status(404).json({ error: "Product not found", code: "NOT_FOUND" });
+      } else {
+        res.status(500).json({ error: "Internal Server Error", code: "INTERNAL_ERROR" });
+      }
+    }
+  }
+
+  static async updateBom(req: AuthRequest, res: Response) {
+    try {
+      const items = await ProductService.updateProductBom(req.params.id, req.body.items, req.user!.userId);
+      res.json(items);
+    } catch (error: any) {
+      if (error.message === "PRODUCT_NOT_FOUND") {
+        res.status(404).json({ error: "Product not found", code: "NOT_FOUND" });
+      } else if (error.message === "EMPTY_BOM") {
+        res.status(400).json({ error: "Master BOM requires at least one material", code: "BAD_REQUEST" });
+      } else if (error.message === "DUPLICATE_MATERIAL") {
+        res.status(400).json({ error: "Duplicate materials in Master BOM", code: "BAD_REQUEST" });
+      } else if (error.message === "INACTIVE_OR_INVALID_MATERIAL") {
+        res.status(400).json({ error: "One or more materials are inactive or do not exist", code: "BAD_REQUEST" });
+      } else {
+        res.status(500).json({ error: "Internal Server Error", code: "INTERNAL_ERROR" });
+      }
+    }
+  }
 }

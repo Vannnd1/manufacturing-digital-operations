@@ -59,7 +59,16 @@ export class ProductionController {
 
   static async record(req: AuthRequest, res: Response) {
     try {
-      const record = await ProductionService.recordProduction(req.user!.userId, req.params.id, req.body.actual_quantity_produced);
+      const record = await ProductionService.recordProduction(
+        req.user!.userId,
+        req.params.id,
+        req.body.actual_quantity_produced,
+        {
+          is_final: req.body.is_final,
+          shift_label: req.body.shift_label,
+          release_unused_materials: req.body.release_unused_materials,
+        }
+      );
       res.status(201).json(record);
     } catch (error: any) {
       if (error.message === "NOT_FOUND") res.status(404).json({ error: "Production order not found", code: "NOT_FOUND" });

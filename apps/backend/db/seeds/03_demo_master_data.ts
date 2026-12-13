@@ -554,6 +554,7 @@ export async function seed(knex: Knex): Promise<void> {
             pass_quantity: opts.qc.passQty,
             fail_quantity: opts.qc.failQty,
             inspection_date: dateOnlyDaysAgo(opts.qc.daysAgo),
+            fail_disposition: opts.qc.failQty > 0 ? "Pending" : null,
           });
           if (opts.qc.defects && opts.qc.defects.length > 0) {
             await trx("defect_records").insert(
@@ -700,6 +701,89 @@ export async function seed(knex: Knex): Promise<void> {
         { sku: "MAT-ALU-001", qty: 600 },
       ],
     });
+
+    // ── 3b. Master BOM Templates per Product ──────────────────────────────────
+    const masterBomDefs: Array<{ prodSku: string; items: Array<{ sku: string; perUnit: number }> }> = [
+      {
+        prodSku: "PROD-AC-S10",
+        items: [
+          { sku: "MAT-ELC-004", perUnit: 1 },
+          { sku: "MAT-COP-001", perUnit: 7 },
+          { sku: "MAT-PCB-001", perUnit: 1 },
+          { sku: "MAT-ELC-005", perUnit: 0.1 },
+          { sku: "MAT-PLS-001", perUnit: 2 },
+        ],
+      },
+      {
+        prodSku: "PROD-AC-I10",
+        items: [
+          { sku: "MAT-ELC-004", perUnit: 1 },
+          { sku: "MAT-ELC-002", perUnit: 1 },
+          { sku: "MAT-COP-001", perUnit: 7 },
+          { sku: "MAT-PCB-001", perUnit: 1 },
+        ],
+      },
+      {
+        prodSku: "PROD-AC-I15",
+        items: [
+          { sku: "MAT-ELC-004", perUnit: 1 },
+          { sku: "MAT-ELC-005", perUnit: 0.2 },
+          { sku: "MAT-ALU-001", perUnit: 5 },
+        ],
+      },
+      {
+        prodSku: "PROD-RF-2DR",
+        items: [
+          { sku: "MAT-STL-001", perUnit: 5 },
+          { sku: "MAT-PLS-003", perUnit: 2.5 },
+          { sku: "MAT-INS-001", perUnit: 3 },
+        ],
+      },
+      {
+        prodSku: "PROD-WM-TT7",
+        items: [
+          { sku: "MAT-ELC-007", perUnit: 1 },
+          { sku: "MAT-STL-003", perUnit: 2 },
+          { sku: "MAT-PLS-002", perUnit: 3 },
+        ],
+      },
+      {
+        prodSku: "PROD-TV-32H",
+        items: [
+          { sku: "MAT-ELC-006", perUnit: 1 },
+          { sku: "MAT-PCB-002", perUnit: 1 },
+          { sku: "MAT-PLS-001", perUnit: 0.8 },
+        ],
+      },
+      {
+        prodSku: "PROD-TV-43F",
+        items: [
+          { sku: "MAT-ELC-006", perUnit: 2 },
+          { sku: "MAT-PCB-002", perUnit: 1 },
+          { sku: "MAT-PLS-004", perUnit: 1.2 },
+        ],
+      },
+    ];
+
+    for (const def of masterBomDefs) {
+      const prod = byProd[def.prodSku];
+      if (!prod) continue;
+      for (const item of def.items) {
+        const mat = bySku[item.sku];
+        if (!mat) continue;
+        const existingBom = await trx("product_bom_items")
+          .where({ product_id: prod.id, material_id: mat.id })
+          .first();
+        if (!existingBom) {
+          await trx("product_bom_items").insert({
+            id: crypto.randomUUID(),
+            product_id: prod.id,
+            material_id: mat.id,
+            quantity_per_unit: item.perUnit,
+          });
+        }
+      }
+    }
 
     await logAudit(
       adminUser,

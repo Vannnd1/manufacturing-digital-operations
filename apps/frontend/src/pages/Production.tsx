@@ -14,8 +14,9 @@ import {
   getInspectionDetails, 
   createInspection 
 } from "../api/quality";
-import { getProducts } from "../api/product";
+import { getProducts, getProductBom, updateProductBom } from "../api/product";
 import { getMaterials } from "../api/inventory";
+import { disposeInspection } from "../api/quality";
 import { IS_MOCK_MODE } from "../api/client";
 import { useAuthStore } from "../store/useAuthStore";
 import { usePermissionsStore } from "../store/usePermissionsStore";
@@ -184,6 +185,9 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
   const [reserveError, setReserveError] = useState("");
 
   const [actualQty, setActualQty] = useState<string | number>(0);
+  const [recordIsFinal, setRecordIsFinal] = useState(true);
+  const [recordShiftLabel, setRecordShiftLabel] = useState("Shift 1 (Morning)");
+  const [releaseUnusedMaterials, setReleaseUnusedMaterials] = useState(false);
   const [recordLoading, setRecordLoading] = useState(false);
   const [recordError, setRecordError] = useState("");
 
@@ -194,8 +198,21 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
   const [orderProductId, setOrderProductId] = useState("");
   const [orderPlannedQty, setOrderPlannedQty] = useState("");
   const [bomItems, setBomItems] = useState<BomItem[]>([{ material_id: "", required_quantity: "" }]);
+  const [masterBomTemplate, setMasterBomTemplate] = useState<Array<{ material_id: string; quantity_per_unit: number }>>([]);
+  const [bomAutoFilled, setBomAutoFilled] = useState(false);
   const [createFormError, setCreateFormError] = useState("");
   const [createSubmitting, setCreateSubmitting] = useState(false);
+
+  // Master BOM Template modal state
+  const [showMasterBomModal, setShowMasterBomModal] = useState(false);
+  const [masterBomProductId, setMasterBomProductId] = useState("");
+  const [masterBomRows, setMasterBomRows] = useState<Array<{ material_id: string; quantity_per_unit: string }>>([
+    { material_id: "", quantity_per_unit: "" },
+  ]);
+  const [masterBomLoading, setMasterBomLoading] = useState(false);
+  const [masterBomSaving, setMasterBomSaving] = useState(false);
+  const [masterBomError, setMasterBomError] = useState("");
+  const [masterBomNotice, setMasterBomNotice] = useState("");
 
   // Status Filter
   const [filterStatus, setFilterStatus] = useState<string>("all");
@@ -207,9 +224,14 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
   const [qualityLoading, setQualityLoading] = useState(false);
   const [qualityError, setQualityError] = useState("");
 
-  const [activeQualityModal, setActiveQualityModal] = useState<"inspect" | "details" | null>(null);
+  const [activeQualityModal, setActiveQualityModal] = useState<"inspect" | "details" | "dispose" | null>(null);
   const [selectedInspectionRecord, setSelectedInspectionRecord] = useState<any>(null);
   const [inspectionDetails, setInspectionDetails] = useState<any>(null);
+  const [selectedDisposeInspection, setSelectedDisposeInspection] = useState<any>(null);
+  const [dispositionChoice, setDispositionChoice] = useState<"Rework" | "Scrap">("Rework");
+  const [dispositionNotes, setDispositionNotes] = useState("");
+  const [disposeLoading, setDisposeLoading] = useState(false);
+  const [disposeError, setDisposeError] = useState("");
 
   const [passQty, setPassQty] = useState<string | number>(0);
   const [failQty, setFailQty] = useState<string | number>(0);
@@ -310,6 +332,8 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
     setOrderProductId("");
     setOrderPlannedQty("");
     setBomItems([{ material_id: "", required_quantity: "" }]);
+    setMasterBomTemplate([]);
+    setBomAutoFilled(false);
     setCreateFormError("");
     setShowCreateOrder(true);
   }, []);
@@ -318,12 +342,147 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
     setShowCreateOrder(false);
   }, []);
 
+  const applyMasterBomToOrder = useCallback(
+    (template: Array<{ material_id: string; quantity_per_unit: number }>, plannedVal: string) => {
+      if (!template || template.length === 0) return;
+      const qtyNum = Number(plannedVal);
+      const scale = qtyNum > 0 ? qtyNum : 1;
+      setBomItems(
+        template.map((t) => ({
+          material_id: t.material_id,
+          required_quantity: String(Math.round(Number(t.quantity_per_unit) * scale * 100) / 100),
+        }))
+      );
+      setBomAutoFilled(true);
+    },
+    []
+  );
+
+  const handleOrderProductChange = async (productId: string) => {
+    setOrderProductId(productId);
+    setMasterBomTemplate([]);
+    setBomAutoFilled(false);
+    if (!productId) {
+      setBomItems([{ material_id: "", required_quantity: "" }]);
+      return;
+    }
+    try {
+      const bom = await getProductBom(productId);
+      if (Array.isArray(bom) && bom.length > 0) {
+        const normalized = bom.map((b: any) => ({
+          material_id: b.material_id,
+          quantity_per_unit: Number(b.quantity_per_unit) || 1,
+        }));
+        setMasterBomTemplate(normalized);
+        applyMasterBomToOrder(normalized, orderPlannedQty);
+      } else {
+        setBomItems([{ material_id: "", required_quantity: "" }]);
+      }
+    } catch {
+      // Fall back to manual BOM input
+    }
+  };
+
+  const handleOrderPlannedQtyChange = (val: string) => {
+    const clean = sanitizeNumberInput(val);
+    setOrderPlannedQty(clean);
+    if (bomAutoFilled && masterBomTemplate.length > 0) {
+      applyMasterBomToOrder(masterBomTemplate, clean);
+    }
+  };
+
+  const openMasterBomModal = async (initialProductId?: string) => {
+    const targetId = initialProductId || products[0]?.id || "";
+    setMasterBomProductId(targetId);
+    setMasterBomError("");
+    setMasterBomNotice("");
+    setShowMasterBomModal(true);
+    if (targetId) {
+      await loadMasterBomForEditor(targetId);
+    } else {
+      setMasterBomRows([{ material_id: "", quantity_per_unit: "" }]);
+    }
+  };
+
+  const loadMasterBomForEditor = async (productId: string) => {
+    setMasterBomLoading(true);
+    setMasterBomError("");
+    try {
+      const items = await getProductBom(productId);
+      if (Array.isArray(items) && items.length > 0) {
+        setMasterBomRows(
+          items.map((it: any) => ({
+            material_id: it.material_id,
+            quantity_per_unit: String(it.quantity_per_unit),
+          }))
+        );
+      } else {
+        setMasterBomRows([{ material_id: "", quantity_per_unit: "" }]);
+      }
+    } catch {
+      setMasterBomRows([{ material_id: "", quantity_per_unit: "" }]);
+    } finally {
+      setMasterBomLoading(false);
+    }
+  };
+
+  const handleSaveMasterBom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMasterBomError("");
+    setMasterBomNotice("");
+    if (!masterBomProductId) {
+      setMasterBomError("Please select a product.");
+      return;
+    }
+    for (let i = 0; i < masterBomRows.length; i++) {
+      const row = masterBomRows[i];
+      if (!row.material_id) {
+        setMasterBomError(`Row ${i + 1}: select a raw material.`);
+        return;
+      }
+      const qty = Number(row.quantity_per_unit);
+      if (!row.quantity_per_unit || isNaN(qty) || qty <= 0) {
+        setMasterBomError(`Row ${i + 1}: quantity per unit must be greater than zero.`);
+        return;
+      }
+    }
+    if (new Set(masterBomRows.map((r) => r.material_id)).size !== masterBomRows.length) {
+      setMasterBomError("Duplicate materials are not allowed in a Master BOM.");
+      return;
+    }
+
+    setMasterBomSaving(true);
+    try {
+      const payload = masterBomRows.map((r) => ({
+        material_id: r.material_id,
+        quantity_per_unit: Number(r.quantity_per_unit),
+      }));
+      await updateProductBom(masterBomProductId, payload);
+      setMasterBomNotice("Master BOM template saved.");
+      if (showCreateOrder && orderProductId === masterBomProductId) {
+        setMasterBomTemplate(payload);
+        applyMasterBomToOrder(payload, orderPlannedQty);
+      }
+    } catch (err: any) {
+      setMasterBomError(err.response?.data?.error || "Failed to update Master BOM.");
+    } finally {
+      setMasterBomSaving(false);
+    }
+  };
+
   const updateBomItem = (index: number, field: keyof BomItem, value: string) => {
+    setBomAutoFilled(false);
     setBomItems(prev => prev.map((item, i) => i === index ? { ...item, [field]: value } : item));
   };
 
-  const addBomItem = () => setBomItems(prev => [...prev, { material_id: "", required_quantity: "" }]);
-  const removeBomItem = (index: number) => setBomItems(prev => prev.filter((_, i) => i !== index));
+  const addBomItem = () => {
+    setBomAutoFilled(false);
+    setBomItems(prev => [...prev, { material_id: "", required_quantity: "" }]);
+  };
+  const removeBomItem = (index: number) => {
+    setBomAutoFilled(false);
+    setBomItems(prev => prev.filter((_, i) => i !== index));
+  };
 
   const handleCreateOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -391,7 +550,12 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
 
   const openRecord = (order: any) => {
     setSelectedOrder(order);
-    setActualQty(Number(order.planned_quantity));
+    const alreadyLogged = Number(order.actual_quantity) || 0;
+    const remaining = Math.max(1, Number(order.planned_quantity) - alreadyLogged);
+    setActualQty(remaining);
+    setRecordIsFinal(true);
+    setRecordShiftLabel("Shift 1 (Morning)");
+    setReleaseUnusedMaterials(false);
     setRecordError("");
     setActiveModal("record");
   };
@@ -401,7 +565,11 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
     setRecordLoading(true);
     setRecordError("");
     try {
-      await recordProduction(selectedOrder.id, Number(actualQty));
+      await recordProduction(selectedOrder.id, Number(actualQty), {
+        is_final: recordIsFinal,
+        shift_label: recordShiftLabel,
+        release_unused_materials: recordIsFinal ? releaseUnusedMaterials : false,
+      });
       setActiveModal(null);
       setRefresh(r => r + 1);
     } catch (err: any) {
@@ -442,6 +610,34 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
       setInspectionDetails(await getInspectionDetails(inspection.id));
     } catch {
       setDetailsError("Failed to load inspection details. Please try again.");
+    }
+  };
+
+  const openDispose = (inspection: any) => {
+    setSelectedDisposeInspection(inspection);
+    setDispositionChoice("Rework");
+    setDispositionNotes("");
+    setDisposeError("");
+    setActiveQualityModal("dispose");
+  };
+
+  const handleDisposeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedDisposeInspection) return;
+    setDisposeLoading(true);
+    setDisposeError("");
+    try {
+      await disposeInspection(selectedDisposeInspection.id, {
+        disposition: dispositionChoice,
+        notes: dispositionNotes.trim() || undefined,
+        create_rework_order: dispositionChoice === "Rework",
+      });
+      setActiveQualityModal(null);
+      setRefresh((r) => r + 1);
+    } catch (err: any) {
+      setDisposeError(err.response?.data?.error || "Failed to record failure disposition.");
+    } finally {
+      setDisposeLoading(false);
     }
   };
 
@@ -507,6 +703,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
 
   const canCreate = canEditProduction;
   const canInspect = canEditQuality;
+  const canDispose = Boolean(!user || ["Superuser", "Manager", "QC", "Quality Control"].includes(user.role));
 
   const subPageTitles = {
     scheduling: "Production Scheduling",
@@ -541,15 +738,26 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
             </Button>
 
             {canCreate && (
-              <Button
-                type="button"
-                variant="primary"
-                onClick={openCreateOrder}
-                className="gap-1.5 text-xs font-semibold"
-              >
-                <Plus className="w-4 h-4" />
-                <span>New Work Order</span>
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => openMasterBomModal()}
+                  className="gap-1.5 text-xs font-semibold"
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>Master BOM</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={openCreateOrder}
+                  className="gap-1.5 text-xs font-semibold"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>New Work Order</span>
+                </Button>
+              </>
             )}
           </>
         }
@@ -810,6 +1018,11 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                                 <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold text-slate-700 dark:text-stone-300 bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 whitespace-nowrap">
                                   {displayId}
                                 </span>
+                                {order.order_type === "Rework" && (
+                                  <span className="px-1.5 py-0.5 rounded-full font-mono text-[9px] font-bold uppercase tracking-wider bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/80 whitespace-nowrap">
+                                    Rework
+                                  </span>
+                                )}
                                 <span className="font-mono text-[10px] text-slate-500 dark:text-stone-400 whitespace-nowrap">
                                   {prodInfo.sku}
                                 </span>
@@ -1084,7 +1297,14 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                             </td>
                             <td className="py-3.5 px-4">
                               <div className="font-bold text-xs text-slate-900 dark:text-stone-100">{record.product_name}</div>
-                              <div className="font-mono text-[10px] text-slate-500 dark:text-stone-400 mt-0.5">{record.product_sku}</div>
+                              <div className="flex items-center gap-1.5 mt-0.5">
+                                <span className="font-mono text-[10px] text-slate-500 dark:text-stone-400">{record.product_sku}</span>
+                                {record.shift_label && (
+                                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/70">
+                                    {record.shift_label}
+                                  </span>
+                                )}
+                              </div>
                             </td>
                             <td className="py-3.5 px-4 text-slate-700 dark:text-stone-300">
                               <div className="flex items-center gap-1.5 text-xs font-medium">
@@ -1134,13 +1354,14 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                       <th className="py-3 px-4 text-right">Pass Qty</th>
                       <th className="py-3 px-4 text-right">Defect Qty</th>
                       <th className="py-3 px-4 text-center">Yield Rate</th>
+                      <th className="py-3 px-4 text-center">Disposition</th>
                       <th className="py-3 px-4 text-center">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100 dark:divide-stone-800/60 text-xs">
                     {inspections.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="text-center py-12 text-slate-400 dark:text-stone-500 italic">
+                        <td colSpan={9} className="text-center py-12 text-slate-400 dark:text-stone-500 italic">
                           No inspection records found.
                         </td>
                       </tr>
@@ -1192,13 +1413,43 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                               </span>
                             </td>
                             <td className="py-3.5 px-4 text-center">
-                              <button 
-                                type="button"
-                                onClick={() => openDetails(i)} 
-                                className="py-1 px-3 text-xs font-semibold rounded-full bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-slate-700 dark:text-stone-200 transition-colors cursor-pointer"
-                              >
-                                Details
-                              </button>
+                              {Number(i.fail_quantity) <= 0 ? (
+                                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70">
+                                  All Passed
+                                </span>
+                              ) : i.fail_disposition === "Rework" ? (
+                                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/70">
+                                  Rework
+                                </span>
+                              ) : i.fail_disposition === "Scrap" ? (
+                                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70">
+                                  Scrap
+                                </span>
+                              ) : (
+                                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
+                                  Pending
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-4 text-center">
+                              <div className="inline-flex items-center justify-center gap-1.5">
+                                {Number(i.fail_quantity) > 0 && (!i.fail_disposition || i.fail_disposition === "Pending") && canDispose && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openDispose(i)}
+                                    className="py-1 px-2.5 text-xs font-semibold rounded-full bg-amber-100 dark:bg-amber-950/70 hover:bg-amber-200 dark:hover:bg-amber-900/70 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-800/80 transition-colors cursor-pointer"
+                                  >
+                                    Dispose
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => openDetails(i)}
+                                  className="py-1 px-3 text-xs font-semibold rounded-full bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-slate-700 dark:text-stone-200 transition-colors cursor-pointer"
+                                >
+                                  Details
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         );
@@ -1238,7 +1489,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                   id="order-product"
                   className="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs text-slate-900 dark:text-stone-100 focus:outline-none brand-focus cursor-pointer"
                   value={orderProductId}
-                  onChange={(e) => setOrderProductId(e.target.value)}
+                  onChange={(e) => void handleOrderProductChange(e.target.value)}
                 >
                   <option value="">Select product to manufacture...</option>
                   {products.map(p => (
@@ -1255,22 +1506,40 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                   min="1"
                   placeholder="e.g. 50"
                   value={orderPlannedQty}
-                  onChange={(e) => setOrderPlannedQty(sanitizeNumberInput(e.target.value))}
+                  onChange={(e) => handleOrderPlannedQtyChange(e.target.value)}
                   className="mt-1 rounded-xl"
                 />
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <Label>Bill of Materials (BOM Requirements)</Label>
-                  <button
-                    type="button"
-                    onClick={addBomItem}
-                    className="text-xs font-semibold brand-text hover:underline flex items-center gap-1 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add Item</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <Label>Bill of Materials (BOM Requirements)</Label>
+                    {bomAutoFilled && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                        Master BOM Auto-Scaled
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {masterBomTemplate.length > 0 && !bomAutoFilled && (
+                      <button
+                        type="button"
+                        onClick={() => applyMasterBomToOrder(masterBomTemplate, orderPlannedQty)}
+                        className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:text-stone-400 dark:hover:text-stone-200 underline cursor-pointer"
+                      >
+                        Reset to Master BOM
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={addBomItem}
+                      className="text-xs font-semibold brand-text hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Item</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
@@ -1401,7 +1670,7 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
       {/* 3. Record Output Modal */}
       {activeModal === "record" && selectedOrder && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-[#18181B] rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-stone-200 dark:border-stone-800 space-y-4">
+          <div className="bg-white dark:bg-[#18181B] rounded-2xl shadow-2xl max-w-md w-full p-6 border border-stone-200 dark:border-stone-800 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-stone-100 dark:border-stone-800">
               <h3 className="font-bold text-base text-slate-900 dark:text-stone-100">Record Production Output</h3>
               <button onClick={() => setActiveModal(null)} className="p-1 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-400 cursor-pointer">
@@ -1409,11 +1678,11 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
               </button>
             </div>
 
-            <form onSubmit={handleRecord} className="space-y-4">
+            <form onSubmit={handleRecord} className="space-y-4 text-xs">
               {recordError && <div className="p-3 bg-red-50 text-red-700 text-xs rounded-xl">{recordError}</div>}
 
               <div>
-                <Label htmlFor="actual-qty">Actual Produced Units</Label>
+                <Label htmlFor="actual-qty">Batch Produced Units</Label>
                 <Input
                   id="actual-qty"
                   type="number"
@@ -1423,15 +1692,84 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                   className="mt-1 rounded-xl"
                   required
                 />
-                <p className="text-[11px] text-stone-400 mt-1">Planned: {selectedOrder.planned_quantity} units</p>
+                <p className="text-[11px] text-stone-400 mt-1">
+                  Planned: {selectedOrder.planned_quantity} units
+                  {Number(selectedOrder.actual_quantity) > 0
+                    ? ` · Already logged: ${Number(selectedOrder.actual_quantity)} units`
+                    : ""}
+                </p>
               </div>
+
+              <div>
+                <Label htmlFor="record-shift">Production Shift</Label>
+                <select
+                  id="record-shift"
+                  value={recordShiftLabel}
+                  onChange={(e) => setRecordShiftLabel(e.target.value)}
+                  className="w-full mt-1 px-3 py-2 border border-stone-300 dark:border-stone-700 rounded-xl bg-white dark:bg-stone-900 text-xs text-slate-900 dark:text-stone-100 brand-focus cursor-pointer"
+                >
+                  <option value="Shift 1 (Morning)">Shift 1 (Morning 07:00 – 15:30)</option>
+                  <option value="Shift 2 (Afternoon)">Shift 2 (Afternoon 15:00 – 23:30)</option>
+                  <option value="Shift 3 (Night)">Shift 3 (Night 23:00 – 07:00)</option>
+                  <option value="General Shift">General Shift (08:00 – 17:00)</option>
+                </select>
+              </div>
+
+              <div>
+                <Label>Batch Completion Mode</Label>
+                <div className="mt-1.5 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setRecordIsFinal(false)}
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      !recordIsFinal
+                        ? "border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200 font-semibold"
+                        : "border-stone-200 dark:border-stone-700 text-slate-600 dark:text-stone-300"
+                    }`}
+                  >
+                    <div className="font-bold">Partial Shift Batch</div>
+                    <div className="text-[10px] opacity-80 mt-0.5">Keep order In Progress</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRecordIsFinal(true)}
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      recordIsFinal
+                        ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 font-semibold"
+                        : "border-stone-200 dark:border-stone-700 text-slate-600 dark:text-stone-300"
+                    }`}
+                  >
+                    <div className="font-bold">Final Batch</div>
+                    <div className="text-[10px] opacity-80 mt-0.5">Complete Work Order</div>
+                  </button>
+                </div>
+              </div>
+
+              {recordIsFinal &&
+                (Number(selectedOrder.actual_quantity) || 0) + (Number(actualQty) || 0) <
+                  Number(selectedOrder.planned_quantity) && (
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={releaseUnusedMaterials}
+                      onChange={(e) => setReleaseUnusedMaterials(e.target.checked)}
+                      className="mt-0.5 rounded border-amber-400 cursor-pointer"
+                    />
+                    <span className="text-[11px] text-amber-950 dark:text-amber-200 leading-snug">
+                      <strong>Return unused BOM materials to Available Stock</strong>
+                      <span className="block text-amber-800 dark:text-amber-300/80 mt-0.5">
+                        Output is below planned target. Check this to release unconsumed reserved stock instead of writing it off as floor consumption.
+                      </span>
+                    </span>
+                  </label>
+                )}
 
               <div className="flex justify-end gap-2.5 pt-2 border-t border-stone-100 dark:border-stone-800">
                 <Button type="button" onClick={() => setActiveModal(null)} variant="ghost" className="rounded-full text-xs">
                   Cancel
                 </Button>
                 <Button type="submit" disabled={recordLoading} variant="primary" className="rounded-full text-xs px-5">
-                  {recordLoading ? "Saving..." : "Log Output & Send to QC"}
+                  {recordLoading ? "Saving..." : recordIsFinal ? "Complete & Send to QC" : "Log Shift Batch to QC"}
                 </Button>
               </div>
             </form>
@@ -1561,6 +1899,24 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                     {inspectionDetails.fail_quantity} Defective
                   </div>
                 </div>
+                {Number(inspectionDetails.fail_quantity) > 0 && (
+                  <div className="p-3 bg-stone-50 dark:bg-stone-900 rounded-xl border border-stone-200/80 dark:border-stone-800 space-y-1">
+                    <p>
+                      <strong className="text-slate-900 dark:text-stone-100">Disposition:</strong>{" "}
+                      <span className="font-semibold">{inspectionDetails.fail_disposition || "Pending"}</span>
+                    </p>
+                    {inspectionDetails.disposition_notes && (
+                      <p className="text-slate-600 dark:text-stone-400">
+                        <strong className="text-slate-900 dark:text-stone-100">Notes:</strong> {inspectionDetails.disposition_notes}
+                      </p>
+                    )}
+                    {inspectionDetails.rework_prodo_id && (
+                      <p className="font-mono text-[11px] text-blue-700 dark:text-blue-400">
+                        Rework Work Order: {String(inspectionDetails.rework_prodo_id).toUpperCase()}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="p-6 text-center text-xs text-slate-500 animate-pulse">Loading genealogy stamp...</div>
@@ -1571,6 +1927,199 @@ export function Production({ defaultTab = "scheduling" }: ProductionProps) {
                 Close
               </Button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. QC Failure Disposition Modal (Rework vs Scrap) */}
+      {activeQualityModal === "dispose" && selectedDisposeInspection && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-[#18181B] rounded-2xl shadow-2xl max-w-md w-full p-6 border border-stone-200 dark:border-stone-800 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-100 dark:border-stone-800">
+              <h3 className="font-bold text-base text-slate-900 dark:text-stone-100">Non-Conformance Disposition</h3>
+              <button onClick={() => setActiveQualityModal(null)} className="p-1 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-400 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-3 bg-red-50/70 dark:bg-red-950/30 rounded-xl border border-red-200 dark:border-red-800/70 text-xs">
+              <span className="font-bold text-red-900 dark:text-red-200">
+                {Number(selectedDisposeInspection.fail_quantity).toLocaleString()} defective units
+              </span>{" "}
+              <span className="text-red-800 dark:text-red-300">require disposition decision.</span>
+            </div>
+
+            <form onSubmit={handleDisposeSubmit} className="space-y-4 text-xs">
+              {disposeError && <div className="p-3 bg-red-50 text-red-700 rounded-xl">{disposeError}</div>}
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setDispositionChoice("Rework")}
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    dispositionChoice === "Rework"
+                      ? "border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200"
+                      : "border-stone-200 dark:border-stone-700 text-slate-600 dark:text-stone-300"
+                  }`}
+                >
+                  <div className="font-bold">Rework</div>
+                  <div className="text-[10px] opacity-80 mt-0.5">Spawn Rework Work Order for failed units</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDispositionChoice("Scrap")}
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    dispositionChoice === "Scrap"
+                      ? "border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200"
+                      : "border-stone-200 dark:border-stone-700 text-slate-600 dark:text-stone-300"
+                  }`}
+                >
+                  <div className="font-bold">Scrap Write-Off</div>
+                  <div className="text-[10px] opacity-80 mt-0.5">Quarantine &amp; write off non-recoverable units</div>
+                </button>
+              </div>
+
+              <div>
+                <Label htmlFor="disposition-notes">Engineering / MRB Notes (optional)</Label>
+                <Input
+                  id="disposition-notes"
+                  type="text"
+                  placeholder="e.g. Re-braze flare joint and pressure test at 4.2 MPa"
+                  value={dispositionNotes}
+                  onChange={(e) => setDispositionNotes(e.target.value)}
+                  className="mt-1 rounded-xl"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2.5 pt-2 border-t border-stone-100 dark:border-stone-800">
+                <Button type="button" onClick={() => setActiveQualityModal(null)} variant="ghost" className="rounded-full text-xs">
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={disposeLoading} variant="primary" className="rounded-full text-xs px-5">
+                  {disposeLoading ? "Saving..." : `Confirm ${dispositionChoice}`}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 7. Master BOM Template Editor Modal */}
+      {showMasterBomModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-[#18181B] rounded-2xl shadow-2xl max-w-lg w-full p-6 border border-stone-200 dark:border-stone-800 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-100 dark:border-stone-800">
+              <div>
+                <h3 className="font-bold text-base text-slate-900 dark:text-stone-100">Product Master BOM Template</h3>
+                <p className="text-[11px] text-slate-500 dark:text-stone-400">
+                  Define per-unit raw material recipes to auto-scale new Work Orders.
+                </p>
+              </div>
+              <button onClick={() => setShowMasterBomModal(false)} className="p-1 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-400 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveMasterBom} className="space-y-4 text-xs">
+              {masterBomError && <div className="p-3 bg-red-50 text-red-700 rounded-xl border border-red-200">{masterBomError}</div>}
+              {masterBomNotice && <div className="p-3 bg-emerald-50 text-emerald-800 rounded-xl border border-emerald-200">{masterBomNotice}</div>}
+
+              <div>
+                <Label htmlFor="master-bom-product">Product</Label>
+                <select
+                  id="master-bom-product"
+                  value={masterBomProductId}
+                  onChange={(e) => {
+                    const pid = e.target.value;
+                    setMasterBomProductId(pid);
+                    setMasterBomNotice("");
+                    if (pid) void loadMasterBomForEditor(pid);
+                  }}
+                  className="w-full mt-1 px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs text-slate-900 dark:text-stone-100 brand-focus cursor-pointer"
+                >
+                  <option value="">Select product...</option>
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.sku})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <Label>Per-Unit Material Recipe</Label>
+                  <button
+                    type="button"
+                    onClick={() => setMasterBomRows((prev) => [...prev, { material_id: "", quantity_per_unit: "" }])}
+                    className="text-xs font-semibold brand-text hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Material</span>
+                  </button>
+                </div>
+
+                {masterBomLoading ? (
+                  <div className="py-6 text-center text-slate-400 animate-pulse">Loading Master BOM...</div>
+                ) : (
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    {masterBomRows.map((row, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <select
+                          className="flex-1 px-3 py-2 rounded-xl border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs text-slate-900 dark:text-stone-100 cursor-pointer"
+                          value={row.material_id}
+                          onChange={(e) =>
+                            setMasterBomRows((prev) =>
+                              prev.map((r, i) => (i === idx ? { ...r, material_id: e.target.value } : r))
+                            )
+                          }
+                        >
+                          <option value="">Select material...</option>
+                          {materials.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.name} ({m.sku})
+                            </option>
+                          ))}
+                        </select>
+                        <Input
+                          type="number"
+                          min="0.0001"
+                          step="0.01"
+                          placeholder="Qty / unit"
+                          value={row.quantity_per_unit}
+                          onChange={(e) =>
+                            setMasterBomRows((prev) =>
+                              prev.map((r, i) =>
+                                i === idx ? { ...r, quantity_per_unit: sanitizeNumberInput(e.target.value) } : r
+                              )
+                            )
+                          }
+                          className="w-28 rounded-xl text-xs py-2"
+                        />
+                        {masterBomRows.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setMasterBomRows((prev) => prev.filter((_, i) => i !== idx))}
+                            className="p-2 text-stone-400 hover:text-red-600 rounded-lg cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2.5 pt-3 border-t border-stone-100 dark:border-stone-800">
+                <Button type="button" onClick={() => setShowMasterBomModal(false)} variant="ghost" className="rounded-full text-xs">
+                  Close
+                </Button>
+                <Button type="submit" variant="primary" disabled={masterBomSaving} className="rounded-full text-xs px-5">
+                  {masterBomSaving ? "Saving..." : "Save Master BOM"}
+                </Button>
+              </div>
+            </form>
           </div>
         </div>
       )}

@@ -46,4 +46,16 @@ export class QualityController {
       res.status(500).json({ error: "Internal Server Error", code: "INTERNAL_ERROR" });
     }
   }
+
+  static async dispose(req: AuthRequest, res: Response) {
+    try {
+      const result = await QualityService.disposeFailure(req.user!.userId, req.params.id, req.body);
+      res.json(result);
+    } catch (error: any) {
+      if (error.message === "NOT_FOUND") res.status(404).json({ error: "Inspection not found", code: "NOT_FOUND" });
+      else if (error.message === "NO_DEFECTS_TO_DISPOSE") res.status(400).json({ error: "Inspection has no defective units to dispose", code: "BAD_REQUEST" });
+      else if (error.message === "ALREADY_DISPOSED") res.status(409).json({ error: "Defective units have already been disposed", code: "CONFLICT" });
+      else res.status(500).json({ error: "Internal Server Error", code: "INTERNAL_ERROR" });
+    }
+  }
 }

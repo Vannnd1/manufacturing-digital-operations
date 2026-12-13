@@ -20,7 +20,7 @@ import {
   Td,
 } from "../components/ui";
 import { ManufacturingKpiDashboard } from "../components/ManufacturingKpiDashboard";
-import { DonutChart, HorizontalBarChart, GroupedBarChart } from "../components/Charts";
+import { DonutChart, HorizontalBarChart, GroupedBarChart, SegmentedStrip } from "../components/Charts";
 import {
   Download,
   Calendar,
@@ -692,6 +692,60 @@ export function Reports() {
               <div className="text-2xl font-bold text-red-600 mt-1">{qualityData?.summary?.total_failed_quantity ?? 0}</div>
             </Card>
           </div>
+
+          {qualityData.disposition_summary &&
+            (Number(qualityData.disposition_summary.pending_units) > 0 ||
+              Number(qualityData.disposition_summary.rework_units) > 0 ||
+              Number(qualityData.disposition_summary.scrap_units) > 0) && (
+              <SegmentedStrip
+                title="Non-Conformance Disposition Breakdown"
+                totalLabel="defective units"
+                segments={[
+                  {
+                    label: "Pending",
+                    value: Number(qualityData.disposition_summary.pending_units) || 0,
+                    color: "#F59E0B",
+                  },
+                  {
+                    label: "Rework",
+                    value: Number(qualityData.disposition_summary.rework_units) || 0,
+                    color: "#2563EB",
+                  },
+                  {
+                    label: "Scrap",
+                    value: Number(qualityData.disposition_summary.scrap_units) || 0,
+                    color: "#E11D48",
+                  },
+                ]}
+              />
+            )}
+
+          {qualityData?.disposition_summary &&
+            (Number(qualityData.disposition_summary.pending_units) > 0 ||
+              Number(qualityData.disposition_summary.rework_units) > 0 ||
+              Number(qualityData.disposition_summary.scrap_units) > 0) && (
+              <SegmentedStrip
+                title="Non-Conformance Disposition Breakdown"
+                totalLabel="defective units"
+                segments={[
+                  {
+                    label: "Pending",
+                    value: Number(qualityData.disposition_summary.pending_units) || 0,
+                    color: "#F59E0B",
+                  },
+                  {
+                    label: "Rework",
+                    value: Number(qualityData.disposition_summary.rework_units) || 0,
+                    color: "#2563EB",
+                  },
+                  {
+                    label: "Scrap",
+                    value: Number(qualityData.disposition_summary.scrap_units) || 0,
+                    color: "#E11D48",
+                  },
+                ]}
+              />
+            )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Defect Reasons Pareto Chart */}

@@ -25,8 +25,25 @@ export const reserveMaterials = async (id: string) => {
   return data;
 };
 
-export const recordProduction = async (id: string, actual_quantity_produced: number) => {
-  const { data } = await apiClient.post(`/production/${id}/record`, { actual_quantity_produced });
+export interface RecordProductionOptions {
+  is_final?: boolean;
+  shift_label?: string;
+  release_unused_materials?: boolean;
+}
+
+export const recordProduction = async (
+  id: string,
+  actual_quantity_produced: number,
+  options?: RecordProductionOptions
+) => {
+  const { data } = await apiClient.post(`/production/${id}/record`, {
+    actual_quantity_produced,
+    ...(options?.is_final !== undefined ? { is_final: options.is_final } : {}),
+    ...(options?.shift_label ? { shift_label: options.shift_label } : {}),
+    ...(options?.release_unused_materials !== undefined
+      ? { release_unused_materials: options.release_unused_materials }
+      : {}),
+  });
   return data;
 };
 

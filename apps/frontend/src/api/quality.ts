@@ -19,3 +19,11 @@ export const createInspection = async (inspectionData: any) => {
   const { data } = await apiClient.post("/quality", inspectionData);
   return data;
 };
+
+export const disposeInspection = async (
+  id: string,
+  payload: { disposition: "Rework" | "Scrap"; notes?: string; create_rework_order?: boolean }
+) => {
+  const { data } = await apiClient.post(`/quality/${id}/disposition`, payload);
+  return data;
+};

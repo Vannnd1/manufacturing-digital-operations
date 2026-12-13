@@ -1,4 +1,5 @@
 import db from "../db";
+import { lockForUpdate } from "../utils/dbLock";
 import { IntegrationService } from "./integration.service";
 
 export class QualityService {
@@ -33,6 +34,7 @@ export class QualityService {
         pass_quantity: data.pass_quantity,
         fail_quantity: data.fail_quantity,
         inspection_date: new Date(),
+        fail_disposition: data.fail_quantity > 0 ? "Pending" : null,
       }).returning("*");
 
       if (data.defects && data.defects.length > 0) {
@@ -122,5 +124,100 @@ export class QualityService {
         "products.sku as product_sku"
       )
       .orderBy("production_records.completion_date", "asc");
+  }
+
+  static async disposeFailure(
+    userId: string,
+    inspectionId: string,
+    data: { disposition: "Rework" | "Scrap"; notes?: string; create_rework_order?: boolean }
+  ) {
+    return await db.transaction(async (trx) => {
+      const inspection = await lockForUpdate(
+        trx("quality_inspections").where({ id: inspectionId })
+      ).first();
+      if (!inspection) throw new Error("NOT_FOUND");
+
+      const failQty = Number(inspection.fail_quantity) || 0;
+      if (failQty <= 0) throw new Error("NO_DEFECTS_TO_DISPOSE");
+      if (inspection.fail_disposition && inspection.fail_disposition !== "Pending") {
+        throw new Error("ALREADY_DISPOSED");
+      }
+
+      let reworkOrder: any = null;
+      if (data.disposition === "Rework" && data.create_rework_order !== false) {
+        const prodRecord = await trx("production_records")
+          .join("production_orders", "production_records.prodo_id", "production_orders.id")
+          .where("production_records.id", inspection.production_record_id)
+          .select(
+            "production_orders.id as prodo_id",
+            "production_orders.product_id",
+            "production_orders.planned_quantity"
+          )
+          .first();
+
+        if (prodRecord) {
+          const masterBom = await trx("product_bom_items").where({ product_id: prodRecord.product_id });
+          let reworkBom: Array<{ material_id: string; required_quantity: number }> = [];
+          if (masterBom.length > 0) {
+            reworkBom = masterBom.map((item: any) => ({
+              material_id: item.material_id,
+              required_quantity: Math.max(0.01, Math.round(Number(item.quantity_per_unit) * failQty * 100) / 100),
+            }));
+          } else {
+            const origBom = await trx("production_order_materials").where({ prodo_id: prodRecord.prodo_id });
+            const origPlanned = Math.max(Number(prodRecord.planned_quantity) || 1, 1);
+            reworkBom = origBom.map((item: any) => ({
+              material_id: item.material_id,
+              required_quantity: Math.max(0.01, Math.round((Number(item.required_quantity) / origPlanned) * failQty * 100) / 100),
+            }));
+          }
+
+          if (reworkBom.length > 0) {
+            const [createdOrder] = await trx("production_orders")
+              .insert({
+                product_id: prodRecord.product_id,
+                planned_quantity: failQty,
+                status: "Planned",
+                order_type: "Rework",
+                parent_prodo_id: prodRecord.prodo_id,
+              })
+              .returning("*");
+
+            await trx("production_order_materials").insert(
+              reworkBom.map((b) => ({
+                prodo_id: createdOrder.id,
+                material_id: b.material_id,
+                required_quantity: b.required_quantity,
+              }))
+            );
+            reworkOrder = createdOrder;
+          }
+        }
+      }
+
+      const [updated] = await trx("quality_inspections")
+        .where({ id: inspectionId })
+        .update({
+          fail_disposition: data.disposition,
+          disposition_notes: data.notes || null,
+          rework_prodo_id: reworkOrder?.id || null,
+          disposition_by: userId,
+          disposition_at: new Date(),
+        })
+        .returning("*");
+
+      await trx("audit_logs").insert({
+        user_id: userId,
+        action_type: data.disposition === "Rework" ? "DISPOSE_QC_REWORK" : "DISPOSE_QC_SCRAP",
+        entity_name: "QUALITY_INSPECTION",
+        entity_id: inspectionId,
+        description:
+          data.disposition === "Rework"
+            ? `Disposed ${failQty} defective units for Rework${reworkOrder ? ` (Work Order ${reworkOrder.id})` : ""}`
+            : `Written off ${failQty} defective units as Scrap${data.notes ? `: ${data.notes}` : ""}`,
+      });
+
+      return { ...updated, rework_order: reworkOrder };
+    });
   }
 }

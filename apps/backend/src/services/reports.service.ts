@@ -324,7 +324,32 @@ export class ReportsService {
       });
     }
 
-    const orders = await prodoQuery;
+    const rawOrders = await prodoQuery;
+
+    // Aggregate partial shift production_records per work order so totals & counts stay exact
+    const orderMap = new Map<string, any>();
+    for (const row of rawOrders) {
+      const batchQty =
+        row.actual_quantity_produced !== null && row.actual_quantity_produced !== undefined
+          ? Number(row.actual_quantity_produced)
+          : null;
+      const existing = orderMap.get(row.prodo_id);
+      if (!existing) {
+        orderMap.set(row.prodo_id, {
+          ...row,
+          actual_quantity_produced: batchQty,
+        });
+      } else if (batchQty !== null) {
+        existing.actual_quantity_produced = Number(existing.actual_quantity_produced || 0) + batchQty;
+        if (
+          row.completion_date &&
+          (!existing.completion_date || new Date(row.completion_date) > new Date(existing.completion_date))
+        ) {
+          existing.completion_date = row.completion_date;
+        }
+      }
+    }
+    const orders = Array.from(orderMap.values());
 
     let totalPlannedQty = 0;
     let totalActualQty = 0;
@@ -378,6 +403,7 @@ export class ReportsService {
         "quality_inspections.inspection_date",
         "quality_inspections.pass_quantity",
         "quality_inspections.fail_quantity",
+        "quality_inspections.fail_disposition",
         "products.sku as product_sku",
         "products.name as product_name",
         "users.name as inspector_name",
@@ -393,10 +419,19 @@ export class ReportsService {
 
     let totalPass = 0;
     let totalFail = 0;
+    let pendingDispUnits = 0;
+    let reworkUnits = 0;
+    let scrapUnits = 0;
 
     for (const insp of inspections) {
+      const failQty = Number(insp.fail_quantity);
       totalPass += Number(insp.pass_quantity);
-      totalFail += Number(insp.fail_quantity);
+      totalFail += failQty;
+      if (failQty > 0) {
+        if (insp.fail_disposition === "Rework") reworkUnits += failQty;
+        else if (insp.fail_disposition === "Scrap") scrapUnits += failQty;
+        else pendingDispUnits += failQty;
+      }
     }
 
     const totalInspected = totalPass + totalFail;
@@ -440,6 +475,11 @@ export class ReportsService {
         total_failed_quantity: totalFail,
         defect_rate_percent: defectRate,
         recent_incident_count: inspections.filter((i) => Number(i.fail_quantity) > 0).length,
+      },
+      disposition_summary: {
+        pending_units: pendingDispUnits,
+        rework_units: reworkUnits,
+        scrap_units: scrapUnits,
       },
       defect_breakdown: defectBreakdown,
       inspections: inspections.slice(0, 50),
@@ -608,7 +648,32 @@ export class ReportsService {
       });
     }
 
-    const orders = await prodoQuery;
+    const rawOrders = await prodoQuery;
+
+    // Aggregate partial shift production_records per work order so totals & counts stay exact
+    const orderMap = new Map<string, any>();
+    for (const row of rawOrders) {
+      const batchQty =
+        row.actual_quantity_produced !== null && row.actual_quantity_produced !== undefined
+          ? Number(row.actual_quantity_produced)
+          : null;
+      const existing = orderMap.get(row.prodo_id);
+      if (!existing) {
+        orderMap.set(row.prodo_id, {
+          ...row,
+          actual_quantity_produced: batchQty,
+        });
+      } else if (batchQty !== null) {
+        existing.actual_quantity_produced = Number(existing.actual_quantity_produced || 0) + batchQty;
+        if (
+          row.completion_date &&
+          (!existing.completion_date || new Date(row.completion_date) > new Date(existing.completion_date))
+        ) {
+          existing.completion_date = row.completion_date;
+        }
+      }
+    }
+    const orders = Array.from(orderMap.values());
     let completed = 0;
     let active = 0;
     let totalPlanned = 0;

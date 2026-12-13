@@ -123,50 +123,75 @@ export class AuditService {
       )
       .orderBy("inventory_transactions.created_at", "asc");
 
-    // 5. Production execution record
-    const productionRecord = await db("production_records")
+    // 5. Production execution records (supports partial shift batches)
+    const productionRecords = await db("production_records")
       .where("production_records.prodo_id", prodoId)
       .select(
         "production_records.id",
         "production_records.actual_quantity_produced",
-        "production_records.completion_date"
+        "production_records.completion_date",
+        "production_records.shift_label"
       )
-      .first();
+      .orderBy("production_records.completion_date", "asc");
+
+    const productionRecord =
+      productionRecords.length > 0
+        ? {
+            ...productionRecords[productionRecords.length - 1],
+            actual_quantity_produced: productionRecords.reduce(
+              (sum: number, r: any) => sum + Number(r.actual_quantity_produced),
+              0
+            ),
+            batch_count: productionRecords.length,
+          }
+        : null;
 
     // 6. QC inspection and defects
     let qualityInspection: any = null;
     let defectRecords: any[] = [];
     let finishedGoodsRecord: any = null;
 
-    if (productionRecord) {
-      const inspection = await db("quality_inspections")
+    if (productionRecords.length > 0) {
+      const recordIds = productionRecords.map((r: any) => r.id);
+      const inspections = await db("quality_inspections")
         .leftJoin("users", "quality_inspections.inspector_id", "=", "users.id")
-        .where("quality_inspections.production_record_id", productionRecord.id)
+        .whereIn("quality_inspections.production_record_id", recordIds)
         .select(
           "quality_inspections.id",
           "quality_inspections.inspector_id",
           "users.name as inspector_name",
           "quality_inspections.pass_quantity",
           "quality_inspections.fail_quantity",
-          "quality_inspections.inspection_date"
+          "quality_inspections.inspection_date",
+          "quality_inspections.fail_disposition",
+          "quality_inspections.disposition_notes",
+          "quality_inspections.rework_prodo_id"
         )
-        .first();
+        .orderBy("quality_inspections.inspection_date", "asc");
 
-      if (inspection) {
+      if (inspections.length > 0) {
+        const inspIds = inspections.map((i: any) => i.id);
+        const latestInsp = inspections[inspections.length - 1];
         qualityInspection = {
-          ...inspection,
-          pass_quantity: Number(inspection.pass_quantity),
-          fail_quantity: Number(inspection.fail_quantity),
+          ...latestInsp,
+          pass_quantity: inspections.reduce((sum: number, i: any) => sum + Number(i.pass_quantity), 0),
+          fail_quantity: inspections.reduce((sum: number, i: any) => sum + Number(i.fail_quantity), 0),
         };
 
         defectRecords = await db("defect_records")
-          .where("defect_records.inspection_id", inspection.id)
+          .whereIn("defect_records.inspection_id", inspIds)
           .select("id", "defect_reason", "quantity");
 
-        finishedGoodsRecord = await db("finished_goods_records")
-          .where("finished_goods_records.inspection_id", inspection.id)
-          .select("id", "product_id", "quantity")
-          .first();
+        const fgRows = await db("finished_goods_records")
+          .whereIn("finished_goods_records.inspection_id", inspIds)
+          .select("id", "product_id", "quantity");
+
+        if (fgRows.length > 0) {
+          finishedGoodsRecord = {
+            ...fgRows[0],
+            quantity: fgRows.reduce((sum: number, fg: any) => sum + Number(fg.quantity), 0),
+          };
+        }
       }
     }
 

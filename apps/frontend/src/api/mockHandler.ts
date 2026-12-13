@@ -87,9 +87,14 @@ export function handleMockRequest(url: string, method: string = "get", data?: an
     return mockStore.createGR(payload);
   }
 
-  // 5. Products
+  // 5. Products & Master BOM
   if (pathname === "/products" && normMethod === "get") {
     return mockStore.getProducts();
+  }
+  const prodBomMatch = pathname.match(/^\/products\/([^/]+)\/bom$/);
+  if (prodBomMatch) {
+    if (normMethod === "get") return mockStore.getProductBom(prodBomMatch[1]);
+    if (normMethod === "put") return mockStore.updateProductBom(prodBomMatch[1], payload?.items || []);
   }
 
   // 6. Production
@@ -107,7 +112,11 @@ export function handleMockRequest(url: string, method: string = "get", data?: an
   }
   const recMatch = pathname.match(/^\/production\/([^/]+)\/record$/);
   if (recMatch && normMethod === "post") {
-    return mockStore.recordProduction(recMatch[1], Number(payload?.actual_quantity_produced) || 1);
+    return mockStore.recordProduction(recMatch[1], Number(payload?.actual_quantity_produced) || 1, {
+      is_final: payload?.is_final,
+      shift_label: payload?.shift_label,
+      release_unused_materials: payload?.release_unused_materials,
+    });
   }
   const cancelMatch = pathname.match(/^\/production\/([^/]+)\/cancel$/);
   if (cancelMatch && normMethod === "post") {
@@ -125,6 +134,10 @@ export function handleMockRequest(url: string, method: string = "get", data?: an
   }
   if (pathname === "/quality/pending" && normMethod === "get") {
     return mockStore.getPendingInspections();
+  }
+  const qcDisposeMatch = pathname.match(/^\/quality\/([^/]+)\/disposition$/);
+  if (qcDisposeMatch && normMethod === "post") {
+    return mockStore.disposeFailure(qcDisposeMatch[1], payload);
   }
   const qcDetailMatch = pathname.match(/^\/quality\/([^/]+)$/);
   if (qcDetailMatch && normMethod === "get") {

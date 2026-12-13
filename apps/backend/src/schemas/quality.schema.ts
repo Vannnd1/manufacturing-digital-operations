@@ -17,3 +17,14 @@ export const inspectionIdParamSchema = z.object({
     id: z.string().uuid(),
   }),
 });
+
+export const disposeInspectionSchema = z.object({
+  params: z.object({
+    id: z.string().uuid(),
+  }),
+  body: z.object({
+    disposition: z.enum(["Rework", "Scrap"]),
+    notes: z.string().trim().max(500).optional(),
+    create_rework_order: z.boolean().optional(),
+  }),
+});

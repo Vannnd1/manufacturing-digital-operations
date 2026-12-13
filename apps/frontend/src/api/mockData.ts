@@ -108,7 +108,19 @@ export interface MockBomItem {
   material_sku: string;
   material_name: string;
   required_quantity: number;
+  reserved_remaining?: number;
   unit: string;
+}
+
+export interface MockProductBomItem {
+  id: string;
+  product_id: string;
+  material_id: string;
+  material_sku: string;
+  material_name: string;
+  unit: string;
+  quantity_per_unit: number;
+  is_active: boolean;
 }
 
 export interface MockProductionOrder {
@@ -118,6 +130,9 @@ export interface MockProductionOrder {
   product_sku: string;
   planned_quantity: number;
   actual_quantity?: number | null;
+  batch_count?: number;
+  order_type?: "Standard" | "Rework";
+  parent_prodo_id?: string | null;
   status: "Planned" | "Ready" | "In_Progress" | "Completed" | "Cancelled";
   materials: MockBomItem[];
 }
@@ -130,6 +145,7 @@ export interface MockProductionRecord {
   product_name: string;
   actual_quantity_produced: number;
   completion_date: string;
+  shift_label?: string | null;
   status: "Completed";
 }
 
@@ -145,6 +161,10 @@ export interface MockQCInspection {
   pass_quantity: number;
   fail_quantity: number;
   inspection_date: string;
+  fail_disposition?: "Pending" | "Rework" | "Scrap" | null;
+  disposition_notes?: string | null;
+  rework_prodo_id?: string | null;
+  disposition_at?: string | null;
   defects: { id: string; defect_reason: string; quantity: number }[];
   finished_goods: { id: string; product_id: string; quantity: number } | null;
 }
@@ -220,6 +240,7 @@ interface MockState {
   inventory: MockInventoryItem[];
   suppliers: MockSupplier[];
   products: MockProduct[];
+  productBoms: Record<string, MockProductBomItem[]>;
   prs: MockPR[];
   pos: MockPO[];
   goodsReceipts: MockGoodsReceipt[];
@@ -460,6 +481,72 @@ const SEED_PRODUCTS: MockProduct[] = [
   { id: "prod-9", sku: "PROD-TV-43F", name: "LED TV 43-inch Full HD (TH-43LX800G)", unit: "unit" },
 ];
 
+const SEED_PRODUCT_BOM_DEFS: Record<string, Array<{ sku: string; perUnit: number }>> = {
+  "PROD-AC-S10": [
+    { sku: "MAT-ELC-004", perUnit: 1 },
+    { sku: "MAT-COP-001", perUnit: 7 },
+    { sku: "MAT-PCB-001", perUnit: 1 },
+    { sku: "MAT-ELC-005", perUnit: 0.1 },
+    { sku: "MAT-PLS-001", perUnit: 2 },
+  ],
+  "PROD-AC-I10": [
+    { sku: "MAT-ELC-004", perUnit: 1 },
+    { sku: "MAT-ELC-002", perUnit: 1 },
+    { sku: "MAT-COP-001", perUnit: 7 },
+    { sku: "MAT-PCB-001", perUnit: 1 },
+  ],
+  "PROD-AC-I15": [
+    { sku: "MAT-ELC-004", perUnit: 1 },
+    { sku: "MAT-ELC-005", perUnit: 0.2 },
+    { sku: "MAT-ALU-001", perUnit: 5 },
+  ],
+  "PROD-RF-2DR": [
+    { sku: "MAT-STL-001", perUnit: 5 },
+    { sku: "MAT-PLS-003", perUnit: 2.5 },
+    { sku: "MAT-INS-001", perUnit: 3 },
+  ],
+  "PROD-WM-TT7": [
+    { sku: "MAT-ELC-007", perUnit: 1 },
+    { sku: "MAT-STL-003", perUnit: 2 },
+    { sku: "MAT-PLS-002", perUnit: 3 },
+  ],
+  "PROD-TV-32H": [
+    { sku: "MAT-ELC-006", perUnit: 1 },
+    { sku: "MAT-PCB-002", perUnit: 1 },
+    { sku: "MAT-PLS-001", perUnit: 0.8 },
+  ],
+  "PROD-TV-43F": [
+    { sku: "MAT-ELC-006", perUnit: 2 },
+    { sku: "MAT-PCB-002", perUnit: 1 },
+    { sku: "MAT-PLS-004", perUnit: 1.2 },
+  ],
+};
+
+function buildDefaultProductBoms(products: MockProduct[], materials: MockMaterial[]): Record<string, MockProductBomItem[]> {
+  const bySku = Object.fromEntries(materials.map((m) => [m.sku, m]));
+  const map: Record<string, MockProductBomItem[]> = {};
+  for (const prod of products) {
+    const defs = SEED_PRODUCT_BOM_DEFS[prod.sku];
+    if (!defs) continue;
+    map[prod.id] = defs
+      .filter((d) => Boolean(bySku[d.sku]))
+      .map((d, idx) => {
+        const mat = bySku[d.sku];
+        return {
+          id: `pbom-${prod.id}-${idx + 1}`,
+          product_id: prod.id,
+          material_id: mat.id,
+          material_sku: mat.sku,
+          material_name: mat.name,
+          unit: mat.unit,
+          quantity_per_unit: d.perUnit,
+          is_active: mat.is_active,
+        };
+      });
+  }
+  return map;
+}
+
 export class MockDataStore {
   private static STORAGE_KEY = "mfg_operational_demo_v4";
   private state: MockState;
@@ -484,6 +571,9 @@ export class MockDataStore {
           }
           if (!Array.isArray(parsed.integrationEvents)) {
             parsed.integrationEvents = [];
+          }
+          if (!parsed.productBoms || typeof parsed.productBoms !== "object") {
+            parsed.productBoms = buildDefaultProductBoms(parsed.products || SEED_PRODUCTS, parsed.materials);
           }
           return parsed;
         }
@@ -849,6 +939,10 @@ export class MockDataStore {
             pass_quantity: opts.qc.passQty,
             fail_quantity: opts.qc.failQty,
             inspection_date: dateOnlyDaysAgo(opts.qc.daysAgo),
+            fail_disposition: opts.qc.failQty > 0 ? "Pending" : null,
+            disposition_notes: null,
+            rework_prodo_id: null,
+            disposition_at: null,
             defects: (opts.qc.defects || []).map((d, idx) => ({
               id: `${opts.qc!.id}-def-${idx + 1}`,
               defect_reason: d.reason,
@@ -993,6 +1087,7 @@ export class MockDataStore {
       inventory,
       suppliers: [...SEED_SUPPLIERS],
       products: [...SEED_PRODUCTS],
+      productBoms: buildDefaultProductBoms(SEED_PRODUCTS, materials),
       prs,
       pos,
       goodsReceipts,
@@ -1369,6 +1464,32 @@ export class MockDataStore {
     return this.state.products;
   }
 
+  getProductBom(productId: string) {
+    return this.state.productBoms[productId] || [];
+  }
+
+  updateProductBom(productId: string, items: Array<{ material_id: string; quantity_per_unit: number }>) {
+    const prod = this.state.products.find((p) => p.id === productId);
+    if (!prod) throw this.createMockHttpError(404, "Product not found", "NOT_FOUND");
+    const mapped: MockProductBomItem[] = (items || []).map((it, idx) => {
+      const mat = this.state.materials.find((m) => m.id === it.material_id);
+      return {
+        id: `pbom-${productId}-${idx + 1}`,
+        product_id: productId,
+        material_id: it.material_id,
+        material_sku: mat?.sku || "",
+        material_name: mat?.name || "Material",
+        unit: mat?.unit || "unit",
+        quantity_per_unit: Number(it.quantity_per_unit) || 1,
+        is_active: mat?.is_active !== false,
+      };
+    });
+    this.state.productBoms[productId] = mapped;
+    this.appendAudit("UPDATE_PRODUCT_BOM", "PRODUCT", productId, `Updated Master BOM for ${prod.sku} (${mapped.length} materials)`);
+    this.saveState();
+    return mapped;
+  }
+
   getProductionOrders() {
     return this.state.productionOrders;
   }
@@ -1389,14 +1510,24 @@ export class MockDataStore {
   createProductionOrder(data: any) {
     const prod = this.state.products.find((p) => p.id === data.product_id);
     const id = `mo-${this.state.productionOrders.length + 301}`;
-    const materials: MockBomItem[] = (data.materials || []).map((m: any, idx: number) => {
+    const plannedQty = Number(data.planned_quantity) || 10;
+    const rawMaterials =
+      Array.isArray(data.materials) && data.materials.length > 0
+        ? data.materials
+        : (this.state.productBoms[data.product_id] || []).map((b) => ({
+            material_id: b.material_id,
+            required_quantity: Math.round(b.quantity_per_unit * plannedQty * 100) / 100,
+          }));
+    const materials: MockBomItem[] = rawMaterials.map((m: any, idx: number) => {
       const mat = this.state.materials.find((item) => item.id === m.material_id);
+      const reqQty = Number(m.required_quantity) || 0;
       return {
         id: `${id}-bom-${idx + 1}`,
         material_id: m.material_id,
         material_sku: mat?.sku || "",
         material_name: mat?.name || "Material",
-        required_quantity: Number(m.required_quantity) || 0,
+        required_quantity: reqQty,
+        reserved_remaining: reqQty,
         unit: mat?.unit || "unit",
       };
     });
@@ -1405,8 +1536,11 @@ export class MockDataStore {
       product_id: data.product_id,
       product_sku: prod?.sku || "PROD",
       product_name: prod?.name || "Manufacturing Finished Good",
-      planned_quantity: Number(data.planned_quantity) || 10,
+      planned_quantity: plannedQty,
       actual_quantity: null,
+      batch_count: 0,
+      order_type: data.order_type || "Standard",
+      parent_prodo_id: data.parent_prodo_id || null,
       status: "Planned",
       materials,
     };
@@ -1464,35 +1598,82 @@ export class MockDataStore {
     return order;
   }
 
-  recordProduction(id: string, qty: number) {
+  recordProduction(
+    id: string,
+    qty: number,
+    options?: { is_final?: boolean; shift_label?: string; release_unused_materials?: boolean }
+  ) {
     const order = this.state.productionOrders.find((o) => o.id === id);
     if (order && (order.status === "Ready" || order.status === "In_Progress")) {
+      const isFinal = options?.is_final !== false;
+      const releaseUnused = Boolean(options?.release_unused_materials);
+      const shiftLabel = options?.shift_label?.trim() || null;
+      const plannedQty = Math.max(Number(order.planned_quantity) || 1, 0.0001);
+      const batchRatio = qty / plannedQty;
+
       for (const m of order.materials) {
         const inv = this.state.inventory.find((i) => i.material_id === m.material_id);
-        if (inv) {
-          const consumeQty = Math.min(inv.reserved_stock, m.required_quantity);
+        if (!inv) continue;
+        const reservedRem = m.reserved_remaining !== undefined ? m.reserved_remaining : m.required_quantity;
+        const proportional = Math.min(reservedRem, roundQty(m.required_quantity * batchRatio));
+
+        if (!isFinal) {
+          const consumeQty = Math.min(inv.reserved_stock, proportional);
           if (consumeQty > 0) {
             inv.reserved_stock = roundQty(inv.reserved_stock - consumeQty);
             this.recordTransaction(inv, "Consumption", -consumeQty, order.id);
           }
+          m.reserved_remaining = Math.max(0, roundQty(reservedRem - consumeQty));
+        } else if (releaseUnused) {
+          const consumeQty = Math.min(inv.reserved_stock, proportional);
+          if (consumeQty > 0) {
+            inv.reserved_stock = roundQty(inv.reserved_stock - consumeQty);
+            this.recordTransaction(inv, "Consumption", -consumeQty, order.id);
+          }
+          const unusedQty = Math.min(inv.reserved_stock, Math.max(0, roundQty(reservedRem - consumeQty)));
+          if (unusedQty > 0) {
+            inv.reserved_stock = roundQty(inv.reserved_stock - unusedQty);
+            inv.available_stock = roundQty(inv.available_stock + unusedQty);
+            inv.status = inv.available_stock < inv.min_stock_threshold ? "Low Stock" : "Normal";
+            this.recordTransaction(inv, "Release", unusedQty, order.id);
+          }
+          m.reserved_remaining = 0;
+        } else {
+          const consumeQty = Math.min(inv.reserved_stock, reservedRem);
+          if (consumeQty > 0) {
+            inv.reserved_stock = roundQty(inv.reserved_stock - consumeQty);
+            this.recordTransaction(inv, "Consumption", -consumeQty, order.id);
+          }
+          m.reserved_remaining = 0;
         }
       }
-      order.status = "Completed";
-      order.actual_quantity = qty;
+
+      const nextStatus = isFinal ? "Completed" : "In_Progress";
+      order.status = nextStatus;
+      order.actual_quantity = Number(order.actual_quantity || 0) + qty;
+      order.batch_count = (order.batch_count || 0) + 1;
+
       const rec: MockProductionRecord = {
-        id: `rec-${order.id}`,
+        id: `rec-${order.id}-b${order.batch_count}`,
         prodo_id: order.id,
         product_id: order.product_id,
         product_sku: order.product_sku,
         product_name: order.product_name,
         actual_quantity_produced: qty,
         completion_date: new Date().toISOString().split("T")[0],
+        shift_label: shiftLabel,
         status: "Completed",
       };
       this.state.productionRecords.unshift(rec);
-      this.appendAudit("RECORD_PRODUCTION", "PRODUCTION_ORDER", order.id, `Recorded ${qty} completed units for ${order.id.toUpperCase()}`);
+      const shiftNote = shiftLabel ? ` [${shiftLabel}]` : "";
+      this.appendAudit(
+        "RECORD_PRODUCTION",
+        "PRODUCTION_ORDER",
+        order.id,
+        `Recorded ${isFinal ? "final" : "partial"} batch${shiftNote} of ${qty} units for ${order.id.toUpperCase()}`
+      );
       this.saveState();
-      return rec;
+      return { ...rec, order_status: nextStatus };
     }
     return { order_id: id, actual_quantity_produced: qty };
   }
@@ -1552,6 +1733,10 @@ export class MockDataStore {
       pass_quantity: passQty,
       fail_quantity: failQty,
       inspection_date: new Date().toISOString().split("T")[0],
+      fail_disposition: failQty > 0 ? "Pending" : null,
+      disposition_notes: null,
+      rework_prodo_id: null,
+      disposition_at: null,
       defects: (data.defects || []).map((d: any, idx: number) => ({
         id: `${inspId}-def-${idx + 1}`,
         defect_reason: d.defect_reason,
@@ -1563,6 +1748,62 @@ export class MockDataStore {
     this.appendAudit("RECORD_INSPECTION", "QUALITY_INSPECTION", insp.id, `Inspected ${insp.prodo_id.toUpperCase()}: ${passQty} passed, ${failQty} failed`);
     this.saveState();
     return insp;
+  }
+
+  disposeFailure(
+    inspectionId: string,
+    data: { disposition: "Rework" | "Scrap"; notes?: string; create_rework_order?: boolean }
+  ) {
+    const insp = this.state.qcInspections.find((q) => q.id === inspectionId);
+    if (!insp) throw this.createMockHttpError(404, "Inspection not found", "NOT_FOUND");
+    const failQty = Number(insp.fail_quantity) || 0;
+    if (failQty <= 0) throw this.createMockHttpError(400, "No defective units to dispose", "BAD_REQUEST");
+    if (insp.fail_disposition && insp.fail_disposition !== "Pending") {
+      throw this.createMockHttpError(409, "Defective units already disposed", "CONFLICT");
+    }
+
+    let reworkOrder: MockProductionOrder | null = null;
+    if (data.disposition === "Rework" && data.create_rework_order !== false) {
+      const masterBom = this.state.productBoms[insp.product_id] || [];
+      const origOrder = this.state.productionOrders.find((o) => o.id === insp.prodo_id);
+      const reworkMaterials =
+        masterBom.length > 0
+          ? masterBom.map((b) => ({
+              material_id: b.material_id,
+              required_quantity: Math.max(0.01, roundQty(b.quantity_per_unit * failQty)),
+            }))
+          : (origOrder?.materials || []).map((m) => ({
+              material_id: m.material_id,
+              required_quantity: Math.max(
+                0.01,
+                roundQty((m.required_quantity / Math.max(origOrder?.planned_quantity || 1, 1)) * failQty)
+              ),
+            }));
+      if (reworkMaterials.length > 0) {
+        reworkOrder = this.createProductionOrder({
+          product_id: insp.product_id,
+          planned_quantity: failQty,
+          materials: reworkMaterials,
+          order_type: "Rework",
+          parent_prodo_id: insp.prodo_id,
+        });
+      }
+    }
+
+    insp.fail_disposition = data.disposition;
+    insp.disposition_notes = data.notes || null;
+    insp.rework_prodo_id = reworkOrder?.id || null;
+    insp.disposition_at = new Date().toISOString();
+    this.appendAudit(
+      data.disposition === "Rework" ? "DISPOSE_QC_REWORK" : "DISPOSE_QC_SCRAP",
+      "QUALITY_INSPECTION",
+      insp.id,
+      data.disposition === "Rework"
+        ? `Disposed ${failQty} defective units for Rework${reworkOrder ? ` (${reworkOrder.id.toUpperCase()})` : ""}`
+        : `Written off ${failQty} defective units as Scrap`
+    );
+    this.saveState();
+    return { ...insp, rework_order: reworkOrder };
   }
 
   getDashboardSummary() {
@@ -1759,8 +2000,12 @@ export class MockDataStore {
       statusCounts[o.status] = (statusCounts[o.status] || 0) + 1;
       const planned = Number(o.planned_quantity) || 0;
       totalPlanned += planned;
-      const rec = this.state.productionRecords.find((r) => r.prodo_id === o.id);
-      const actual = rec ? Number(rec.actual_quantity_produced) : o.actual_quantity ?? null;
+      const orderRecs = this.state.productionRecords.filter((r) => r.prodo_id === o.id);
+      const actual =
+        orderRecs.length > 0
+          ? orderRecs.reduce((s, r) => s + Number(r.actual_quantity_produced), 0)
+          : o.actual_quantity ?? null;
+      const rec = orderRecs[orderRecs.length - 1];
       if (actual !== null) totalActual += Number(actual);
       return {
         prodo_id: o.id,
@@ -1797,6 +2042,9 @@ export class MockDataStore {
   getQualityReport() {
     let totalPass = 0;
     let totalFail = 0;
+    let pendingUnits = 0;
+    let reworkUnits = 0;
+    let scrapUnits = 0;
     const defectTotals: Record<string, { quantity: number; occurrences: number }> = {};
 
     const inspections = this.state.qcInspections.map((qi) => {
@@ -1804,6 +2052,11 @@ export class MockDataStore {
       const f = Number(qi.fail_quantity) || 0;
       totalPass += p;
       totalFail += f;
+      if (f > 0) {
+        if (qi.fail_disposition === "Rework") reworkUnits += f;
+        else if (qi.fail_disposition === "Scrap") scrapUnits += f;
+        else pendingUnits += f;
+      }
       for (const d of qi.defects || []) {
         if (!defectTotals[d.defect_reason]) defectTotals[d.defect_reason] = { quantity: 0, occurrences: 0 };
         defectTotals[d.defect_reason].quantity += Number(d.quantity) || 0;
@@ -1814,6 +2067,7 @@ export class MockDataStore {
         inspection_date: qi.inspection_date,
         pass_quantity: p,
         fail_quantity: f,
+        fail_disposition: qi.fail_disposition || null,
         product_sku: qi.product_sku,
         product_name: qi.product_name,
         inspector_name: qi.inspector_name,
@@ -1846,6 +2100,11 @@ export class MockDataStore {
         defect_rate_percent: defectRate,
         first_pass_yield_percent: firstPassYield,
         recent_incident_count: inspections.filter((i) => i.fail_quantity > 0).length,
+      },
+      disposition_summary: {
+        pending_units: pendingUnits,
+        rework_units: reworkUnits,
+        scrap_units: scrapUnits,
       },
       defect_breakdown: defectBreakdown,
       inspections: inspections.slice(0, 50),
@@ -1889,8 +2148,18 @@ export class MockDataStore {
       .filter((tx) => tx.reference_id === prodoId)
       .reverse();
 
-    const prodRecord = this.state.productionRecords.find((r) => r.prodo_id === prodoId) || null;
-    const inspection = prodRecord ? this.state.qcInspections.find((q) => q.production_record_id === prodRecord.id) || null : null;
+    const prodRecords = this.state.productionRecords.filter((r) => r.prodo_id === prodoId);
+    const prodRecord =
+      prodRecords.length > 0
+        ? {
+            ...prodRecords[prodRecords.length - 1],
+            actual_quantity_produced: prodRecords.reduce((sum, r) => sum + Number(r.actual_quantity_produced), 0),
+          }
+        : null;
+    const matchedInspections = prodRecords
+      .map((r) => this.state.qcInspections.find((q) => q.production_record_id === r.id))
+      .filter((q): q is MockQCInspection => Boolean(q));
+    const inspection = matchedInspections[0] || null;
 
     const matIds = new Set(order.materials.map((m) => m.material_id));
     const upstreamProcurement: any[] = [];
