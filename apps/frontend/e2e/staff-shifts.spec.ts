@@ -301,10 +301,10 @@ test.describe("Workforce Directory — Automatic Shift Floor Status", () => {
     await expect(telemetryPill).toContainText("18 on the floor");
   });
 
-  test("renders workforce department headcount and live floor status charts", async ({ page }) => {
+  test("renders workforce department and work center headcount charts", async ({ page }) => {
     await mockAuthAndDashboard(page, "Manager");
     await page.goto("/staff");
     await expect(page.getByRole("img", { name: "Workforce headcount by department" })).toBeVisible();
-    await expect(page.getByRole("img", { name: "Workforce live floor status distribution" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Workforce headcount by work center" })).toBeVisible();
   });
 });

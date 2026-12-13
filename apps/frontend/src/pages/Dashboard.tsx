@@ -255,6 +255,32 @@ export function Dashboard() {
     0
   );
 
+  // Aggregate recent failed inspections by product for defect Pareto insight
+  const defectHotspotMap = new Map<
+    string,
+    { label: string; subLabel?: string; value: number; incidents: number }
+  >();
+  for (const it of recentFailedInspections) {
+    const qty = Number(it.fail_quantity) || 0;
+    if (qty <= 0) continue;
+    const key = it.product_sku || it.product_name || "Unknown Product";
+    const existing = defectHotspotMap.get(key);
+    if (existing) {
+      existing.value += qty;
+      existing.incidents += 1;
+    } else {
+      defectHotspotMap.set(key, {
+        label: it.product_name || key,
+        subLabel: it.product_sku || undefined,
+        value: qty,
+        incidents: 1,
+      });
+    }
+  }
+  const defectHotspots = Array.from(defectHotspotMap.values())
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 5);
+
   // ── 2. End-to-End Workflow Steps ──────────────────────────────────────────
   const workflowSteps = [
     {
@@ -632,40 +658,38 @@ export function Dashboard() {
 
         <Card className="flex flex-col">
           <CardHeader
-            title="Critical Stock vs Safety Threshold"
+            title="Quality Defect Hotspots by Product"
             action={
-              <Badge variant={lowStockCount > 0 ? "warning" : "success"}>
-                {lowStockCount > 0 ? `${lowStockCount} Below Min` : "Healthy"}
+              <Badge variant={totalDefectUnits > 0 ? "error" : "success"}>
+                {totalDefectUnits > 0 ? `${formatNumber(totalDefectUnits)} Defect Units` : "Pass Rate 100%"}
               </Badge>
             }
           />
           <div className="p-5 flex-1">
-            {lowStockItems.length === 0 ? (
+            {defectHotspots.length === 0 ? (
               <div className="h-full min-h-[180px] flex flex-col items-center justify-center text-center gap-2 text-xs text-slate-500 dark:text-stone-400">
                 <CheckCircle2 className="w-8 h-8 text-emerald-500" />
                 <p className="font-semibold text-slate-700 dark:text-stone-200">
-                  All Material Stocks Above Threshold
+                  Zero Quality Failures Recorded
                 </p>
                 <p className="text-[11px] text-slate-400 dark:text-stone-500">
-                  No critical inventory deficits require replenishment right now.
+                  All recent production lots passed QC inspection criteria.
                 </p>
               </div>
             ) : (
               <HorizontalBarChart
-                ariaLabel="Low stock materials compared to safety thresholds"
-                defaultColor="#D97706"
-                items={lowStockItems.slice(0, 5).map((item: any) => {
-                  const available = Number(item.available_stock) || 0;
-                  const threshold = Number(item.min_stock_threshold) || 0;
-                  const unit = item.unit || "units";
+                ariaLabel="Quality defect hotspots aggregated by product"
+                defaultColor="#E11D48"
+                items={defectHotspots.map((item) => {
+                  const sharePct =
+                    totalDefectUnits > 0 ? Math.round((item.value / totalDefectUnits) * 100) : 0;
                   return {
-                    label: item.name,
-                    subLabel: item.sku,
-                    value: available,
-                    maxValue: Math.max(threshold, available, 1),
-                    formattedValue: `${formatNumber(available)} ${unit}`,
-                    secondaryLabel: `/ min ${formatNumber(threshold)}`,
-                    color: available <= 0 ? "#E11D48" : "#EA580C",
+                    label: item.label,
+                    subLabel: item.subLabel,
+                    value: item.value,
+                    maxValue: totalDefectUnits,
+                    formattedValue: `${formatNumber(item.value)} units`,
+                    secondaryLabel: `(${sharePct}% · ${item.incidents} ${item.incidents === 1 ? "lot" : "lots"})`,
                   };
                 })}
               />

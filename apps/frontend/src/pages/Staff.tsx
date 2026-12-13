@@ -19,7 +19,7 @@ import {
   Pencil
 } from "lucide-react";
 import { PageHeader, Card, Button, Input, STICKY_ACTION_TH, STICKY_ACTION_TD } from "../components/ui";
-import { DonutChart, HorizontalBarChart } from "../components/Charts";
+import { HorizontalBarChart } from "../components/Charts";
 import {
   useStaffStore,
   STAFF_DEPARTMENTS,
@@ -751,25 +751,40 @@ export function Staff() {
         </Card>
 
         <Card className="p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-stone-300">
-              Live Floor &amp; Shift Status
-            </h2>
-            <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
-              {attendanceRate}% on floor
-            </span>
-          </div>
-          <DonutChart
-            ariaLabel="Workforce live floor status distribution"
-            centerValue={total}
-            centerLabel="Staff"
-            segments={[
-              { label: "On Floor", value: presentCount, color: "#059669" },
-              { label: "Remote / Field", value: remoteCount, color: "#F59E0B" },
-              { label: "On Leave", value: leaveCount, color: "#E11D48" },
-              { label: "Off Shift", value: offShiftCount, color: "#94A3B8" },
-            ]}
-          />
+          {(() => {
+            const wcCounts = new Map<string, number>();
+            for (const m of resolvedStaff) {
+              const wc = (m.workCenter || "Unassigned").trim();
+              wcCounts.set(wc, (wcCounts.get(wc) || 0) + 1);
+            }
+            const wcItems = Array.from(wcCounts.entries())
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, 8)
+              .map(([wc, count]) => ({
+                label: wc,
+                value: count,
+                maxValue: total,
+                formattedValue: `${count}`,
+                secondaryLabel: total > 0 ? `(${Math.round((count / total) * 100)}%)` : undefined,
+              }));
+            return (
+              <>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-stone-300">
+                    Headcount by Work Center
+                  </h2>
+                  <span className="text-[11px] font-mono text-slate-400 dark:text-stone-500">
+                    {wcCounts.size} work centers
+                  </span>
+                </div>
+                <HorizontalBarChart
+                  ariaLabel="Workforce headcount by work center"
+                  defaultColor="#059669"
+                  items={wcItems}
+                />
+              </>
+            );
+          })()}
         </Card>
       </div>
 

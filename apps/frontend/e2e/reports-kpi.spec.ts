@@ -214,21 +214,21 @@ test.describe("Manufacturing KPI Dashboard on Reports", () => {
     });
 
     await page.goto("/reports");
-    await expect(page.getByRole("img", { name: "Executive production order breakdown" })).toBeVisible();
-    await expect(page.getByRole("img", { name: "Inventory stock health distribution" })).toBeVisible();
+    await expect(page.getByTestId("kpi-card-production-yield")).toBeVisible();
+    await expect(page.getByTestId("kpi-card-quality-fpy")).toBeVisible();
 
     await page.getByRole("button", { name: "Inventory Movements" }).click();
     await expect(page.getByRole("img", { name: "Lowest safety margin materials compared to threshold" })).toBeVisible();
 
     await page.getByRole("button", { name: "Procurement & Spend" }).click();
-    await expect(page.getByRole("img", { name: "Supplier spend bar chart" })).toBeVisible();
     await expect(page.getByRole("img", { name: "Purchase request status distribution" })).toBeVisible();
+    await expect(page.getByText("Supplier Spend Commitments")).toBeVisible();
 
     await page.getByRole("button", { name: "Production Yield" }).click();
-    await expect(page.getByRole("img", { name: "Planned versus actual production output" })).toBeVisible();
+    await expect(page.getByRole("img", { name: "Planned versus actual production output by product" })).toBeVisible();
 
     await page.getByRole("button", { name: "Quality & Defects" }).click();
     await expect(page.getByRole("img", { name: "Defect root cause pareto chart" })).toBeVisible();
-    await expect(page.getByRole("img", { name: "Inspection pass versus fail breakdown" })).toBeVisible();
+    await expect(page.getByText("Recent Inspection Records")).toBeVisible();
   });
 });

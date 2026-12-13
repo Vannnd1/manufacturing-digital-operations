@@ -9,7 +9,6 @@ import { usePermissionsStore } from "../store/usePermissionsStore";
 
 import { useStockStore } from "../store/useStockStore";
 import { StockSubTabs } from "../components/StockSubTabs";
-import { SegmentedStrip } from "../components/Charts";
 
 export function Inventory() {
   const { user } = useAuthStore();
@@ -275,27 +274,6 @@ export function Inventory() {
             ))}
           </div>
         </div>
-      )}
-
-      {/* ── Stock Health Visual Strip ── */}
-      {totalItems > 0 && (
-        <SegmentedStrip
-          title="Stock Health Distribution"
-          totalLabel="SKUs"
-          segments={[
-            { label: "Healthy", value: healthyItems.length, color: "#059669" },
-            {
-              label: "Low Stock",
-              value: lowStockItems.filter((m) => Number(m.available_stock) > 0).length,
-              color: "#F59E0B",
-            },
-            {
-              label: "Out of Stock",
-              value: lowStockItems.filter((m) => Number(m.available_stock) <= 0).length,
-              color: "#E11D48",
-            },
-          ]}
-        />
       )}
 
       {/* ── Main Inventory Table & Filter Container ── */}

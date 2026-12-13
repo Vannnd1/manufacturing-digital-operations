@@ -132,7 +132,7 @@ test.describe("Dashboard & Manufacturing Operations Explorer", () => {
     await expect(page.getByText(/HTML page instead of JSON/i)).toBeVisible();
   });
 
-  test("renders pipeline donut and low-stock threshold comparison charts", async ({ page }) => {
+  test("renders pipeline donut and product defect hotspot charts", async ({ page }) => {
     await page.route("http://localhost:3001/api/dashboard/summary", async (route) => {
       await route.fulfill({
         status: 200,
@@ -145,13 +145,20 @@ test.describe("Dashboard & Manufacturing Operations Explorer", () => {
           },
           procurement: { pr_status_counts: { Pending: 2, Approved: 1 } },
           production: { order_status_counts: { Ready: 2, Completed: 3 } },
-          quality: { recent_failed_inspections: [] },
+          quality: {
+            recent_failed_inspections: [
+              { id: "q1", product_sku: "PROD-AC", product_name: "AC Unit", fail_quantity: 5, inspection_date: "2026-12-01" },
+              { id: "q2", product_sku: "PROD-AC", product_name: "AC Unit", fail_quantity: 3, inspection_date: "2026-12-02" },
+            ],
+          },
         }),
       });
     });
 
     await page.goto("/");
     await expect(page.getByRole("img", { name: "Work order status distribution" })).toBeVisible();
-    await expect(page.getByRole("img", { name: "Low stock materials compared to safety thresholds" })).toBeVisible();
+    const hotspots = page.getByRole("img", { name: "Quality defect hotspots aggregated by product" });
+    await expect(hotspots).toBeVisible();
+    await expect(hotspots).toContainText("8 units");
   });
 });
